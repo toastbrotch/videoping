@@ -46,6 +46,27 @@ Collected here so nothing discussed gets lost. When one is picked up, it moves i
   right click on a control -> "learn" / "forget" as a shortcut without the mode; Esc or the button leaves the mode
   - the address of each ui control comes from the control registry (the same addresses as the midi tab, MCP and the ai)
   - learn picks the mode like now (button -> trigger / toggle, fader / knob -> absolute, encoder -> relative)
+- a midi mapping made by the ai: the user names the controller ("Akai APC Mini: faders to the layer mixes, pads
+  to the prepare slots"), the ai tab proposes a layout from what it knows about the device and writes the profile
+  - new tools (ai and MCP): the connected midi ports (and their profile); listen (the messages of the last seconds:
+    channel, note / cc, value); read / write a profile's bindings (the same form as the midi mapping tab)
+  - it does not trust its memory for note / cc numbers (they differ between models and firmware): it asks "move the
+    first fader", "press the top left pad" and reads them with listen; unknown controllers work the same way, slower
+  - led feedback (pad colors, rings) is device-specific: guessed, then checked with the user ("is pad 1 green now?")
+  - the result is a normal profile in the midi mapping tab (editable, undo); costs tokens once per controller
+
+## projection mapping with the ai
+- mapping by text in the ai tab: tools (ai and MCP) to read / write slices and masks (input rect, output corners,
+  mask points, feather, test grid on / off); "three slices for three boxes side by side, each gets the whole
+  picture", "mask out the bottom middle for the dj booth", "one wide image across all slices"; the ai does the
+  arithmetic (split the composition evenly, aspect ratios, mirror, copy a slice); the result is a normal mapping
+  preset (editable, undo)
+- from a photo of the stage, taken while the projector shows the test grid (only what the projector reaches can be
+  mapped; the grid, its corner names and slice numbers show the ai where the projection lands): the ai recognizes the
+  surfaces (boxes, screens, pillars, the dj booth) and proposes slices and masks there; the photo is not exactly the
+  projector's view, so the corners are approximate, finished by hand with the test grid
+  - needs a photo in the ai tab: upload (file or drag and drop) or a picture from the laptop's webcam
+  - builds on the mapping tools above
 
 ## control
 - OSC (not for now; the control registry would carry it)

@@ -815,6 +815,13 @@ impl App {
         // egui leaves blending on after painting the ui: our passes write their pixels as they are
         // (a generator with transparent parts would otherwise blend onto its own last frame)
         crate::gfx::reset_state(gl);
+        // big previews (prepare detail, finder, shader editor) get a full size view over a checkerboard
+        r.view_ids.clear();
+        r.view_ids.extend(self.s.selected_instance);
+        r.view_ids.push(crate::render::PREVIEW_ID);
+        if self.tab == Tab::Shader {
+            r.view_ids.push(crate::render::EDITOR_ID);
+        }
         // ---- 1. live instances (main mix), each with its own clock
         let now_beat = self.beat;
         let bpm = self.s.bpm;
@@ -1388,7 +1395,7 @@ impl App {
         // finder preview
         let w = ui.available_width();
         let (rect, _) = ui.allocate_exact_size(vec2(w, w / self.output_aspect), Sense::hover());
-        let tex = self.r.as_ref().and_then(|r| r.output_of(PREVIEW_ID));
+        let tex = self.r.as_ref().and_then(|r| r.view_of(PREVIEW_ID));
         let id = self.tex_id(frame, tex);
         paint_tex(ui, rect, id, self.output_aspect);
         if self.preview.is_none() {
@@ -1856,7 +1863,8 @@ impl App {
                     let usage = self.inst_usage(inst);
                     let live = self.s.live_layer(id);
                     let selected = self.s.selected_instance == Some(id);
-                    let tex = self.r.as_ref().and_then(|r| if live.is_some() || selected { r.output_of(id) } else { r.thumb(id) });
+                    // with alpha over black (what it adds to the output)
+                    let tex = self.r.as_ref().and_then(|r| r.thumb(id));
                     let tid = self.tex_id(frame, tex);
                     paint_tex(ui, thumb_rect, tid, self.output_aspect);
                     // type badge top left: ▶ clip, ∿ generator, NDI (neutral grey: colors belong to the layers)
@@ -1996,7 +2004,8 @@ impl App {
         // prepare preview (same size as the main output preview)
         let w = self.preview_width(ui, 0);
         let (rect, _) = ui.allocate_exact_size(vec2(w, w / self.output_aspect), Sense::hover());
-        let tex = self.r.as_ref().and_then(|r| r.output_of(id));
+        // full size over a checkerboard: transparent parts visible as such
+        let tex = self.r.as_ref().and_then(|r| r.view_of(id));
         let tid = self.tex_id(frame, tex);
         paint_tex(ui, rect, tid, self.output_aspect);
         let live = self.s.live_layer(id);
@@ -2414,7 +2423,7 @@ impl App {
                     ui.horizontal(|ui| {
                         let pw = 96.0;
                         let (rect, _) = ui.allocate_exact_size(vec2(pw, pw / self.output_aspect), Sense::hover());
-                        let tex = self.s.layers[li].instance.and_then(|id| self.r.as_ref().and_then(|r| r.output_of(id)));
+                        let tex = self.s.layers[li].instance.and_then(|id| self.r.as_ref().and_then(|r| r.thumb(id)));
                         let tid = self.tex_id(frame, tex);
                         paint_tex(ui, rect, tid, self.output_aspect);
                         ui.vertical(|ui| {

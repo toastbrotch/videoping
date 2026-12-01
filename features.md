@@ -941,6 +941,20 @@ earlier idea, decided 2026-11-21:
 - clicking the filled button (the layer it plays in) takes it off that layer, like × in the mixer (the user)
 - the "live in L2" text next to the name is gone: the filled L button (and the layer-colored frame) show it
 
+## previews show the alpha (2026-12-01)
+- found by the user: shape-morph (thin lines, Background 0) under pixelate showed the lines in the preview but not in
+  the output. Pixelate samples one point per cell (the cell center), so with 2 px lines almost every cell is
+  transparent; the effect mix keeps the input's colors under fully transparent pixels (alpha 0). The previews drew
+  the texture's colors without the alpha (egui blends premultiplied; our textures are straight alpha), so they showed
+  those invisible lines, and semi-transparent parts at full strength (brighter than in the output)
+- now: the prepare preview, the finder preview and the shader editor's preview are drawn full size over a dark
+  checkerboard (alpha applied; grey only, colors are for the layers; cell = 1/24 of the height); the instance gets
+  that view only while it is shown there (Renderer::view_ids, freed otherwise); the thumbnails in the grid and the
+  mixer are the 256x144 thumbnail with alpha over black (what the layer adds to the output; before, live and selected
+  cells used the full texture); the MCP / ai "frame" snapshot is over black too (the ai sees what the output gets)
+- blit has an alpha mode (gfx::Alpha: Drop as before for sources and the output, OverBlack, Checker)
+- measured with the user's session: the bright lines in the prepare preview and the output now 199 / 195 (of 255)
+
 # ideas
 
 Ideas that are not built yet are collected in [ideas.md](ideas.md).

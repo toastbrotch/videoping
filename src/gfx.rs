@@ -284,11 +284,22 @@ out vec4 o;
 uniform sampler2D src;
 uniform int flip;
 uniform vec2 scale; // fit: >1 = letterbox
+// 0 = the colors as they are (alpha dropped), 1 = with alpha over black (what the picture adds to
+// the output), 2 = with alpha over a dark checkerboard (transparency visible)
+uniform int mode;
+uniform float cell; // checkerboard cell in pixels
 void main() {
     vec2 p = (uv - 0.5) * scale + 0.5;
     if (flip == 1) p.y = 1.0 - p.y;
     if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
-    o = vec4(texture(src, p).rgb, 1.0);
+    vec4 t = texture(src, p);
+    if (mode == 0) { o = vec4(t.rgb, 1.0); return; }
+    vec3 under = vec3(0.0);
+    if (mode == 2) {
+        vec2 c = floor(gl_FragCoord.xy / cell);
+        under = vec3(mod(c.x + c.y, 2.0) < 0.5 ? 0.09 : 0.15);
+    }
+    o = vec4(mix(under, t.rgb, clamp(t.a, 0.0, 1.0)), 1.0);
 }
 ";
 
@@ -523,6 +534,17 @@ void main() {
 }
 ";
 
+/// What a blit does with the alpha of its source.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Alpha {
+    /// the colors as they are (alpha dropped): sources, the output
+    Drop = 0,
+    /// over black: what the picture adds to the output (thumbnails, "frame" snapshots)
+    OverBlack = 1,
+    /// over a dark checkerboard: transparency visible (the big previews)
+    Checker = 2,
+}
+
 pub struct Builtins {
     pub quad: Quad,
     pub blit: Program,
@@ -599,6 +621,12 @@ impl Builtins {
 
     /// src -> dst, optional vertical flip, keeps aspect (letterbox) of src_w/src_h in dst.
     pub fn blit(&mut self, gl: &Gl, src: glow::Texture, src_w: i32, src_h: i32, dst: &Target, flip: bool) {
+        self.blit_mode(gl, src, src_w, src_h, dst, flip, Alpha::Drop);
+    }
+
+    /// blit, choosing what happens with the alpha (previews: over black or a checkerboard)
+    #[allow(clippy::too_many_arguments)]
+    pub fn blit_mode(&mut self, gl: &Gl, src: glow::Texture, src_w: i32, src_h: i32, dst: &Target, flip: bool, alpha: Alpha) {
         dst.bind(gl);
         let src_aspect = src_w.max(1) as f32 / src_h.max(1) as f32;
         let dst_aspect = dst.w as f32 / dst.h as f32;
@@ -611,6 +639,8 @@ impl Builtins {
         self.blit.tex(gl, "src", 0, Some(src));
         self.blit.i1(gl, "flip", flip as i32);
         self.blit.f2(gl, "scale", scale[0], scale[1]);
+        self.blit.i1(gl, "mode", alpha as i32);
+        self.blit.f1(gl, "cell", (dst.h as f32 / 24.0).max(6.0).round());
         self.quad.draw(gl);
     }
 

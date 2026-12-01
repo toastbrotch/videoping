@@ -1,7 +1,7 @@
 //! Render engine: instances (clip / generator + effect chain), mixer, output effects,
 //! master, NDI readback.
 
-use crate::gfx::{reset_state, Builtins, Gl, Program, Target, UploadTex};
+use crate::gfx::{reset_state, Alpha, Builtins, Gl, Program, Target, UploadTex};
 use crate::isf::{self, InputKind, IsfInfo};
 use crate::meter::{DecodeInfo, GpuTimer, Key};
 use crate::record::Recorder;
@@ -104,6 +104,9 @@ struct InstGpu {
     fx_raw: Target,
     ping: [Target; 2],
     thumb: Target,
+    /// full size, over a checkerboard: only while the app shows the instance in a big preview
+    /// (Renderer::view_ids)
+    view: Option<Target>,
     gen_state: PassState,
     out: Option<glow::Texture>,
     last_active: Instant,
@@ -121,6 +124,7 @@ impl InstGpu {
             fx_raw: Target::new(gl, w, h),
             ping: [Target::new(gl, w, h), Target::new(gl, w, h)],
             thumb: Target::new(gl, THUMB_W, THUMB_H),
+            view: None,
             gen_state: PassState::default(),
             out: None,
             last_active: Instant::now(),
@@ -135,6 +139,9 @@ impl InstGpu {
             t.delete(gl);
         }
         self.thumb.delete(gl);
+        if let Some(v) = self.view.take() {
+            v.delete(gl);
+        }
         self.gen_state.delete(gl);
     }
 }
@@ -164,6 +171,9 @@ pub struct ClipStatus {
 
 pub struct Renderer {
     pub b: Builtins,
+    /// instances shown in a big preview (prepare detail, finder, shader editor): they get a full
+    /// size view over a checkerboard; set by the app every frame
+    pub view_ids: Vec<u64>,
     w: i32,
     h: i32,
     shaders: HashMap<PathBuf, Shader>,
@@ -210,6 +220,7 @@ impl Renderer {
         let rec_pbos = unsafe { [gl.create_buffer().expect("pbo"), gl.create_buffer().expect("pbo")] };
         let r = Renderer {
             b: Builtins::new(gl),
+            view_ids: Vec::new(),
             w,
             h,
             shaders: HashMap::new(),
@@ -316,7 +327,8 @@ impl Renderer {
         let w = width.clamp(16, src_w.max(16));
         let h = ((w as f32 * src_h as f32 / src_w.max(1) as f32).round() as i32).max(1);
         let t = Target::new(gl, w, h);
-        self.b.blit(gl, tex, src_w, src_h, &t, true);
+        // with alpha over black: what it adds to the output (opaque pictures are unchanged)
+        self.b.blit_mode(gl, tex, src_w, src_h, &t, true, Alpha::OverBlack);
         let mut buf = vec![0u8; (w * h * 4) as usize];
         unsafe {
             gl.bind_framebuffer(glow::READ_FRAMEBUFFER, Some(t.fbo));
@@ -368,7 +380,7 @@ impl Renderer {
     pub fn vram_inst(&self, id: u64) -> u64 {
         let Some(g) = self.insts.get(&id) else { return 0 };
         let t = |t: &Target| t.w as u64 * t.h as u64 * 4;
-        t(&g.src) + t(&g.fx_raw) + t(&g.ping[0]) + t(&g.ping[1]) + t(&g.thumb)
+        t(&g.src) + t(&g.fx_raw) + t(&g.ping[0]) + t(&g.ping[1]) + t(&g.thumb) + g.view.as_ref().map_or(0, t)
             + g.upload.w.max(0) as u64 * g.upload.h.max(0) as u64 * 4
             + pass_bytes(&g.gen_state)
     }
@@ -392,6 +404,12 @@ impl Renderer {
 
     pub fn output_of(&self, id: u64) -> Option<glow::Texture> {
         self.insts.get(&id).and_then(|g| g.out)
+    }
+
+    /// The big preview of an instance: full size over a checkerboard (when its id is in
+    /// view_ids), else the thumbnail (over black).
+    pub fn view_of(&self, id: u64) -> Option<glow::Texture> {
+        self.insts.get(&id).filter(|g| g.has_frame).map(|g| g.view.as_ref().map_or(g.thumb.tex, |v| v.tex))
     }
 
     /// Run all passes of an ISF shader into `dst`.
@@ -672,9 +690,35 @@ impl Renderer {
         if g.has_frame {
             let thumb = std::mem::replace(&mut g.thumb, ph(&self.black));
             self.meter.begin(gl, Key::Src(id));
-            self.b.blit(gl, out, w, h, &thumb, false);
+            // with its alpha over black: what it adds to the output (the colors under transparent
+            // pixels must not show)
+            self.b.blit_mode(gl, out, w, h, &thumb, false, Alpha::OverBlack);
+            // a big preview of it is shown: full size over a checkerboard (transparency visible)
+            let wants_view = self.view_ids.contains(&id);
+            let g = self.insts.get_mut(&id).unwrap();
+            let view = if wants_view {
+                match g.view.take() {
+                    Some(v) if v.w == w && v.h == h => Some(v),
+                    old => {
+                        if let Some(v) = old {
+                            v.delete(gl);
+                        }
+                        Some(Target::new(gl, w, h))
+                    }
+                }
+            } else {
+                if let Some(v) = g.view.take() {
+                    v.delete(gl);
+                }
+                None
+            };
+            if let Some(v) = &view {
+                self.b.blit_mode(gl, out, w, h, v, false, Alpha::Checker);
+            }
             self.meter.end(gl);
-            self.insts.get_mut(&id).unwrap().thumb = thumb;
+            let g = self.insts.get_mut(&id).unwrap();
+            g.thumb = thumb;
+            g.view = view;
         }
         Some(out)
     }

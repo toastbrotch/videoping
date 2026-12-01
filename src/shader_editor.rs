@@ -722,7 +722,7 @@ impl App {
         egui::Panel::right("shed_preview").resizable(true).default_size(480.0).size_range(260.0..=1000.0).show(ui, |ui| {
             let w = ui.available_width();
             let (rect, _) = ui.allocate_exact_size(vec2(w, w / self.output_aspect), Sense::hover());
-            let tex = self.r.as_ref().and_then(|r| r.output_of(EDITOR_ID));
+            let tex = self.r.as_ref().and_then(|r| r.view_of(EDITOR_ID));
             let tid = self.tex_id(frame, tex);
             paint_tex(ui, rect, tid, self.output_aspect);
             let info = self.infos.get(&self.shed.work).cloned();
