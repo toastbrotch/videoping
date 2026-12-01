@@ -68,8 +68,8 @@ def shot(name, env, session=None, mock=None):
     return Image.frombytes("RGBA", (W, H), open(f, "rb").read()).convert("RGB"), d
 
 
-def pal(im, n=160):
-    return im.quantize(colors=n, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+def pal(im, n=160, method=Image.Quantize.MEDIANCUT):
+    return im.quantize(colors=n, method=method, dither=Image.Dither.NONE)
 
 
 def save(im, name):
@@ -168,7 +168,8 @@ try:
     # the columns (3000 px wide window): finder 0..390, prepare grid 392..1066, prepare detail 1068..2021,
     # mixer / output 2035..2988 (detail and mixer the same width)
     save(im.crop((392, 36, 392 + 674, 36 + 1440)), "prepare.png")
-    save(pal(im.crop((1068, 36, 1068 + 953, 36 + 1700))), "detail.png")
+    # octree: median cut drops the small blue L1 button (to grey); octree keeps it at the same size
+    save(pal(im.crop((1068, 36, 1068 + 953, 36 + 1700)), 256, Image.Quantize.FASTOCTREE), "detail.png")
     save(pal(im.crop((2035, 36, 2035 + 953, 36 + 1180))), "mixer.png")
 
     im, _ = shot("editor", {"VIDEOPING_SELFTEST_TAB": "shader", "VIDEOPING_SELFTEST_SHOT_AT": "9", "VIDEOPING_SELFTEST_EDIT": f"{pack}/effects/invert.fs"}, main, "ai-mock-shader.py")

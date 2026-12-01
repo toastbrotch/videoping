@@ -316,8 +316,11 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
     <p>The selected instance:</p>
     <ul>
       <li>its <b>preview</b> on top (stays visible when you scroll)</li>
-      <li>its name, and where it is live ("live in L2") — or, when it is not live, at which rate its
-        preview runs ("prepare 30 fps", see <a href="#performance">Performance</a>)</li>
+      <li>its name, and when it is not live, at which rate its preview runs ("prepare 30 fps", see
+        <a href="#performance">Performance</a>)</li>
+      <li><span class="b">L1</span> <span class="b">L2</span> <span class="b">L3</span>: put it straight onto
+        that layer (filled = live there: click it again to take it off that layer; the other layer buttons
+        are greyed out while it plays)</li>
       <li><span class="b">duplicate</span></li>
       <li>the <b>clip controls</b> (clips only, see <a href="#clips">Clips and parameters</a>)</li>
       <li>the <b>effect stack</b> (see <a href="#effects">Effects</a>)</li>
@@ -349,8 +352,11 @@ effects — all before anything is live. The preview shows the result.</p>
 
 <p><b>Go live.</b></p>
 <ul>
-  <li>Select a mixer layer (click it), then <b>double-click</b> a slot: it plays in that layer.</li>
+  <li>Click a slot, then <span class="b">L1</span> <span class="b">L2</span> or <span class="b">L3</span> in
+    the prepare detail: it plays in that layer (and that layer is selected).</li>
+  <li>Or select a mixer layer (click it), then <b>double-click</b> a slot: it plays in that layer.</li>
   <li>Or drag a slot onto a layer.</li>
+  <li>An instance plays in one layer only: to have it on two layers, duplicate it.</li>
   <li>Click a live layer: its instance is selected in the grid (the page switches if needed), so you
     can tweak it right away. Clicking an empty layer selects it and empties the prepare detail.</li>
 </ul>

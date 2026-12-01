@@ -931,6 +931,16 @@ earlier idea, decided 2026-11-21:
 - checked in the mapping self-test (a tilted slice and one with a mask); its pixel checks unchanged
 - the slice and mask lists: the whole line up to the × selects (before only the name was clickable)
 
+## prepare detail: L1 L2 L3 buttons (2026-12-01)
+- the user: going live needed dragging the thumbnail onto a layer (or knowing that double-click loads into the
+  selected layer); wanted a shorter way that also picks the layer. Decided: L1 L2 L3 buttons in the prepare detail,
+  next to duplicate, in the layer colors: one click loads the selected instance into that layer and selects the
+  layer (Session::load_into_layer); the button of the layer it is live in is filled; while it is live in another
+  layer the other buttons are greyed out (an instance plays in one layer only, as with drag and double-click)
+- no right-click menu on the thumbnails (the user: no)
+- clicking the filled button (the layer it plays in) takes it off that layer, like × in the mixer (the user)
+- the "live in L2" text next to the name is gone: the filled L button (and the layer-colored frame) show it
+
 # ideas
 
 Ideas that are not built yet are collected in [ideas.md](ideas.md).

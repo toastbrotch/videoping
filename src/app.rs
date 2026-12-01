@@ -341,6 +341,7 @@ impl App {
             empty_slot: None,
             clear_btn: None,
             brightness_slider: None,
+            layer_btns: [None; 3],
             fx_handle: None,
             out_fx: None,
             at2s: None,
@@ -2003,12 +2004,12 @@ impl App {
             widgets::outline(ui, rect, 3.0, layer_color(l));
         }
         let mut dup = false;
+        let mut to_layer = None;
         ui.horizontal(|ui| {
             let inst = self.s.find(id).unwrap();
             ui.label(egui::RichText::new(&inst.name).strong());
-            if let Some(l) = live {
-                ui.label(egui::RichText::new(format!("live in L{}", l + 1)).color(layer_color(l)));
-            } else {
+            // live: the filled L button says where (no extra text)
+            if live.is_none() {
                 // not live: rendered with lower priority than the main mix
                 let fps = self.s.output.fps.clamp(1, 240);
                 let (txt, tip) = match self.prepare_div {
@@ -2023,8 +2024,27 @@ impl App {
                 if widgets::btn(ui, "duplicate").clicked() {
                     dup = true;
                 }
+                ui.add_space(8.0);
+                // straight onto a layer: L3 L2 L1 (right to left), in the layer colors
+                for li in (0..self.s.layers.len()).rev() {
+                    let (clicked, rect) = layer_button(ui, li, live);
+                    if clicked {
+                        to_layer = Some(li);
+                    }
+                    if let Some(b) = self.selftest.as_mut().and_then(|t| t.layer_btns.get_mut(li)) {
+                        *b = Some(rect);
+                    }
+                }
             });
         });
+        if let Some(li) = to_layer {
+            // the layer it plays in: off that layer (like × in the mixer); another: onto it
+            if live == Some(li) {
+                self.s.layers[li].instance = None;
+            } else {
+                self.s.load_into_layer(li, id);
+            }
+        }
         if dup {
             if let Some(slot) = self.s.slot_of(id) {
                 if let Some(ns) = self.s.duplicate_slot(slot, &mut self.rng) {
@@ -3212,10 +3232,57 @@ impl eframe::App for App {
         let Some(t) = self.selftest.as_mut() else { return };
         // after the screenshot: click an empty slot -> nothing selected
         // after "new": blackout on, click the brightness slider at ~40 % -> blackout off, fade in
-        if t.drag_step >= 27 {
-            if t.drag_step > 31 {
+        // then: the selftest session again, the generator (slot 1, made not live) selected; click L3 in
+        // the prepare detail -> it plays in L3; click L3 again -> L3 empty
+        if t.drag_step >= 32 {
+            if t.drag_step > 42 {
                 return;
             }
+            let step = t.drag_step;
+            let r = t.layer_btns[2];
+            let btn = |p, pressed| egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+            match step {
+                32 => {
+                    let fresh = selftest_session(t);
+                    self.s = fresh;
+                    self.s.selected_instance = self.s.slots[0].as_ref().map(|i| i.id);
+                    self.s.page = 0;
+                    // the selftest session has it live in L1 (L3 would be greyed out): off L1 first
+                    self.s.layers[0].instance = None;
+                }
+                34 | 38 => {
+                    if let Some(r) = r {
+                        raw.events.push(egui::Event::PointerMoved(r.center()));
+                    }
+                }
+                35 | 39 => {
+                    if let Some(r) = r {
+                        raw.events.push(btn(r.center(), true));
+                    }
+                }
+                36 | 40 => {
+                    if let Some(r) = r {
+                        raw.events.push(btn(r.center(), false));
+                    }
+                }
+                37 => {
+                    let g = self.s.slots[0].as_ref().map(|i| i.id);
+                    eprintln!(
+                        "selftest layer button: L3 clicked -> L3 = {:?} (expected the generator {:?}), selected layer = L{} (expected L3)",
+                        self.s.layers[2].instance,
+                        g,
+                        self.s.selected_layer + 1
+                    );
+                }
+                41 => eprintln!("selftest layer button: L3 clicked again -> L3 = {:?} (expected None)", self.s.layers[2].instance),
+                _ => {}
+            }
+            if let Some(t) = self.selftest.as_mut() {
+                t.drag_step += 1;
+            }
+            return;
+        }
+        if t.drag_step >= 27 {
             if let Some(r) = t.brightness_slider {
                 let p = egui::pos2(r.left() + r.width() * 0.4, r.center().y);
                 let btn = |pressed| egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
@@ -3416,6 +3483,8 @@ struct SelfTest {
     clear_btn: Option<egui::Pos2>,
     /// rect of the brightness slider (blackout -> fade in test)
     brightness_slider: Option<Rect>,
+    /// rects of the L1 L2 L3 buttons in the prepare detail (load / unload test)
+    layer_btns: [Option<Rect>; 3],
     /// recording test: 0 = not started, 1 = recording, 2 = stopped, 3 = finder checked
     rec_step: u8,
     rec_file: Option<PathBuf>,
@@ -4322,4 +4391,27 @@ mod tests {
         let g = finder_groups(&refs);
         assert_eq!(g, vec![("clips".to_string(), vec![0, 2]), ("clips/loops".to_string(), vec![1, 3])]);
     }
+}
+
+/// L1 / L2 / L3 button of the prepare detail: the layer number in its color; filled when the
+/// instance is live there (a click takes it off), disabled when it is live in another layer.
+/// Returns (clicked, its rect).
+fn layer_button(ui: &mut Ui, li: usize, live: Option<usize>) -> (bool, Rect) {
+    let c = layer_color(li);
+    let here = live == Some(li);
+    let other = live.is_some_and(|l| l != li);
+    let text = egui::RichText::new(format!("L{}", li + 1)).size(widgets::BTN_TEXT).color(if here { widgets::readable_on(c) } else { c });
+    let mut b = egui::Button::new(text).min_size(vec2(30.0, widgets::BTN.y)).stroke(egui::Stroke::new(1.0, c));
+    if here {
+        b = b.fill(c);
+    }
+    let r = ui.add_enabled(!other, b);
+    let r = if other {
+        r.on_disabled_hover_text(format!("live in L{}: an instance plays in one layer only (duplicate it)", live.unwrap() + 1))
+    } else if here {
+        r.on_hover_text(format!("live in L{}: click to take it off the layer", li + 1))
+    } else {
+        r.on_hover_text(format!("put it on L{} (replaces what plays there)", li + 1))
+    };
+    (r.clicked(), r.rect)
 }

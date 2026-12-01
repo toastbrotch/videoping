@@ -679,6 +679,17 @@ impl Session {
     }
 
     /// load instance into the selected mixer-layer. Already live in another layer -> nothing happens.
+    /// L1 / L2 / L3 buttons and the thumbnail menu: load into layer `li` and select that layer.
+    /// Not when it is live in another layer (an instance plays in one layer only): false then.
+    pub fn load_into_layer(&mut self, li: usize, id: u64) -> bool {
+        if li >= self.layers.len() || self.live_layer(id).is_some_and(|l| l != li) {
+            return false;
+        }
+        self.selected_layer = li;
+        self.load_into_selected_layer(id);
+        true
+    }
+
     pub fn load_into_selected_layer(&mut self, id: u64) {
         if let Some(l) = self.live_layer(id) {
             if l != self.selected_layer {
@@ -815,6 +826,21 @@ mod tests {
         s.layers[0].instance = None; // unloaded -> can be deleted
         assert!(s.delete_slot(3));
         assert!(s.slots[3].is_none());
+    }
+
+    #[test]
+    fn load_into_layer_picks_the_layer() {
+        let mut s = Session::default();
+        let a = inst(&mut s, 0);
+        let b = inst(&mut s, 1);
+        assert!(s.load_into_layer(2, a));
+        assert_eq!((s.layers[2].instance, s.selected_layer), (Some(a), 2));
+        assert!(!s.load_into_layer(0, a), "live in L3: not into another layer too");
+        assert_eq!(s.layers[0].instance, None);
+        assert!(s.load_into_layer(2, b), "replaces what plays there");
+        assert_eq!(s.layers[2].instance, Some(b));
+        assert!(s.load_into_layer(0, a), "a is free again");
+        assert!(!s.load_into_layer(7, a), "no such layer");
     }
 
     #[test]
