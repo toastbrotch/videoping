@@ -431,14 +431,8 @@ pub fn set(s: &mut Session, infos: &Infos, addr: &str, value: &Value) -> Result<
     match p.as_slice() {
         ["master", "blackout"] => s.master.blackout = want_bool()?,
         ["master", "freeze"] => s.master.freeze = want_bool()?,
-        ["master", "brightness"] => {
-            // like the slider: pulling it up during a blackout ends the blackout (fade in)
-            let v = want_num()?.clamp(0.0, 1.0);
-            if s.master.blackout && v > 0.0 {
-                s.master.blackout = false;
-            }
-            s.master.brightness = v;
-        }
+        // like the slider: pulling it up during a blackout ends the blackout (fade in)
+        ["master", "brightness"] => s.master.set_brightness(want_num()?),
         ["bpm"] => s.bpm = want_num()?.round().clamp(20.0, 300.0),
         ["bpm", "tap"] => return Ok(Effect::Tap),
         ["bpm", "half"] => s.bpm = (s.bpm * 0.5).round().max(20.0),
@@ -458,7 +452,7 @@ pub fn set(s: &mut Session, infos: &Infos, addr: &str, value: &Value) -> Result<
                     }
                 }
                 "active" => s.layers[li].active = want_bool()?,
-                "mix" => s.layers[li].mix.amount = want_num()?.clamp(0.0, 1.0),
+                "mix" => s.layers[li].set_mix(want_num()?),
                 "mixtype" => s.layers[li].mix.mix_type = mixtype_value(value).ok_or_else(|| format!("{addr}: A, Lk, iLk or Ad"))?,
                 "r" => s.layers[li].mix.rgb[0] = want_bool()?,
                 "g" => s.layers[li].mix.rgb[1] = want_bool()?,
@@ -488,7 +482,7 @@ pub fn set(s: &mut Session, infos: &Infos, addr: &str, value: &Value) -> Result<
                     let fx = effects_of_mut(s, &owner).and_then(|v| v.get_mut(ki)).ok_or_else(bad)?;
                     match *field {
                         "active" => fx.active = want_bool()?,
-                        "mix" => fx.mix.amount = want_num()?.clamp(0.0, 1.0),
+                        "mix" => fx.set_mix(want_num()?),
                         "mixtype" => fx.mix.mix_type = mixtype_value(value).ok_or_else(|| format!("{addr}: A, Lk, iLk or Ad"))?,
                         _ => return Err(bad()),
                     }
@@ -589,7 +583,7 @@ mod tests {
                 uid,
                 path: fx_path.clone(),
                 active: true,
-                mix: Mix::default(),
+                mix: Mix::default(), mix_anim: None,
                 params: crate::isf::default_params(&fx_info),
                 seed: 0.1,
                 open: false,

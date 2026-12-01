@@ -232,7 +232,9 @@ the prepare area uses two columns (see "layout of the tab live"):
   - mix-type and r/g/b are same-size buttons (like clip-mixer.gif), accent color when on, on one line:
     - left: A (alpha), Lk (lumakey), iLk (inv lumakey), Ad (add) — no dropdown
     - right: "Ch" R G B, with a margin to the right edge so it stays away from the × of effects / layers
-    - below: mix slider (0-100 %)
+    - below: mix slider (0-100 %); for mixer layers (2026-12-01, asked by the user): a parameter slider instead,
+      with the range limits and the transport row (forward / backward / jumpcut / pause, loop / once / bounce,
+      speed free or with the bpm), see "layer mix animation"
   - active/inactive
   - see clip-mixer.gif 
   - move up/down a layer
@@ -888,6 +890,33 @@ earlier idea, decided 2026-11-21:
 - now measured from the top of the scrolled content (the column's scroll area tells it): the bottom is the real
   content end (858 px in the same test), and after folding the column is in place the next frame
 - the same for the output effects in the mixer column; self-test VIDEOPING_SELFTEST_FOLD
+
+## layer mix animation (2026-12-01)
+- the user: the layer mixer's slider like a parameter slider, with all its features (play forward, backward,
+  jumpcut ...); effect mix sliders stay percent sliders
+- its look (the user: optically different, same function and style): the bar fills from the range start to the value
+  in the layer's color (layer 1 blue, 2 green, 3 orange: colors are reserved for the layer color code, and this is the
+  layer's amount), the value in percent; handle, [ ] limits and the transport row as on parameters
+  (widgets::range_slider_styled; parameter sliders stay neutral)
+- column widths by default (2026-12-01, asked by the user): the prepare grid 450 (the master's transport row fits on
+  one line), the prepare detail and the mixer / output column share the rest equally; the panel ids got a version
+  ("grid_col_v2", "detail_col_v2") so the new widths apply once also to a layout saved before
+- the same for every effect's mix (EffectInst.mix_anim, filled in plum: the layer colors stand for layers) and the
+  master brightness (Master.brightness_anim, plum, on its own line below BLACKOUT / FREEZE; during a blackout the bar
+  shows 0 %, pulling it up ends the blackout, the range limits stay editable) (2026-12-01, asked by the user); the old
+  percent sliders are gone
+- Layer.mix_anim: an AnimParam (0..1); the renderer ticks it every frame (jumpcut on the bpm like parameters) and
+  copies its value into mix.amount, which everything else reads as before (mixer shader, luma key cut, MIDI rings,
+  MCP); sessions from before have none: made from the saved amount
+- setting the mix (/layer/N/mix: MIDI, MCP, ai; Layer::set_mix) sets the value and the animation together; a running
+  animation moves on from there (as parameters do); nothing writes mix.amount directly any more
+- undo: mix.amount is left out of the comparison (it follows the animation), the animation's value only counts
+  while it is paused
+- undo histories now take their starting point at once, even while a controller sends: before, a busy controller
+  could delay it past the first change (the midi self-test found that), which then could not be undone
+- tested: unit test (old sessions, set, undo key); self-test VIDEOPING_SELFTEST_LAYERMIX (bouncing 0.2..0.8: the
+  amount moved 0.21..0.80 over 2 s; /layer/1/mix while bouncing sets the value, the animation goes on); the normal,
+  undo and midi self-tests
 
 # ideas
 

@@ -149,20 +149,39 @@ pub fn live_value(s: &crate::state::Session) -> Value {
     v
 }
 
+/// One animated channel: phase / direction always change, the value while it runs.
+fn strip_channel(ch: &mut Value) {
+    if let Value::Object(c) = ch {
+        let running = c.get("mode").and_then(|x| x.as_str()) != Some("Pause");
+        c.remove("phase");
+        c.remove("dir");
+        if running {
+            c.remove("value");
+        }
+    }
+}
+
 /// Animated parameters: a running one's value / phase / direction change by themselves.
 fn strip_running(v: &mut Value) {
     match v {
         Value::Object(m) => {
             if let Some(Value::Array(chs)) = m.get_mut("Anim") {
-                for ch in chs.iter_mut() {
-                    if let Value::Object(c) = ch {
-                        let running = c.get("mode").and_then(|x| x.as_str()) != Some("Pause");
-                        c.remove("phase");
-                        c.remove("dir");
-                        if running {
-                            c.remove("value");
-                        }
-                    }
+                chs.iter_mut().for_each(strip_channel);
+            }
+            // the master brightness follows its animation (which counts when paused)
+            if m.get("brightness_anim").is_some_and(|c| c.is_object()) {
+                m.remove("brightness");
+                if let Some(ch) = m.get_mut("brightness_anim") {
+                    strip_channel(ch);
+                }
+            }
+            // a layer's or an effect's mix.amount follows its mix animation (which counts when paused)
+            if m.get("mix_anim").is_some_and(|c| c.is_object()) {
+                if let Some(Value::Object(mix)) = m.get_mut("mix") {
+                    mix.remove("amount");
+                }
+                if let Some(ch) = m.get_mut("mix_anim") {
+                    strip_channel(ch);
                 }
             }
             for x in m.values_mut() {
@@ -365,6 +384,65 @@ mod tests {
         let mut v = json!({ "x": { "Anim": [{ "value": 0.2, "mode": "Pause", "phase": 0.1, "dir": 1.0 }] } });
         strip_running(&mut v);
         assert_eq!(v, json!({ "x": { "Anim": [{ "value": 0.2, "mode": "Pause" }] } }));
+    }
+
+    #[test]
+    fn layer_mix_animation() {
+        use crate::state::{PlayMode, Session};
+        // an old session: no mix animation; it is made from the saved amount
+        let mut s = Session::default();
+        let mut v = serde_json::to_value(&s).unwrap();
+        v["layers"][1]["mix"]["amount"] = json!(0.3);
+        v["layers"][1].as_object_mut().unwrap().remove("mix_anim");
+        let mut old: Session = serde_json::from_value(v).unwrap();
+        assert!(old.layers[1].mix_anim.is_none());
+        assert_eq!(old.layers[1].mix_anim().value, 0.3);
+        // set: value and animation together
+        s.layers[0].set_mix(0.4);
+        assert_eq!((s.layers[0].mix.amount, s.layers[0].mix_anim().value), (0.4, 0.4));
+        s.layers[0].set_mix(7.0);
+        assert_eq!(s.layers[0].mix.amount, 1.0, "clamped");
+        // undo: a running mix animation moves by itself, a paused one's value is a change
+        let k0 = key_of(&live_value(&s));
+        s.layers[0].mix_anim().mode = PlayMode::Forward;
+        let k1 = key_of(&live_value(&s));
+        assert_ne!(k0, k1, "starting the animation is a change");
+        s.layers[0].mix_anim().value = 0.2;
+        s.layers[0].mix.amount = 0.2;
+        assert_eq!(key_of(&live_value(&s)), k1, "the running value is no change");
+        s.layers[0].mix_anim().mode = PlayMode::Pause;
+        let k2 = key_of(&live_value(&s));
+        s.layers[0].set_mix(0.7);
+        assert_ne!(key_of(&live_value(&s)), k2, "a paused value is");
+        // effects: the same
+        let mut fx = crate::state::EffectInst { uid: 1, path: "/x/a.fs".into(), active: true, mix: crate::state::Mix { amount: 0.6, ..Default::default() }, mix_anim: None, params: vec![], seed: 0.5, open: true };
+        assert_eq!(fx.mix_anim().value, 0.6, "made from the saved amount");
+        let mut v = serde_json::to_value(&fx).unwrap();
+        v.as_object_mut().unwrap().remove("mix_anim");
+        let old: crate::state::EffectInst = serde_json::from_value(v).unwrap();
+        assert!(old.mix_anim.is_none(), "effects from before load");
+        fx.mix_anim().mode = PlayMode::Forward;
+        let mut a = json!({ "e": serde_json::to_value(&fx).unwrap() });
+        strip_running(&mut a);
+        fx.mix_anim().value = 0.1;
+        fx.mix.amount = 0.1;
+        let mut b = json!({ "e": serde_json::to_value(&fx).unwrap() });
+        strip_running(&mut b);
+        assert_eq!(a, b, "a running effect mix is no change");
+        // the master brightness: old sessions, blackout, undo
+        let mut m: crate::state::Master = serde_json::from_value(json!({ "brightness": 0.7 })).unwrap();
+        assert_eq!(m.brightness_anim().value, 0.7, "made from the saved brightness");
+        m.blackout = true;
+        m.set_brightness(0.0);
+        assert!(m.blackout, "0 keeps the blackout");
+        m.set_brightness(0.4);
+        assert!(!m.blackout && m.brightness == 0.4 && m.brightness_anim().value == 0.4, "pulling it up ends it");
+        let mut s = Session::default();
+        s.master.brightness_anim().mode = PlayMode::Forward;
+        let k = key_of(&live_value(&s));
+        s.master.brightness = 0.3;
+        s.master.brightness_anim().value = 0.3;
+        assert_eq!(key_of(&live_value(&s)), k, "a running brightness animation is no change");
     }
 
     #[test]

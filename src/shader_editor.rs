@@ -626,7 +626,7 @@ impl App {
             let inst = if info.is_effect {
                 base.and_then(|id| self.s.find(id)).cloned().map(|mut b| {
                     b.effects.truncate(MAX_EFFECTS - 1);
-                    b.effects.push(EffectInst { uid: EDITOR_ID, path: work.clone(), active: true, mix: Mix::default(), params: isf::default_params(&info), seed: 0.5, open: true });
+                    b.effects.push(EffectInst { uid: EDITOR_ID, path: work.clone(), active: true, mix: Mix::default(), mix_anim: None, params: isf::default_params(&info), seed: 0.5, open: true });
                     b
                 })
             } else {

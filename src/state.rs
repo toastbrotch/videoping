@@ -247,6 +247,10 @@ pub struct EffectInst {
     pub path: PathBuf,
     pub active: bool,
     pub mix: Mix,
+    /// the mix slider as an animated range (like a parameter); the renderer copies its value into
+    /// mix.amount every frame. None in sessions from before: made from mix.amount
+    #[serde(default)]
+    pub mix_anim: Option<AnimParam>,
     pub params: Vec<Param>,
     #[serde(default)]
     pub seed: f32,
@@ -302,17 +306,79 @@ pub struct Layer {
     pub instance: Option<u64>,
     pub active: bool,
     pub mix: Mix,
+    /// the mix slider as an animated range, like a parameter (range limits, forward / backward /
+    /// bounce / jumpcut, loop, speed free or with the bpm); the renderer copies its value into
+    /// mix.amount every frame. None in sessions from before: made from mix.amount
+    #[serde(default)]
+    pub mix_anim: Option<AnimParam>,
+}
+
+/// A mix animation (of a layer or an effect), made from mix.amount when there is none yet.
+pub fn mix_anim<'a>(mix: &Mix, anim: &'a mut Option<AnimParam>) -> &'a mut AnimParam {
+    let amount = mix.amount;
+    anim.get_or_insert_with(|| AnimParam::new(amount, 0.0, 1.0))
+}
+
+/// Set a mix (ui, midi, mcp): the value and its animation together. With an animation running, it
+/// moves on from there (as a parameter does).
+pub fn set_mix(mix: &mut Mix, anim: &mut Option<AnimParam>, v: f32) {
+    let v = v.clamp(0.0, 1.0);
+    mix.amount = v;
+    mix_anim(mix, anim).value = v;
+}
+
+impl Layer {
+    /// The mix animation (made from mix.amount when the session has none yet).
+    pub fn mix_anim(&mut self) -> &mut AnimParam {
+        mix_anim(&self.mix, &mut self.mix_anim)
+    }
+
+    pub fn set_mix(&mut self, v: f32) {
+        set_mix(&mut self.mix, &mut self.mix_anim, v);
+    }
+}
+
+impl Master {
+    pub fn brightness_anim(&mut self) -> &mut AnimParam {
+        let b = self.brightness;
+        self.brightness_anim.get_or_insert_with(|| AnimParam::new(b, 0.0, 1.0))
+    }
+
+    /// Set the brightness (ui, midi, mcp): value and animation together; pulling it up during a
+    /// blackout ends the blackout.
+    pub fn set_brightness(&mut self, v: f32) {
+        let v = v.clamp(0.0, 1.0);
+        if self.blackout && v > 0.0 {
+            self.blackout = false;
+        }
+        self.brightness = v;
+        self.brightness_anim().value = v;
+    }
+}
+
+impl EffectInst {
+    pub fn mix_anim(&mut self) -> &mut AnimParam {
+        mix_anim(&self.mix, &mut self.mix_anim)
+    }
+
+    pub fn set_mix(&mut self, v: f32) {
+        set_mix(&mut self.mix, &mut self.mix_anim, v);
+    }
 }
 
 impl Default for Layer {
     fn default() -> Self {
-        Layer { instance: None, active: true, mix: Mix::default() }
+        Layer { instance: None, active: true, mix: Mix::default(), mix_anim: Some(AnimParam::new(1.0, 0.0, 1.0)) }
     }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Master {
     pub brightness: f32,
+    /// the brightness slider as an animated range (like a parameter); the renderer copies its value
+    /// into brightness every frame. None in sessions from before: made from brightness
+    #[serde(default)]
+    pub brightness_anim: Option<AnimParam>,
     /// not saved as "on": always start with blackout/freeze off
     #[serde(skip)]
     pub blackout: bool,
@@ -322,7 +388,7 @@ pub struct Master {
 
 impl Default for Master {
     fn default() -> Self {
-        Master { brightness: 1.0, blackout: false, freeze: false }
+        Master { brightness: 1.0, brightness_anim: Some(AnimParam::new(1.0, 0.0, 1.0)), blackout: false, freeze: false }
     }
 }
 

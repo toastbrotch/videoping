@@ -528,6 +528,12 @@ impl Renderer {
         let mut pi = 0;
         for fx in effects.iter_mut() {
             tick_params(&mut fx.params, fc);
+            // the effect's mix animation moves on (like parameters); the effect mix uses its value
+            let a = fx.mix_anim();
+            let jump = a.mode == crate::state::PlayMode::Jumpcut && fc.jump(a.speed.jump_beats());
+            a.tick(fc.dt, fc.bpm, jump, fc.rng);
+            let v = a.value.clamp(0.0, 1.0);
+            fx.mix.amount = v;
             if !fx.active {
                 continue;
             }
@@ -683,6 +689,22 @@ impl Renderer {
         fc: &mut FrameCtx,
         map: Option<&MapFrame>,
     ) -> glow::Texture {
+        // the master brightness animation moves on (like a parameter)
+        {
+            let a = s.master.brightness_anim();
+            let jump = a.mode == crate::state::PlayMode::Jumpcut && fc.jump(a.speed.jump_beats());
+            a.tick(fc.dt, fc.bpm, jump, fc.rng);
+            let v = a.value.clamp(0.0, 1.0);
+            s.master.brightness = v;
+        }
+        // the layers' mix animations move on (like parameters); the mix uses their value
+        for layer in s.layers.iter_mut() {
+            let a = layer.mix_anim();
+            let jump = a.mode == crate::state::PlayMode::Jumpcut && fc.jump(a.speed.jump_beats());
+            a.tick(fc.dt, fc.bpm, jump, fc.rng);
+            let v = a.value.clamp(0.0, 1.0);
+            layer.mix.amount = v;
+        }
         // mixer: bottom layer (3) first, top layer (1) last
         self.meter.begin(gl, Key::Mixer);
         self.comp[0].clear(gl);

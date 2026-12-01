@@ -7,18 +7,6 @@ use egui::{pos2, vec2, Color32, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
 /// chosen to sit in the hue gap furthest away from the layer colors (blue, green, orange).
 pub const ACCENT: Color32 = Color32::from_rgb(0x8B, 0x4A, 0x87);
 
-/// 0..1 value shown and edited as integer percent 0..100.
-pub fn percent_slider(ui: &mut Ui, v: &mut f32, label: &str) -> egui::Response {
-    let mut pct = (*v * 100.0).round();
-    let slider = egui::Slider::new(&mut pct, 0.0..=100.0).step_by(1.0).fixed_decimals(0).suffix(" %");
-    // empty label: no text (and no gap) after the value
-    let r = ui.add(if label.is_empty() { slider } else { slider.text(label) });
-    if r.changed() {
-        *v = pct / 100.0;
-    }
-    r
-}
-
 /// Minimum size of every button (= the R G B buttons).
 pub const BTN: egui::Vec2 = vec2(30.0, 18.0);
 /// Text size of buttons.
@@ -191,6 +179,13 @@ fn track_grab(ui: &Ui, resp: &egui::Response, b: &Brackets, x_start: f32, x_end:
 /// Range slider of an animated parameter: "[" "]" limiter handles (the animation range) and the
 /// current value (white). In pause mode a click / drag on the bar sets the value.
 pub fn range_slider(ui: &mut Ui, a: &mut AnimParam, min: f32, max: f32, integer: bool) -> egui::Response {
+    range_slider_styled(ui, a, min, max, integer, None, false)
+}
+
+/// The range slider with a look of its own and the same behavior: `fill` paints the part from the
+/// range start to the value in that color (a layer's mix in its layer color), `percent` shows the
+/// value as "72 %".
+pub fn range_slider_styled(ui: &mut Ui, a: &mut AnimParam, min: f32, max: f32, integer: bool, fill: Option<Color32>, percent: bool) -> egui::Response {
     let (outer, mut resp) = ui.allocate_exact_size(vec2(ui.available_width().max(60.0), BAR_H), Sense::click_and_drag());
     let rect = outer.shrink2(vec2(2.0, 0.0));
     let span = (max - min).abs().max(1e-6);
@@ -226,11 +221,26 @@ pub fn range_slider(ui: &mut Ui, a: &mut AnimParam, min: f32, max: f32, integer:
     let track = rect.shrink2(vec2(0.0, 3.0));
     p.rect_filled(track, 2.0, ui.visuals().extreme_bg_color);
     p.rect_filled(Rect::from_min_max(pos2(xs, track.top()), pos2(xe, track.bottom())), 0.0, Color32::from_gray(62));
-    b.paint(p);
     let vx = to_x(a.value);
+    if let Some(c) = fill {
+        p.rect_filled(Rect::from_min_max(pos2(xs, track.top()), pos2(vx.max(xs), track.bottom())), 0.0, c);
+    }
+    b.paint(p);
     p.line_segment([pos2(vx, track.top()), pos2(vx, track.bottom())], Stroke::new(2.0, Color32::WHITE));
-    let txt = if integer { format!("{:.0}", a.value) } else { format!("{:.2}", a.value) };
-    p.text(rect.right_center() - vec2(HANDLE_W + 6.0, 0.0), egui::Align2::RIGHT_CENTER, txt, egui::FontId::monospace(10.0), ui.visuals().weak_text_color());
+    let txt = if percent {
+        format!("{:.0} %", a.value * 100.0)
+    } else if integer {
+        format!("{:.0}", a.value)
+    } else {
+        format!("{:.2}", a.value)
+    };
+    // the text sits at the right end: on the fill it takes the color readable on it
+    let at = rect.right_center() - vec2(HANDLE_W + 6.0, 0.0);
+    let color = match fill {
+        Some(c) if vx > at.x - 30.0 => readable_on(c),
+        _ => ui.visuals().weak_text_color(),
+    };
+    p.text(at, egui::Align2::RIGHT_CENTER, txt, egui::FontId::monospace(10.0), color);
     resp
 }
 
@@ -334,15 +344,30 @@ fn cell(ui: &mut Ui, on: bool, text: &str) -> egui::Response {
 /// Right margin of the "Ch R G B" group, keeps it away from the × of effect rows / layers.
 const MIX_RIGHT_MARGIN: f32 = 28.0;
 
-/// mix-type, r/g/b channel and mix percentage, as buttons like resolume 2:
-///   A  Lk  iLk  Ad          Ch  R  G  B
-///   mix ───────────────────────── %
-pub fn mix_controls(ui: &mut Ui, mix: &mut Mix, id_salt: impl std::hash::Hash + std::fmt::Debug) {
+/// The mix controls of a mixer layer: mix type, R G B, and the mix as a parameter slider (range
+/// limits, play modes, loop, speed). The value goes into mix.amount at once.
+pub fn layer_mix_controls(ui: &mut Ui, layer: &mut crate::state::Layer, color: Color32, id_salt: impl std::hash::Hash + std::fmt::Debug) {
+    anim_mix_controls(ui, &mut layer.mix, &mut layer.mix_anim, color, "how strongly this layer covers what is below it", id_salt);
+}
+
+/// The mix controls of an effect: as a layer's, the fill in plum (the layer colors stand for layers).
+pub fn effect_mix_controls(ui: &mut Ui, fx: &mut crate::state::EffectInst, id_salt: impl std::hash::Hash + std::fmt::Debug) {
+    anim_mix_controls(ui, &mut fx.mix, &mut fx.mix_anim, ACCENT, "how much of the effect is mixed over what goes into it", id_salt);
+}
+
+/// Mix type, R G B, and the mix as a parameter slider (range limits, play modes, loop, speed),
+/// filled in `color`, in percent. The value goes into mix.amount at once.
+fn anim_mix_controls(ui: &mut Ui, mix: &mut Mix, anim: &mut Option<AnimParam>, color: Color32, plain_tip: &str, id_salt: impl std::hash::Hash + std::fmt::Debug) {
     ui.push_id(id_salt, |ui| {
+        let tip = match mix.mix_type {
+            crate::state::MixType::LumaKey => "luma fade: lower = more of the dark parts disappear (100 % = only black is keyed out, 0 % = nothing left)",
+            crate::state::MixType::InvLumaKey => "luma fade: lower = more of the bright parts disappear (100 % = only white is keyed out, 0 % = nothing left)",
+            _ => plain_tip,
+        };
+        // mix type and R G B as for effects, without their percent slider
         let gap = 2.0;
         let mix_w = 4.0 * (BTN.x + gap);
         let ch_w = 22.0 + 3.0 * (BTN.x + gap) + MIX_RIGHT_MARGIN;
-        // not enough room for both groups on one line -> "Ch R G B" goes to its own line
         let one_line = ui.available_width() >= mix_w + ch_w + 12.0;
         let ch_group = |ui: &mut Ui, mix: &mut Mix| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -371,12 +396,12 @@ pub fn mix_controls(ui: &mut Ui, mix: &mut Mix, id_salt: impl std::hash::Hash + 
         if !one_line {
             ui.horizontal(|ui| ch_group(ui, mix));
         }
-        let tip = match mix.mix_type {
-            crate::state::MixType::LumaKey => "luma fade: lower = more of the dark parts disappear (100 % = only black is keyed out, 0 % = nothing left)",
-            crate::state::MixType::InvLumaKey => "luma fade: lower = more of the bright parts disappear (100 % = only white is keyed out, 0 % = nothing left)",
-            _ => "how strongly this layer covers what is below it",
-        };
-        percent_slider(ui, &mut mix.amount, "mix").on_hover_text(tip);
+        // the mix: a parameter slider with its transport row, filled in `color`, in percent
+        let a = crate::state::mix_anim(mix, anim);
+        range_slider_styled(ui, a, 0.0, 1.0, false, Some(color), true).on_hover_text(tip);
+        transport_row(ui, &mut a.mode, &mut a.loop_mode, &mut a.speed, "/s");
+        let v = a.value.clamp(0.0, 1.0);
+        mix.amount = v;
     });
 }
 

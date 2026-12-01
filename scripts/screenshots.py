@@ -165,9 +165,11 @@ try:
     bar.paste(im.crop((right, 0, W, 36)), (740, 0))
     save(bar, "topbar.png")
     save(im.crop((0, 36, 390, 36 + 648)), "finder.png")
-    save(im.crop((392, 36, 392 + 620, 36 + 1440)), "prepare.png")
-    save(pal(im.crop((1022, 36, 1022 + 890, 36 + 1700))), "detail.png")
-    save(pal(im.crop((1920, 36, 1920 + 1080, 36 + 1100))), "mixer.png")
+    # the columns (3000 px wide window): finder 0..390, prepare grid 392..1066, prepare detail 1068..2021,
+    # mixer / output 2035..2988 (detail and mixer the same width)
+    save(im.crop((392, 36, 392 + 674, 36 + 1440)), "prepare.png")
+    save(pal(im.crop((1068, 36, 1068 + 953, 36 + 1700))), "detail.png")
+    save(pal(im.crop((2035, 36, 2035 + 953, 36 + 1180))), "mixer.png")
 
     im, _ = shot("editor", {"VIDEOPING_SELFTEST_TAB": "shader", "VIDEOPING_SELFTEST_SHOT_AT": "9", "VIDEOPING_SELFTEST_EDIT": f"{pack}/effects/invert.fs"}, main, "ai-mock-shader.py")
     save(pal(im.resize((1500, 909), Image.LANCZOS), 200), "editor.png")

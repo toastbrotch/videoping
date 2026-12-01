@@ -528,7 +528,7 @@ impl App {
             uid: self.s.new_id(),
             path: path.to_path_buf(),
             active: true,
-            mix: Mix::default(),
+            mix: Mix::default(), mix_anim: None,
             params: isf::default_params(&info),
             seed: self.rng.next_f32(),
             open: false,
@@ -590,6 +590,7 @@ impl App {
     /// mouse button down, no text field in use, no midi control moved in the last 0.4 s), at most
     /// every 0.3 s.
     fn undo_observe(&mut self, ctx: &egui::Context) {
+        self.undo_baseline();
         if self.undo_checked.elapsed().as_millis() < 300 {
             return;
         }
@@ -598,6 +599,30 @@ impl App {
             return;
         }
         self.undo_observe_now();
+    }
+
+    /// A history without a starting point takes the current state at once (no step), even while
+    /// something moves: otherwise a busy controller could delay it past the first change, which
+    /// then could not be undone. Later steps wait for a finished action (undo_observe).
+    fn undo_baseline(&mut self) {
+        use crate::undo::{key_of, live_value};
+        if self.undo_live.current().is_none() {
+            let v = live_value(&self.s);
+            self.undo_live.absorb(&self.s, key_of(&v), v);
+        }
+        if self.undo_map.current().is_none() {
+            if let Some(m) = self.maps.get(&self.s.output.mapping).cloned() {
+                let v = serde_json::to_value(&m).unwrap_or_default();
+                self.undo_map.absorb(&m, key_of(&v), v);
+            }
+        }
+        if self.undo_midi.current().is_none() {
+            let prof = self.midi.as_ref().zip(self.midi_sel_port.as_ref()).and_then(|(m, port)| m.device_profile(port).map(|pi| m.profiles()[pi].clone()));
+            if let Some(p) = prof {
+                let v = serde_json::to_value(&p).unwrap_or_default();
+                self.undo_midi.absorb(&p, key_of(&v), v);
+            }
+        }
     }
 
     /// The same now (also before an undo, so a change just made is undoable too).
@@ -2213,7 +2238,7 @@ impl App {
                 }
                 // mix-type, R G B and mix slider are always visible; parameters only when folded out
                 ui.indent(("fx", fx.uid), |ui| {
-                    widgets::mix_controls(ui, &mut fx.mix, ("fxmix", fx.uid));
+                    widgets::effect_mix_controls(ui, fx, ("fxmix", fx.uid));
                     if fx.open {
                         if let Some(info) = infos.get(&fx.path) {
                             params_ui(ui, info, &mut fx.params, fx_docs.get(i).and_then(|d| d.as_deref()), ("fxp", fx.uid));
@@ -2378,7 +2403,7 @@ impl App {
                                     t.l2_mix = Some(ui.cursor().min);
                                 }
                             }
-                            widgets::mix_controls(ui, &mut self.s.layers[li].mix, ("layermix", li));
+                            widgets::layer_mix_controls(ui, &mut self.s.layers[li], widgets::layer_color(li), ("layermix", li));
                         });
                     });
                     // clip basics (only for clips with a timeline)
@@ -2461,7 +2486,8 @@ impl App {
     /// master: blackout, freeze, brightness (below the prepare grid)
     fn section_master(&mut self, ui: &mut Ui) {
         ui.label("master");
-        // one line: BLACKOUT, FREEZE, brightness slider (takes the rest)
+        // BLACKOUT and FREEZE on one line, the brightness slider on its own line below, then its
+        // transport row
         ui.horizontal(|ui| {
             let m = &mut self.s.master;
             let bo = if m.blackout { Color32::from_rgb(200, 30, 30) } else { ui.visuals().widgets.inactive.weak_bg_fill };
@@ -2472,26 +2498,36 @@ impl App {
             if ui.add(egui::Button::new(egui::RichText::new("FREEZE").strong()).fill(fz).min_size(vec2(70.0, 28.0))).clicked() {
                 m.freeze = !m.freeze;
             }
-            // during blackout the slider shows 0 %; pulling it up ends the blackout -> fade in from black
-            let mut v = if m.blackout { 0.0 } else { m.brightness };
-            ui.spacing_mut().slider_width = fill_slider_width(ui, 0.0);
-            let r = widgets::percent_slider(ui, &mut v, "").on_hover_text("brightness");
+        });
+        {
+            let m = &mut self.s.master;
+            // the brightness: a parameter slider in plum, in percent; during blackout it shows 0 %,
+            // pulling it up ends the blackout -> fade in from black
+            let blackout = m.blackout;
+            let a = m.brightness_anim();
+            let mut shown = a.clone();
+            if blackout {
+                shown.value = 0.0;
+            }
+            let r = widgets::range_slider_styled(ui, &mut shown, 0.0, 1.0, false, Some(ACCENT), true).on_hover_text("brightness of the whole output");
             if let Some(t) = self.selftest.as_mut() {
-                // the bar part only (without the value field)
-                t.brightness_slider = Some(Rect::from_min_size(r.rect.min, vec2(ui.spacing().slider_width, r.rect.height())));
+                t.brightness_slider = Some(r.rect);
             }
             let m = &mut self.s.master;
             if r.changed() {
-                if m.blackout {
-                    if v > 0.0 {
-                        m.blackout = false;
-                        m.brightness = v;
-                    }
-                } else {
-                    m.brightness = v;
+                let a = m.brightness_anim();
+                a.lo = shown.lo;
+                a.hi = shown.hi;
+                if !blackout || shown.value > 0.0 {
+                    a.value = shown.value;
+                    a.phase = shown.phase;
+                    m.brightness = shown.value;
+                    m.blackout = false;
                 }
             }
-        });
+        }
+        let a = self.s.master.brightness_anim();
+        widgets::transport_row(ui, &mut a.mode, &mut a.loop_mode, &mut a.speed, "/s");
     }
 
     /// Record box (column 2, below bpm): REC with time, size and meter (the folder is in the REC hover).
@@ -3021,12 +3057,15 @@ impl App {
         egui::Panel::left("col1").resizable(true).default_size(260.0).size_range(160.0..=600.0).show(ui, |ui| {
             self.col_finder(ui, frame);
         });
-        egui::Panel::left("grid_col").resizable(true).default_size(420.0).size_range(240.0..=900.0).show(ui, |ui| {
+        // prepare grid: wide enough that the master's transport row fits on one line. The panel ids
+        // carry a version: new default widths apply once also to a layout saved before (2026-12-01)
+        const GRID_W: f32 = 450.0;
+        egui::Panel::left("grid_col_v2").resizable(true).default_size(GRID_W).size_range(240.0..=900.0).show(ui, |ui| {
             self.col_grid(ui, frame);
         });
-        // prepare detail: ~30% of the window by default (10% narrower than the old layout)
-        let detail_w = (ctx.content_rect().width() * 0.30).clamp(320.0, 900.0);
-        egui::Panel::left("detail_col").resizable(true).default_size(detail_w).size_range(260.0..=1000.0).show(ui, |ui| {
+        // prepare detail and the mixer / output column share the rest equally by default
+        let detail_w = ((ctx.content_rect().width() - 260.0 - GRID_W) / 2.0).clamp(320.0, 1000.0);
+        egui::Panel::left("detail_col_v2").resizable(true).default_size(detail_w).size_range(260.0..=1000.0).show(ui, |ui| {
             // always claim the full width: an empty detail must not shrink the column
             ui.set_min_width(ui.available_width());
             // preview stays on top, the rest scrolls below it
@@ -3151,7 +3190,7 @@ impl eframe::App for App {
             return;
         }
         // the MIDI self-test plays without the simulated mouse (its clicks select layers too)
-        if ["VIDEOPING_SELFTEST_MIDI", "VIDEOPING_SELFTEST_VP", "VIDEOPING_SELFTEST_QUIT", "VIDEOPING_SELFTEST_SESSION", "VIDEOPING_SELFTEST_UNDO", "VIDEOPING_SELFTEST_FOLD"].iter().any(|v| std::env::var_os(v).is_some()) {
+        if ["VIDEOPING_SELFTEST_MIDI", "VIDEOPING_SELFTEST_VP", "VIDEOPING_SELFTEST_QUIT", "VIDEOPING_SELFTEST_SESSION", "VIDEOPING_SELFTEST_UNDO", "VIDEOPING_SELFTEST_FOLD", "VIDEOPING_SELFTEST_LAYERMIX"].iter().any(|v| std::env::var_os(v).is_some()) {
             return;
         }
         let in_pt = self.s.selected_instance.and_then(|id| self.s.find(id)).and_then(|i| match &i.source {
@@ -3422,7 +3461,7 @@ fn selftest_session(t: &SelfTest) -> Session {
             uid: fx_uid,
             path: fx_path,
             active: true,
-            mix: Mix::default(),
+            mix: Mix::default(), mix_anim: None,
             params: isf::default_params(&fx_info),
             seed: rng.next_f32(),
             open: true,
@@ -3431,7 +3470,7 @@ fn selftest_session(t: &SelfTest) -> Session {
             uid: fx2_uid,
             path: root.join("isf-pack/effects/color-adjust.fs"),
             active: false,
-            mix: Mix { mix_type: MixType::Add, amount: 0.5, rgb: [true, false, true] },
+            mix: Mix { mix_type: MixType::Add, amount: 0.5, rgb: [true, false, true] }, mix_anim: None,
             params: isf::default_params(&fx_info),
             seed: rng.next_f32(),
             open: false,
@@ -3468,7 +3507,7 @@ fn selftest_session(t: &SelfTest) -> Session {
         s.layers[1].instance = Some(gen_id);
     }
     if let Some(a) = std::env::var("VIDEOPING_SELFTEST_L1AMOUNT").ok().and_then(|v| v.parse::<f32>().ok()) {
-        s.layers[0].mix.amount = a / 100.0;
+        s.layers[0].set_mix(a / 100.0);
     }
     s.selected_instance = Some(clip_id);
     // finder: only the repo shaders and the self-test folder (no private files in screenshots)
@@ -3958,6 +3997,56 @@ impl App {
                 STEP.store(3, Ordering::Relaxed);
                 let err = self.r.as_ref().and_then(|r| r.shader_error(&self.shed.work)).map(String::from);
                 eprintln!("selftest editor: fixed -> error {err:?} (expected None), dirty = {} (expected false), preview = {}", self.shed.dirty(), self.r.as_ref().is_some_and(|r| r.output_of(crate::render::EDITOR_ID).is_some()));
+            }
+        }
+        // VIDEOPING_SELFTEST_LAYERMIX=1: layer 1's mix bounces (1 s per sweep, range 0.2..0.8): its
+        // amount must move over time and stay inside the range; then /layer/1/mix sets it
+        if std::env::var_os("VIDEOPING_SELFTEST_LAYERMIX").is_some() {
+            use std::sync::Mutex;
+            static SEEN: Mutex<Vec<f32>> = Mutex::new(vec![]);
+            static FX: Mutex<Vec<f32>> = Mutex::new(vec![]);
+            static STEP: Mutex<u8> = Mutex::new(0);
+            let mut step = STEP.lock().unwrap();
+            match *step {
+                0 if secs > 1.0 => {
+                    let a = self.s.layers[0].mix_anim();
+                    a.lo = 0.2;
+                    a.hi = 0.8;
+                    a.mode = crate::state::PlayMode::Forward;
+                    a.loop_mode = crate::state::LoopMode::Bounce;
+                    a.speed.bpm_mode = false;
+                    a.speed.free = 1.0;
+                    // and the clip's effect 1 (slot 9): bouncing 0.1..0.5
+                    if let Some(fx) = self.s.slots[8].as_mut().and_then(|i| i.effects.first_mut()) {
+                        let a = fx.mix_anim();
+                        a.lo = 0.1;
+                        a.hi = 0.5;
+                        a.mode = crate::state::PlayMode::Forward;
+                        a.loop_mode = crate::state::LoopMode::Bounce;
+                        a.speed.bpm_mode = false;
+                        a.speed.free = 1.0;
+                    }
+                    *step = 1;
+                }
+                1 if secs < 3.0 => {
+                    SEEN.lock().unwrap().push(self.s.layers[0].mix.amount);
+                    if let Some(fx) = self.s.slots[8].as_ref().and_then(|i| i.effects.first()) {
+                        FX.lock().unwrap().push(fx.mix.amount);
+                    }
+                }
+                1 => {
+                    let seen = SEEN.lock().unwrap();
+                    let (lo, hi) = seen.iter().fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
+                    eprintln!("selftest layer mix: bouncing 0.2..0.8 for 2 s: amount went from {lo:.2} to {hi:.2} over {} frames (expected about 0.20 .. 0.80)", seen.len());
+                    let fxs = FX.lock().unwrap();
+                    let (flo, fhi) = fxs.iter().fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
+                    eprintln!("selftest effect mix: bouncing 0.1..0.5 for 2 s: amount went from {flo:.2} to {fhi:.2} (expected about 0.10 .. 0.50; the clip's effects render while it is live)");
+                    let _ = self.control_set("/layer/1/mix", &crate::control::Value::Num(0.5));
+                    let (value, mode) = (self.s.layers[0].mix_anim().value, self.s.layers[0].mix_anim().mode);
+                    eprintln!("selftest layer mix: /layer/1/mix set to 0.5 while bouncing -> value {value:.2}, still {mode:?}");
+                    *step = 2;
+                }
+                _ => {}
             }
         }
         // VIDEOPING_SELFTEST_FOLD=1: the clip's two effects unfolded, the detail column scrolled to
