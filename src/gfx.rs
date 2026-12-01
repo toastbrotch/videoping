@@ -399,13 +399,75 @@ out vec4 o;
 uniform sampler2D src;
 uniform mat3 hinv;
 uniform vec4 rect; // input x, y, w, h (origin top left)
+// test grid on: corner names, corner arrows and the slice number in the slice (labels = 1)
+uniform int labels;
+uniform int index;
+uniform float aspect; // the slice's width / height on the output
+// a 5x7 pixel font: 0-9 B E F G H I L M O P R T, 7 rows of 5 bits per glyph
+const int FONT[154] = int[154](14, 17, 19, 21, 25, 17, 14, 4, 12, 4, 4, 4, 4, 14, 14, 17, 1, 2, 4, 8, 31, 31, 2, 4, 2, 1, 17, 14, 2, 6, 10, 18, 31, 2, 2, 31, 16, 30, 1, 1, 17, 14, 6, 8, 16, 30, 17, 17, 14, 31, 1, 2, 4, 8, 8, 8, 14, 17, 17, 14, 17, 17, 14, 14, 17, 17, 15, 1, 2, 12, 30, 17, 17, 30, 17, 17, 30, 31, 16, 16, 30, 16, 16, 31, 31, 16, 16, 30, 16, 16, 16, 14, 17, 16, 23, 17, 17, 15, 17, 17, 17, 31, 17, 17, 17, 14, 4, 4, 4, 4, 4, 14, 16, 16, 16, 16, 16, 16, 31, 17, 27, 21, 21, 17, 17, 17, 14, 17, 17, 17, 17, 17, 14, 30, 17, 17, 30, 16, 16, 16, 30, 17, 17, 30, 20, 18, 17, 31, 4, 4, 4, 4, 4, 4);
+// TOP LEFT, TOP RIGHT, BOTTOM RIGHT, BOTTOM LEFT: glyph numbers, -1 = space, -2 = end
+const int TEXT[48] = int[48](21, 18, 19, -1, 16, 11, 12, 21, -2, -2, -2, -2, 21, 18, 19, -1, 20, 15, 13, 14, 21, -2, -2, -2, 10, 18, 21, 21, 18, 17, -1, 20, 15, 13, 14, 21, 10, 18, 21, 21, 18, 17, -1, 16, 11, 12, 21, -2);
+float glyph(int g, vec2 p) { // p in glyph cells (0..5, 0..7), y down
+    if (g < 0 || p.x < 0.0 || p.y < 0.0 || p.x >= 5.0 || p.y >= 7.0) return 0.0;
+    int row = FONT[g * 7 + int(p.y)];
+    return float((row >> (4 - int(p.x))) & 1);
+}
+// one label (k = 0..3) with its top left at `at`, cell size `c` (a glyph is 5 x 7 cells, 6 wide with the gap)
+float label(int k, vec2 t, vec2 at, float c) {
+    vec2 p = (t - at) / c;
+    int i = int(floor(p.x / 6.0));
+    if (p.y < 0.0 || p.y >= 7.0 || i < 0 || i >= 12) return 0.0;
+    int g = TEXT[k * 12 + i];
+    if (g == -2) return 0.0;
+    return glyph(g, vec2(p.x - float(i) * 6.0, p.y));
+}
+int label_len(int k) {
+    int n = 0;
+    for (int i = 0; i < 12; i++) if (TEXT[k * 12 + i] != -2) n = i + 1;
+    return n;
+}
 void main() {
     vec3 q = hinv * vec3(uv.x, 1.0 - uv.y, 1.0);
     if (q.z <= 0.0) discard;
     vec2 st = q.xy / q.z;
     if (st.x < 0.0 || st.x > 1.0 || st.y < 0.0 || st.y > 1.0) discard;
     vec2 p = rect.xy + st * rect.zw;
-    o = vec4(texture(src, vec2(p.x, 1.0 - p.y)).rgb, 1.0);
+    vec3 col = texture(src, vec2(p.x, 1.0 - p.y)).rgb;
+    if (labels == 1) {
+        // the slice in its own space: x 0..aspect, y 0..1, y down (the labels warp with the slice)
+        vec2 t = vec2(st.x * aspect, st.y);
+        float m = 0.03;                       // margin from the edge
+        float tri = 0.06;                     // corner arrow size
+        // one font cell: at most 1.1 % of the slice height, and small enough that the longest label
+        // (BOTTOM RIGHT: 71 cells) fits in half the slice width next to its arrow
+        float c = min(0.011, (aspect * 0.5 - m - tri * 0.6 - 0.02) / 71.0);
+        vec2 W = vec2(aspect, 1.0);
+        // corner arrows: a triangle in each corner, pointing into it
+        vec2 d0 = t, d1 = vec2(W.x - t.x, t.y), d2 = W - t, d3 = vec2(t.x, W.y - t.y);
+        float arrow = step(d0.x + d0.y, tri) + step(d1.x + d1.y, tri) + step(d2.x + d2.y, tri) + step(d3.x + d3.y, tri);
+        col = mix(col, vec3(0.545, 0.29, 0.53), clamp(arrow, 0.0, 1.0));
+        // corner names next to the arrows, on a dark box
+        float lh = 7.0 * c;
+        for (int k = 0; k < 4; k++) {
+            float lw = (float(label_len(k)) * 6.0 - 1.0) * c;
+            bool right = (k == 1 || k == 2), bottom = (k == 2 || k == 3);
+            vec2 at = vec2(right ? W.x - m - tri * 0.6 - lw : m + tri * 0.6, bottom ? W.y - m - lh : m);
+            vec2 b0 = at - vec2(c * 1.5), b1 = at + vec2(lw, lh) + vec2(c * 1.5);
+            if (t.x > b0.x && t.y > b0.y && t.x < b1.x && t.y < b1.y) col = mix(col, vec3(0.0), 0.7);
+            col = mix(col, vec3(1.0), label(k, t, at, c));
+        }
+        // the slice number in the middle, big, plum on a dark box
+        float nc = min(0.04, aspect * 0.25 / 11.0);
+        int tens = index / 10, ones = index - tens * 10;
+        float nw = (tens > 0 ? 11.0 : 5.0) * nc;
+        vec2 nat = vec2(W.x * 0.5 - nw * 0.5, 0.5 - 3.5 * nc);
+        vec2 nb0 = nat - vec2(nc * 1.5), nb1 = nat + vec2(nw, 7.0 * nc) + vec2(nc * 1.5);
+        if (t.x > nb0.x && t.y > nb0.y && t.x < nb1.x && t.y < nb1.y) col = mix(col, vec3(0.0), 0.7);
+        vec2 np = (t - nat) / nc;
+        float num = tens > 0 ? glyph(tens, np) + glyph(ones, np - vec2(6.0, 0.0)) : glyph(ones, np);
+        col = mix(col, vec3(0.75, 0.45, 0.72), clamp(num, 0.0, 1.0));
+    }
+    o = vec4(col, 1.0);
 }
 ";
 
@@ -489,7 +551,7 @@ impl Builtins {
     }
 
     /// Projection mapping of `src` into `dst` (w x h): slices, then masks.
-    pub fn mapping(&mut self, gl: &Gl, src: glow::Texture, m: &crate::mapping::Mapping, w: i32, h: i32, dst: &Target) {
+    pub fn mapping(&mut self, gl: &Gl, src: glow::Texture, m: &crate::mapping::Mapping, w: i32, h: i32, dst: &Target, labels: bool) {
         dst.bind(gl);
         unsafe {
             gl.clear_color(0.0, 0.0, 0.0, 1.0);
@@ -497,10 +559,18 @@ impl Builtins {
         }
         self.slice.use_prog(gl);
         self.slice.tex(gl, "src", 0, Some(src));
-        for sl in &m.slices {
+        self.slice.i1(gl, "labels", labels as i32);
+        for (k, sl) in m.slices.iter().enumerate() {
             let Some(inv) = crate::mapping::invert3(&crate::mapping::square_to_quad(&sl.output)) else { continue };
             self.slice.m3(gl, "hinv", &inv);
             self.slice.f4(gl, "rect", sl.input);
+            self.slice.i1(gl, "index", (k + 1) as i32);
+            // the slice's shape on the output (average of opposite edges), so the labels are not stretched
+            let o = &sl.output;
+            let len = |a: [f32; 2], b: [f32; 2]| (((a[0] - b[0]) * w as f32).powi(2) + ((a[1] - b[1]) * h as f32).powi(2)).sqrt();
+            let sw = (len(o[0], o[1]) + len(o[3], o[2])) * 0.5;
+            let sh = (len(o[0], o[3]) + len(o[1], o[2])) * 0.5;
+            self.slice.f1(gl, "aspect", if sh > 1e-3 { sw / sh } else { 1.0 });
             self.quad.draw(gl);
         }
         unsafe {

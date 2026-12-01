@@ -918,6 +918,19 @@ earlier idea, decided 2026-11-21:
   amount moved 0.21..0.80 over 2 s; /layer/1/mix while bouncing sets the value, the animation goes on); the normal,
   undo and midi self-tests
 
+## test grid: corner names per slice (2026-12-01)
+- the user: the test grid should say "top left", "top right" ... in the corners; decided: per slice (not the
+  composition's corners, which only slices touching them would show): with the test grid on, every slice shows its
+  four corner names (TOP LEFT, TOP RIGHT, BOTTOM RIGHT, BOTTOM LEFT: the names of the corner fields), a plum arrow
+  in each corner (pointing into it: readable also when the slice is turned) and its number from the list in the
+  middle; drawn in the slice's own space, so they warp with it; on the projector, NDI and the recording when the
+  mapping goes there
+- SLICE_FS: a 5x7 pixel font (only 0-9 and B E F G H I L M O P R T), labels on a dark box; sizes from the slice's
+  shape on the output (average of opposite edges): a font cell at most 1.1 % of the slice height and small enough
+  that BOTTOM RIGHT fits in half the width; the number up to 4 % high
+- checked in the mapping self-test (a tilted slice and one with a mask); its pixel checks unchanged
+- the slice and mask lists: the whole line up to the × selects (before only the name was clickable)
+
 # ideas
 
 Ideas that are not built yet are collected in [ideas.md](ideas.md).

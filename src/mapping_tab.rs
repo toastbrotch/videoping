@@ -298,7 +298,8 @@ impl App {
                 let on = sel == Some(Sel::Slice(i));
                 if on {
                     ui.add(egui::TextEdit::singleline(&mut s.name).desired_width(ui.available_width() - 30.0));
-                } else if ui.add(egui::Button::selectable(false, &s.name)).clicked() {
+                } else if ui.add(egui::Button::selectable(false, &s.name).right_text("").min_size(vec2(ui.available_width() - 30.0, 0.0))).clicked() {
+                    // the whole line (up to the ×) selects, not only the name
                     sel = Some(Sel::Slice(i));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -324,7 +325,8 @@ impl App {
                 let on = sel == Some(Sel::Mask(i));
                 if on {
                     ui.add(egui::TextEdit::singleline(&mut k.name).desired_width(ui.available_width() - 30.0));
-                } else if ui.add(egui::Button::selectable(false, &k.name)).clicked() {
+                } else if ui.add(egui::Button::selectable(false, &k.name).right_text("").min_size(vec2(ui.available_width() - 30.0, 0.0))).clicked() {
+                    // the whole line (up to the ×) selects, not only the name
                     sel = Some(Sel::Mask(i));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

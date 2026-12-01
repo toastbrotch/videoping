@@ -752,7 +752,8 @@ impl Renderer {
                 self.out.tex
             };
             let dst = std::mem::replace(&mut self.mapped, ph(&self.black));
-            self.b.mapping(gl, src, m.mapping, w, h, &dst);
+            // with the test grid: corner names, corner arrows and slice numbers in every slice
+            self.b.mapping(gl, src, m.mapping, w, h, &dst, m.test_grid);
             self.mapped = dst;
         }
         let ndi_src = if map.is_some_and(|m| m.screen && m.ndi) { self.mapped.tex } else { self.out.tex };
