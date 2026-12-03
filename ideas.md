@@ -17,6 +17,67 @@ Collected here so nothing discussed gets lost. When one is picked up, it moves i
 - no typing on midi: prepare several text instances in slots and launch them with pads
 - basic text shaders come with the shader pack
 
+## bookmark a look
+- a button on an effect / generator: "bookmark" saves a copy of the shader as a new ISF file, with the current
+  values burned in as the DEFAULTs; the look is frozen exactly as it is (fixes to the original are not wanted)
+- the videoping state goes into the header as an extra key, e.g. `"VIDEOPING": { "from": "effects/pixelate.fs",
+  "saved": "…", "anim": { "<input>": { mode, lo, hi, speed, loop, sync } }, "bpm": 128, "transport": { speed,
+  loop } }`; other ISF hosts ignore the key (they play the burned-in values), videoping restores the animations
+  and the transport; fallback if a host is strict about unknown keys: the same json in a second
+  `/* videoping … */` comment after the header (a plain GLSL comment)
+- bpm is global: loading a bookmark does not change the running tempo; it shows the saved bpm, bpm-synced
+  animations follow the current tempo
+- saved next to the original (or in a bookmarks folder), named after it ("pixelate - dots.fs"); "based on x.fs"
+  in the DESCRIPTION; a copy of the .md doc with the new defaults
+- a copy starts with no saved settings and no midi mapping (it is a new file)
+- discussed alternative: a parameter set per shader (preset file, small, gets the shader's fixes, works only in
+  videoping); the maker prefers the copy: a liked look should stay exactly as it is
+
+## favorite parameters
+- fast access to the parameters one plays often
+- a star on a parameter row; starred ones in a block at the top of the effect / generator, the rest below,
+  foldable ("all parameters ▸"), so a shader with 15 sliders shows the 3 that are played
+- the folding and "all parameters" appear only when at least one parameter is a favorite; without favorites
+  everything stays as it is now
+- stored in the shader's header, so it travels with the file (shareable between videopings): the same
+  `"VIDEOPING"` key as a bookmarked look (see "bookmark a look"), e.g. `"VIDEOPING": { "favorites": ["pixelSize",
+  "gap"] }`, by input NAME; other ISF hosts ignore the key, nothing breaks there
+- open question: starring writes into the shader file: the user's own ISF files stay unchanged unless the user
+  does it (starring is such an action, like saving in the editor); a file that is not writable (the installed
+  pack in /usr/share) -> the star asks to save a copy, or is kept in the config for that path
+- reordering: not important (the order in the file stays; reordering inputs would break saved settings and midi
+  mappings anyway)
+- later: the favorites of what is live shown compactly in the mixer under each layer (play without leaving the
+  output column)
+- only the view changes: control addresses, midi and the ai stay as they are
+
+## ISF extensions: the doc inside the shader, one VIDEOPING key
+- goal: one file to share (the .md next to a .fs gets lost), no double bookkeeping (today the slider table in the
+  .md repeats the header, a unit test checks they match)
+- the header gets three things, split by who can use them:
+  - `DOC` with prose (generic, any host could show it; the standard DESCRIPTION stays a short line, hosts show it
+    in lists): what the shader does, tips, the license line;
+    markdown; json strings have no raw line breaks -> a list of strings, one per paragraph / list line
+  - a parameters key with the description of each parameter (generic): by input NAME, e.g.
+    `"PARAMETERS": { "pixelSize": "size of a cell in pixels", "gap": "space between the cells" }`; videoping builds
+    the slider table from it and the INPUTS (label, range, default)
+  - everything videoping-specific under one `"VIDEOPING"` key: favorites (see "favorite parameters"), the state
+    of a bookmarked look (see "bookmark a look"), the text input's keys (see "text input for ISF shaders")
+- ```
+  "DESCRIPTION": "short, one line (the standard ISF key, hosts show it in lists)",
+  "DOC": ["# Pixelate", "Cuts the picture into cells …", "- tip: …"],
+  "PARAMETERS": { "pixelSize": "…", "sampleMode": "…" },
+  "VIDEOPING": { "favorites": ["pixelSize"], "anim": { … }, "bpm": 128 }
+  ```
+- open: per-parameter text as one map (above) or a key inside each input (shorter, but mixes into the standard
+  INPUTS)
+- other hosts: no convention for extra keys found (the spec calls ISF "very loose, open-ended", new keys can be
+  recognized later); hosts seem to skip unknown keys; test before relying on it: a shader with the keys in
+  editor.isf.video (browser), VDMX, Resolume
+- then: write it down in the repo (one page: the keys, examples), convert the pack (mechanical: the .md tables
+  -> PARAMETERS, the prose -> DOC; shader_doc.rs reads the header, the .md stays readable as a fallback for
+  shaders that have one), propose the generic keys (DOC, PARAMETERS) to VIDVOX as an issue on ISF_Spec
+
 ## finder
 - "in use" marker (files in the grid / live), clip thumbnails, recently used (see "finder")
 
