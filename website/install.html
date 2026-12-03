@@ -15,14 +15,12 @@ body { margin:0; background:var(--bg); color:var(--text); font:16.5px/1.65 syste
 a { color:var(--accent2); }
 .stripes { display:flex; height:4px; } .stripes i { flex:1; }
 .stripes i:nth-child(1) { background:var(--l1); } .stripes i:nth-child(2) { background:var(--l2); } .stripes i:nth-child(3) { background:var(--l3); }
-/* site bar: the same on every page of the website */
-header.site { background:#141414; border-bottom:1px solid #2a2a31; font:14px/1.2 system-ui,-apple-system,"Segoe UI",Ubuntu,Cantarell,"DejaVu Sans",sans-serif; }
-header.site .in { max-width:1180px; margin:0 auto; padding:0 24px; display:flex; flex-wrap:wrap; align-items:center; column-gap:20px; }
-header.site a { display:block; padding:11px 0 9px; border-bottom:2px solid transparent; color:#9b98a3; text-decoration:none; }
+/* site bar: the same on every page of the website; a thin dark strip, so it does not look like the page's own menu */
+header.site { background:#0b0b0c; border-bottom:1px solid #222227; font:13px/1.2 system-ui,-apple-system,"Segoe UI",Ubuntu,Cantarell,"DejaVu Sans",sans-serif; }
+header.site .in { max-width:1180px; margin:0 auto; padding:0 24px; display:flex; flex-wrap:wrap; justify-content:flex-end; column-gap:18px; }
+header.site a { display:block; padding:6px 0 4px; border-bottom:2px solid transparent; color:#8a8792; text-decoration:none; }
 header.site a:hover { color:#e9e7ec; text-decoration:none; }
 header.site a[aria-current] { color:#e9e7ec; border-bottom-color:#8b4a87; }
-header.site .brand { display:flex; align-items:center; gap:8px; margin-right:auto; color:#e9e7ec; font-weight:700; }
-header.site .brand img { width:20px; height:20px; }
 @media (max-width:480px) { header.site .in { padding:0 16px; column-gap:14px; } }
 main { max-width:900px; margin:0 auto; padding:30px 20px 80px; }
 img.logo { width:min(420px,80%); display:block; margin:10px 0 20px; }
@@ -46,7 +44,6 @@ th { background:var(--card); }
 <body>
 <div class="stripes"><i></i><i></i><i></i></div>
 <header class="site"><div class="in">
-  <a class="brand" href="index.html"><img src="logo/videoping-v2-icon.svg" alt="">videoping</a>
   <a href="index.html">home</a><a href="manual.html">manual</a><a href="install.html" aria-current="page">install</a><a href="https://github.com/toastbrotch/videoping">github</a>
 </div></header>
 <main>
