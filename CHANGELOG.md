@@ -3,6 +3,22 @@
 What changed in each release. The release workflow puts the section of a version into its GitHub
 release (`.github/workflows/release.yml`); write it before tagging.
 
+## 0.0.3
+
+- **Onto a layer in one click:** L1 L2 L3 buttons in the prepare detail put the selected clip or
+  generator on a layer; the filled button shows where it is live, clicking it again takes it off.
+- **Mix and brightness animate like parameters:** layer mix, effect mix and master brightness are
+  parameter sliders now, with loop / once / bounce and bpm, and they are undone like other changes.
+- **Previews show transparency:** the big previews draw transparent parts over a checkerboard,
+  thumbnails over black; before, a preview could show what the output did not.
+- **Projection mapping:** the test grid writes the corner names, arrows and the number into every
+  slice, so you see on the wall which corner is which; the whole row in the slice and mask lists
+  selects.
+- **Pixelate** gets a sample setting (one point / average / brightest), a movable sample point and
+  scatter; the default looks as before.
+- The prepare column is wide enough for its transport row; prepare detail and output are the same
+  width.
+
 ## 0.0.2
 
 - **Undo / redo** (Ctrl+Z, Ctrl+Shift+Z, ↶ ↷ in the top bar): one history per tab; changes from a
