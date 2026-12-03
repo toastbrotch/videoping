@@ -1,4 +1,4 @@
-# Release: builds the .deb and the tar.gz and puts them on a draft GitHub Release.
+# Release: builds the .deb and the tar.gz and publishes them as a GitHub Release.
 #
 # Runs when a version tag is pushed (git tag v0.0.1 && git push origin v0.0.1), or by hand
 # (Actions -> release -> Run workflow): then the files only go to the run's artifacts, no release.
@@ -26,6 +26,11 @@ jobs:
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "::error::tag $GITHUB_REF_NAME but Cargo.toml says version $version"
+            exit 1
+          fi
+          # the website's download button names the version (website/index.html, data-version)
+          if ! grep -q "data-version=\"$version\"" website/index.html; then
+            echo "::error::website/index.html: the download button does not say $version (data-version)"
             exit 1
           fi
 
@@ -83,11 +88,12 @@ jobs:
           } > target/release-notes.md
           cat target/release-notes.md
 
-      - name: draft release
+      - name: release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          draft: true
+          # published right away (no draft to click): the checks above stop a wrong tag / version
+          draft: false
           name: videoping ${{ github.ref_name }}
           body_path: target/release-notes.md
           files: target/release-files/*

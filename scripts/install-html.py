@@ -219,7 +219,7 @@ th {{ background:var(--card); }}
 <body>
 <div class="stripes"><i></i><i></i><i></i></div>
 <header class="site"><div class="in">
-  <a href="index.html">home</a><a href="manual.html">manual</a><a href="install.html" aria-current="page">install</a><a href="https://github.com/toastbrotch/videoping">github</a>
+  <a href="index.html">home</a><a href="manual.html">manual</a><a href="install.html" aria-current="page">install</a><a href="https://github.com/toastbrotch/videoping/releases">changes</a><a href="https://github.com/toastbrotch/videoping">github</a>
 </div></header>
 <main>
 {body_top}
