@@ -584,6 +584,7 @@ earlier idea, decided 2026-11-21:
 - website/install.html = the install guide as a page of the website, generated from install.md (the one source) by scripts/install-html.py; website and manual link to it (2026-11-23)
 - website: section "what it plays" (2026-11-23): sources clips / ISF generators / NDI / videopong.net, "every effect is an ISF shader", a short ISF explainer (open standard from VIDVOX: GLSL + JSON header; example header -> the controls videoping builds; generator vs effect by inputImage; input types -> controls; multi-pass / persistent / custom vertex / hot reload / .md docs; editor.isf.video library, most run as they are; write your own in the editor or with the ai; files stay unchanged unless saved)
 - website/index.html = the sales page for videoping (2026-11-23): one static HTML file in the repo, published at https://videoping.net (the website/ folder); links to the source on GitHub (https://github.com/toastbrotch/videoping) in the hero, the get-it section, the footer and the install page's top bar, images in website/img/ and website/logo/ (moved there 2026-11-23, with the manual: website/manual.html); the pitch is linux, shaders, ai (headline "Linux. Shaders. AI.", decided 2026-11-23; replaces "play video like an instrument"); unique selling points (in this order: shaders live, ai in the booth, made for your hands, prepare, mapping, videopong.net): made for your hands (any midi controller via learn, leds follow the state, the built-in Bhoreal / Twister profiles only as examples; decided 2026-11-23), an ai in the booth, shaders live (editor + ai), prepare then go live (render priority), map any surface, videopong.net built in; the community story (from the maker of videopong.net and linux4vjs.net; the maker's own why, in the community section and the README: loves Resolume and VDMX, hundreds of gigs with them, loves Linux, waited a decade for a Linux release, now builds the tool with AI; 2026-11-24); show-safe details, "one program instead of five", specs, build from source; only real facts and numbers (videopong.net: 27,000+ clips, Creative Commons, non-profit, ad-free; linux4vjs.net archived since 2020); it says clearly (hero badges, section "made with Claude", footer) that videoping is an early alpha and completely vibecoded with Claude (Claude Code): ~14,000 lines of Rust, 0 typed by hand, first line 17.11.2026, one week; what early alpha means (rough edges, few tested machines, build from source, formats may change)
+- site bar on every page of the website (2026-12-03): the same thin bar at the very top of index.html, manual.html and install.html: brand (to index.html), home, manual, install, github; the current page is underlined in plum; it wraps on narrow screens instead of hiding links; the pages' own navigation (the sections on index.html, the table of contents in the manual) stays below / beside it, all existing links stay; install.html gets it from scripts/install-html.py
 - features.md = spec (decisions), website/manual.html = end-user manual as one HTML page (dark like videoping, table of contents; concept, tour with screenshots in website/img/, playing, performance, files, troubleshooting), install.md = installation only, dev.md = development
 - user-visible changes go into website/manual.html in the same step as features.md
 
@@ -954,6 +955,16 @@ earlier idea, decided 2026-11-21:
   cells used the full texture); the MCP / ai "frame" snapshot is over black too (the ai sees what the output gets)
 - blit has an alpha mode (gfx::Alpha: Drop as before for sources and the output, OverBlack, Checker)
 - measured with the user's session: the bright lines in the prepare preview and the output now 199 / 195 (of 255)
+
+## pixelate: steerable sample point (2026-12-01)
+- the user likes pixelate's look over thin lines (one point per cell: only a few cells light up) and wanted it kept,
+  but steerable, plus a way to get the lines. New inputs at the end (saved settings and mappings stay):
+  "Sample" one point (default, the look as before) / average / brightest; "Sample point x / y" (-0.5..0.5, where the
+  one point sits in its cell; animated, the dots light up wherever it crosses something); "Sample scatter" (a random
+  offset per cell, the lit dots no longer in rows)
+- average / brightest: a 6 x 6 grid of points per cell (average in premultiplied form; brightest = highest
+  luminance x alpha); measured over shape-morph at 1080p: one point ~1 ms, average / brightest ~4 ms (noted in the
+  doc)
 
 # ideas
 

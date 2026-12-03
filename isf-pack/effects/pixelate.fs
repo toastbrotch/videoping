@@ -10,9 +10,46 @@
     { "NAME": "gap", "LABEL": "Gap", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 0.95 },
     { "NAME": "sizeByBrightness", "LABEL": "Size by brightness", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
     { "NAME": "gapColor", "LABEL": "Gap color", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0] },
-    { "NAME": "gapAlpha", "LABEL": "Gap (0 = transparent)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0 }
+    { "NAME": "gapAlpha", "LABEL": "Gap (0 = transparent)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0 },
+    { "NAME": "sampleMode", "LABEL": "Sample", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2], "LABELS": ["one point", "average", "brightest"] },
+    { "NAME": "sampleX", "LABEL": "Sample point x", "TYPE": "float", "DEFAULT": 0.0, "MIN": -0.5, "MAX": 0.5 },
+    { "NAME": "sampleY", "LABEL": "Sample point y", "TYPE": "float", "DEFAULT": 0.0, "MIN": -0.5, "MAX": 0.5 },
+    { "NAME": "scatter", "LABEL": "Sample scatter", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
   ]
 }*/
+
+float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+// the color of one cell (straight alpha)
+vec4 cellColor(vec2 cell, vec2 cs) {
+    vec2 mid = RENDERSIZE * 0.5;
+    if (sampleMode == 0) {
+        // one point: the center, moved by "Sample point" and a random offset per cell ("Sample scatter")
+        vec2 off = vec2(sampleX, sampleY) + scatter * (vec2(hash(cell), hash(cell + 17.3)) - 0.5);
+        off = clamp(off, -0.5, 0.5);
+        vec2 p = (cell + 0.5 + off) * cs + mid;
+        return texture(inputImage, clamp(p / RENDERSIZE, 0.0, 1.0));
+    }
+    // average / brightest: a 6 x 6 grid of points inside the cell
+    vec3 sum = vec3(0.0);
+    float suma = 0.0;
+    vec4 best = vec4(0.0);
+    float bestv = -1.0;
+    for (int j = 0; j < 6; j++) {
+        for (int i = 0; i < 6; i++) {
+            vec2 p = (cell + (vec2(float(i), float(j)) + 0.5) / 6.0) * cs + mid;
+            vec4 c = texture(inputImage, clamp(p / RENDERSIZE, 0.0, 1.0));
+            sum += c.rgb * c.a;
+            suma += c.a;
+            float v = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)) * c.a;
+            if (v > bestv) { bestv = v; best = c; }
+        }
+    }
+    if (sampleMode == 2) return best;
+    return vec4(suma > 1e-4 ? sum / suma : vec3(0.0), suma / 36.0);
+}
 
 void main() {
     vec2 frag = gl_FragCoord.xy;
@@ -22,8 +59,7 @@ void main() {
     // cells are laid out from the center of the picture, so zooming the size stays centered
     vec2 rel = frag - RENDERSIZE * 0.5;
     vec2 cell = floor(rel / cs);
-    vec2 cc = (cell + 0.5) * cs + RENDERSIZE * 0.5;
-    vec4 c = texture(inputImage, clamp(cc / RENDERSIZE, 0.0, 1.0));
+    vec4 c = cellColor(cell, cs);
     vec2 f = (rel - cell * cs) / cs - 0.5;      // -0.5 .. 0.5 inside the cell
     float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
     float k = (1.0 - gap) * mix(1.0, sqrt(l), sizeByBrightness);
