@@ -1,5 +1,9 @@
 //! NDI output, discovery and input. libndi.so is loaded at runtime (NDI runtime / SDK is not
 //! bundled) and only once per process; sender, finder and receivers share it.
+//!
+//! `unsafe` here: calls into the C library. The function types below must match NDI's headers
+//! (Processing.NDI.*.h); pointers we pass live until the call returns, pointers NDI returns are read
+//! only while NDI says they are valid.
 
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -140,6 +144,23 @@ fn lib_candidates(lib_dir: &str) -> Vec<String> {
     c
 }
 
+/// The row stride and the byte size of a received RGBA frame, or None when its numbers do not
+/// describe one (then the frame is skipped instead of reading outside NDI's buffer). Stride 0 means
+/// tightly packed rows (xres * 4); a stride below xres * 4 is invalid.
+fn frame_size(xres: i32, yres: i32, stride: i32) -> Option<(i32, usize)> {
+    if xres <= 0 || yres <= 0 {
+        return None;
+    }
+    let row = xres.checked_mul(4)?;
+    let stride = if stride == 0 { row } else { stride };
+    if stride < row {
+        return None;
+    }
+    let need = (stride as usize).checked_mul(yres as usize)?;
+    Some((stride, need))
+}
+
+/// SAFETY (for callers): T must be the exact C function type of the symbol `name`.
 unsafe fn sym<T: Copy>(lib: &libloading::Library, name: &[u8]) -> Result<T, String> {
     unsafe { lib.get::<T>(name).map(|s| *s).map_err(|e| e.to_string()) }
 }
@@ -258,6 +279,8 @@ impl NdiSender {
                         p_metadata: std::ptr::null(),
                         timestamp: 0,
                     };
+                    // SAFETY: send_video (not the async variant) is done with p_data when it returns;
+                    // f.data holds w * h * 4 bytes (the readback size) and lives past the call.
                     unsafe { (lib.send_video)(inst, &frame) };
                     if let Ok(mut p) = pool2.lock() {
                         if p.len() < 3 {
@@ -322,6 +345,8 @@ impl NdiFinder {
                 while !stop2.load(Ordering::Relaxed) {
                     unsafe { (lib.find_wait)(inst, 500) };
                     let mut n = 0u32;
+                    // SAFETY: NDI returns an array of n sources, valid until the next find call on this
+                    // instance (all reads end in this loop); names are NUL-terminated C strings.
                     let ptr = unsafe { (lib.find_sources)(inst, &mut n) };
                     let mut names = vec![];
                     if !ptr.is_null() {
@@ -405,15 +430,24 @@ impl NdiReceiver {
                 if inst.is_null() {
                     return;
                 }
+                let mut bad_warned = false;
                 while !stop2.load(Ordering::Relaxed) {
                     let mut vf = VideoFrameV2::empty();
                     let ty = unsafe { (lib.recv_capture)(inst, &mut vf, std::ptr::null_mut(), std::ptr::null_mut(), 200) };
                     if ty != FRAME_TYPE_VIDEO {
                         continue;
                     }
-                    if !vf.p_data.is_null() && (vf.fourcc == FOURCC_RGBA || vf.fourcc == FOURCC_RGBX) && vf.xres > 0 && vf.yres > 0 {
-                        let stride = vf.line_stride_in_bytes.max(vf.xres * 4);
-                        let need = (stride * vf.yres) as usize;
+                    let size = frame_size(vf.xres, vf.yres, vf.line_stride_in_bytes);
+                    if size.is_none() && !bad_warned {
+                        bad_warned = true;
+                        eprintln!("ndi: frame skipped, {}x{} with row stride {}", vf.xres, vf.yres, vf.line_stride_in_bytes);
+                    }
+                    if let (false, true, Some((stride, need))) =
+                        (vf.p_data.is_null(), vf.fourcc == FOURCC_RGBA || vf.fourcc == FOURCC_RGBX, size)
+                    {
+                        // SAFETY: NDI hands us a frame of yres rows of line_stride_in_bytes each at p_data,
+                        // valid until recv_free_video below; frame_size only accepts a stride of at least
+                        // xres * 4, so `need` is inside that buffer.
                         let src = unsafe { std::slice::from_raw_parts(vf.p_data, need) };
                         if let Ok(mut g) = sh.frame.lock() {
                             match g.as_mut() {
@@ -470,5 +504,21 @@ impl Drop for NdiReceiver {
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::frame_size;
+
+    #[test]
+    fn frame_size_rejects_what_would_read_outside() {
+        assert_eq!(frame_size(1920, 1080, 7680), Some((7680, 7680 * 1080)));
+        assert_eq!(frame_size(1920, 1080, 0), Some((7680, 7680 * 1080))); // 0 = tight rows
+        assert_eq!(frame_size(1920, 1080, 8192), Some((8192, 8192 * 1080)));
+        assert_eq!(frame_size(1920, 1080, 4000), None); // shorter than a row
+        assert_eq!(frame_size(0, 1080, 0), None);
+        assert_eq!(frame_size(1920, -5, 7680), None);
+        assert_eq!(frame_size(i32::MAX, 2, 0), None); // overflow
     }
 }

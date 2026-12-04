@@ -637,7 +637,7 @@ header.site a[aria-current] { color:#e9e7ec; border-bottom-color:#8b4a87; }
           developer notes grow with every change, so nothing lives only in a chat.</p></div>
       </div>
       <div class="nums">
-        <div><div class="big">~14,000</div><span>lines of Rust</span></div>
+        <div><div class="big">~16,000</div><span>lines of Rust</span></div>
         <div><div class="big">0</div><span>lines typed by hand</span></div>
         <div><div class="big">17.11.2026</div><span>first line</span></div>
         <div><div class="big">1 week</div><span>to everything on this page</span></div>
@@ -704,6 +704,18 @@ header.site a[aria-current] { color:#e9e7ec; border-bottom-color:#8b4a87; }
       <div><dt>control</dt><dd>MIDI (any class-compliant device) · MCP · built-in ai</dd></div>
       <div><dt>tempo</dt><dd>tap tempo, ½× / 2×, bpm-synced animation</dd></div>
     </dl>
+    <h3 style="margin:48px 0 0;font-size:26px">Why Rust</h3>
+    <div class="safe" style="margin-top:16px">
+      <div><h3>No hiccups</h3><p>No garbage collector that pauses the program at random: the frame times stay
+        steady, the output does not stutter in the middle of a drop.</p></div>
+      <div><h3>Fewer crashes</h3><p>The compiler checks memory and threads: whole kinds of crashes
+        (freed memory, two threads on the same data) do not compile — outside the few lines that talk to the
+        GPU and NDI directly.</p></div>
+      <div><h3>Native speed, one file</h3><p>Compiled to machine code, no runtime to install: one binary next to
+        GStreamer and the GPU driver.</p></div>
+      <div><h3>A strict second reviewer</h3><p>For code written by an AI the strict compiler is a gift: a mistake
+        shows up as a compile error on the desk, not as a crash on stage.</p></div>
+    </div>
   </div>
 </section>
 

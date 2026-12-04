@@ -1,5 +1,9 @@
 //! Small OpenGL helpers on top of glow: render targets, programs, fullscreen quad
 //! and the built-in shaders (blit, mix, master).
+//!
+//! `unsafe` here: glow marks every OpenGL call unsafe (Rust cannot check the driver). Plain state calls
+//! (bind, uniforms, draw, delete) on objects we created are fine as they are; blocks that hand GL a
+//! pointer or a size say why that is right in a `SAFETY:` comment.
 
 use glow::HasContext;
 use std::collections::HashMap;
@@ -83,6 +87,16 @@ pub struct UploadTex {
     pub h: i32,
 }
 
+/// Whether `len` bytes hold an RGBA frame of w x h with `stride` bytes per row (the last row needs
+/// only w * 4). The stride has to be a whole number of pixels (GL's UNPACK_ROW_LENGTH is in pixels).
+pub fn upload_fits(w: i32, h: i32, stride: i32, len: usize) -> bool {
+    if w <= 0 || h <= 0 || stride < w.saturating_mul(4) || stride % 4 != 0 {
+        return false;
+    }
+    let need = (stride as usize).checked_mul(h as usize - 1).and_then(|n| n.checked_add(w as usize * 4));
+    need.is_some_and(|n| len >= n)
+}
+
 impl UploadTex {
     pub fn new(gl: &Gl) -> Self {
         unsafe {
@@ -96,8 +110,18 @@ impl UploadTex {
         }
     }
 
-    /// Upload tightly packed RGBA rows (stride in bytes).
-    pub fn upload(&mut self, gl: &Gl, w: i32, h: i32, stride: i32, data: &[u8]) {
+    /// Upload RGBA rows (stride in bytes). A frame whose data is shorter than w, h and stride say is
+    /// skipped (the driver would read past its end); returns whether it was uploaded.
+    pub fn upload(&mut self, gl: &Gl, w: i32, h: i32, stride: i32, data: &[u8]) -> bool {
+        if !upload_fits(w, h, stride, data.len()) {
+            static WARNED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+            if !WARNED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                eprintln!("upload: frame skipped, {} bytes do not fit {w}x{h} with stride {stride}", data.len());
+            }
+            return false;
+        }
+        // SAFETY: upload_fits checked that `data` holds every row GL reads (stride per row, w * 4 in the
+        // last one); the texture is ours and bound here.
         unsafe {
             gl.bind_texture(glow::TEXTURE_2D, Some(self.tex));
             gl.pixel_store_i32(glow::UNPACK_ROW_LENGTH, stride / 4);
@@ -131,6 +155,7 @@ impl UploadTex {
             }
             gl.pixel_store_i32(glow::UNPACK_ROW_LENGTH, 0);
         }
+        true
     }
 
     pub fn delete(&self, gl: &Gl) {
@@ -252,8 +277,8 @@ impl Quad {
             gl.bind_vertex_array(Some(vao));
             gl.bind_buffer(glow::ARRAY_BUFFER, Some(vbo));
             let verts: [f32; 8] = [-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0];
-            let bytes: &[u8] = std::slice::from_raw_parts(verts.as_ptr() as *const u8, verts.len() * 4);
-            gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, bytes, glow::STATIC_DRAW);
+            let bytes: Vec<u8> = verts.iter().flat_map(|v| v.to_ne_bytes()).collect();
+            gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, &bytes, glow::STATIC_DRAW);
             gl.enable_vertex_attrib_array(0);
             gl.vertex_attrib_pointer_f32(0, 2, glow::FLOAT, false, 8, 0);
             gl.bind_vertex_array(None);
@@ -696,5 +721,21 @@ pub fn reset_state(gl: &Gl) {
         gl.bind_texture(glow::TEXTURE_2D, None);
         gl.disable(glow::BLEND);
         gl.disable(glow::SCISSOR_TEST);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::upload_fits;
+
+    #[test]
+    fn upload_fits_checks_the_length() {
+        assert!(upload_fits(4, 2, 16, 32)); // tight rows
+        assert!(upload_fits(4, 2, 32, 48)); // padded rows: the last one needs only w * 4
+        assert!(!upload_fits(4, 2, 32, 47)); // one byte short
+        assert!(!upload_fits(4, 2, 12, 100)); // stride shorter than a row
+        assert!(!upload_fits(4, 2, 18, 100)); // stride not whole pixels
+        assert!(!upload_fits(0, 2, 16, 100));
+        assert!(!upload_fits(4, -1, 16, 100));
     }
 }

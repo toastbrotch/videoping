@@ -1,5 +1,9 @@
 //! Render engine: instances (clip / generator + effect chain), mixer, output effects,
 //! master, NDI readback.
+//!
+//! `unsafe` here: glow marks every OpenGL call unsafe (Rust cannot check the driver). Plain state calls
+//! (bind, uniforms, draw, delete) on objects we created are fine as they are; blocks that hand GL a
+//! pointer or a size say why that is right in a `SAFETY:` comment.
 
 use crate::gfx::{reset_state, Alpha, Builtins, Gl, Program, Target, UploadTex};
 use crate::isf::{self, InputKind, IsfInfo};
@@ -833,6 +837,9 @@ impl Renderer {
             let j = i ^ 1;
             if self.pbo_pending[j] {
                 gl.bind_buffer(glow::PIXEL_PACK_BUFFER, Some(self.pbos[j]));
+                // SAFETY: GL maps `size` bytes of the buffer or returns null (also when the buffer is
+                // smaller, e.g. right after a resize); the copy reads `size` bytes into a buffer of `size`
+                // and ends before unmap_buffer.
                 let ptr = gl.map_buffer_range(glow::PIXEL_PACK_BUFFER, 0, size as i32, glow::MAP_READ_BIT);
                 if !ptr.is_null() {
                     if let Some(ndi) = &self.ndi {
@@ -892,6 +899,8 @@ impl Renderer {
             let j = i ^ 1;
             if self.rec_pending[j] {
                 gl.bind_buffer(glow::PIXEL_PACK_BUFFER, Some(self.rec_pbos[j]));
+                // SAFETY: as in ndi_readback: `size` bytes mapped or null; the slice is used only until
+                // unmap_buffer (rec.push copies it).
                 let ptr = gl.map_buffer_range(glow::PIXEL_PACK_BUFFER, 0, size as i32, glow::MAP_READ_BIT);
                 if !ptr.is_null() {
                     rec.push(std::slice::from_raw_parts(ptr, size));

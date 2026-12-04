@@ -247,6 +247,12 @@ egui   : paints textures via register_native_glow_texture (bottom-up -> flipped 
   hold the whole `Lib` (`let lib = lib;`), otherwise libndi is unloaded and crashes after ~1 s.
 - GL textures are bottom-up; video frames and NDI are top-down → flip blits.
 - egui API is 0.37 (`App::ui(&mut self, ui, frame)`, `egui::Panel`, `show(ui, ..)`).
+- `unsafe` only where it cannot be avoided: OpenGL through glow (`gfx.rs`, `render.rs`, `meter.rs`,
+  one call in `app.rs`) and the NDI C library (`ndi.rs`). Plain GL state calls stay uncommented; a
+  block that hands over a pointer or a size gets a `// SAFETY:` comment saying why it is right.
+  Data from outside is checked before it reaches such a block: a video / NDI frame whose numbers
+  do not fit its data is skipped and logged once (`gfx::upload_fits`, `ndi::frame_size`, unit
+  tests in both).
 
 # status of the prototype (milestone 1)
 
