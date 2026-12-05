@@ -5,13 +5,25 @@
   "CATEGORIES": ["effect", "color"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "amount", "LABEL": "Amount", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "size", "LABEL": "Size", "TYPE": "float", "DEFAULT": 0.75, "MIN": 0.0, "MAX": 2.0 },
-    { "NAME": "softness", "LABEL": "Softness", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 2.0 },
-    { "NAME": "roundness", "LABEL": "Round (0 = frame shape)", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "center", "LABEL": "Center", "TYPE": "point2D", "DEFAULT": [0.5, 0.5], "MIN": [0.0, 0.0], "MAX": [1.0, 1.0] },
-    { "NAME": "color", "LABEL": "Color", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0] },
-    { "NAME": "edgeAlpha", "LABEL": "Edge (0 = transparent)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0 }
+    { "NAME": "amount", "LABEL": "Amount", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "How dark the edges get: 1 = fully the vignette color." },
+    { "NAME": "size", "LABEL": "Size", "TYPE": "float", "DEFAULT": 0.75, "MIN": 0.0, "MAX": 2.0,
+      "DESCRIPTION": "Size of the clear middle: 0 = a small spotlight." },
+    { "NAME": "softness", "LABEL": "Softness", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 2.0,
+      "DESCRIPTION": "How soft the transition is." },
+    { "NAME": "roundness", "LABEL": "Round (0 = frame shape)", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "1 = a circle, 0 = an oval that follows the frame." },
+    { "NAME": "center", "LABEL": "Center", "TYPE": "point2D", "DEFAULT": [0.5, 0.5], "MIN": [0.0, 0.0], "MAX": [1.0, 1.0],
+      "DESCRIPTION": "Where the clear middle is." },
+    { "NAME": "color", "LABEL": "Color", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0],
+      "DESCRIPTION": "Color of the edges (black like a lens; white for a dreamy look)." },
+    { "NAME": "edgeAlpha", "LABEL": "Edge (0 = transparent)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "How much of the edge color shows. 0 = the edges become transparent." }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- Size 0.1 + softness 0.3 + amount 1 = a spotlight; move Center to follow something."
   ]
 }*/
 

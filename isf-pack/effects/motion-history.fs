@@ -5,17 +5,37 @@
   "CATEGORIES": ["effect", "motion", "analysis", "stylize"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "uThresh",   "LABEL": "Threshold",          "TYPE": "float", "DEFAULT": 0.08, "MIN": 0.01, "MAX": 0.5 },
-    { "NAME": "uDuration", "LABEL": "Duration (s)",         "TYPE": "float", "DEFAULT": 2.0,  "MIN": 0.2,  "MAX": 10.0 },
-    { "NAME": "uPalette",  "LABEL": "Palette (0-5)",     "TYPE": "float", "DEFAULT": 0.0,  "MIN": 0.0,  "MAX": 5.0 },
-    { "NAME": "uRings",    "LABEL": "Time rings (0 = smooth)", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 24.0 },
-    { "NAME": "uCycle",    "LABEL": "Color cycle",        "TYPE": "float", "DEFAULT": 0.0,  "MIN": -1.0, "MAX": 1.0 },
-    { "NAME": "uUnder",    "LABEL": "Original underneath", "TYPE": "float", "DEFAULT": 0.0,  "MIN": 0.0,  "MAX": 1.0 }
+    { "NAME": "uThresh",   "LABEL": "Threshold",          "TYPE": "float", "DEFAULT": 0.08, "MIN": 0.01, "MAX": 0.5,
+      "DESCRIPTION": "How much a pixel's brightness has to change to count as motion. Low = even noise and flicker leave trails; high = only strong motion." },
+    { "NAME": "uDuration", "LABEL": "Duration (s)",         "TYPE": "float", "DEFAULT": 2.0,  "MIN": 0.2,  "MAX": 10.0,
+      "DESCRIPTION": "How long a trail lasts, in seconds. Short = quick comet tails; long = long-lasting paths of everything that moved." },
+    { "NAME": "uPalette",  "LABEL": "Palette (0-5)",     "TYPE": "float", "DEFAULT": 0.0,  "MIN": 0.0,  "MAX": 5.0,
+      "DESCRIPTION": "Colors from fresh to old: 0 Thermal (white-hot to deep blue), 1 Rainbow, 2 Synthwave, 3 Ice, 4 Mono (white to black), 5 Toxic." },
+    { "NAME": "uRings",    "LABEL": "Time rings (0 = smooth)", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 24.0,
+      "DESCRIPTION": "Cuts the trail into that many steps, so the gradient becomes contour rings, each ring one moment in time. 0 = smooth gradient." },
+    { "NAME": "uCycle",    "LABEL": "Color cycle",        "TYPE": "float", "DEFAULT": 0.0,  "MIN": -1.0, "MAX": 1.0,
+      "DESCRIPTION": "Lets the palette run along the trails over time, so colors flow through the rings. 0 = fixed colors." },
+    { "NAME": "uUnder",    "LABEL": "Original underneath", "TYPE": "float", "DEFAULT": 0.0,  "MIN": 0.0,  "MAX": 1.0,
+      "DESCRIPTION": "Shows the picture underneath the trails. 0 = only the trails on black." }
   ],
   "PASSES": [
     { "TARGET": "ageBuf",  "PERSISTENT": true, "FLOAT": true },
     { "TARGET": "prevBuf", "PERSISTENT": true, "FLOAT": true },
     {}
+  ],
+  "DOC": [
+    "It shows **when** things moved. Every pixel remembers how long ago it last changed. That age is painted as a color gradient: fresh motion in the hot end of the palette, older motion cooling down, then black. Movement leaves colored **time-trails** behind it, and with Time rings they turn into contour rings, like growth rings in time.",
+    "",
+    "It's a classic computer-vision tool (a \"motion history image\"), and a close relative of `frame-diff.fs`: frame difference shows *that* something moved, Motion History also shows *how long ago*.",
+    "",
+    "## Tips",
+    "",
+    "- **Heat trails:** the defaults.",
+    "- **Time rings:** Palette 1, Time rings 10, Duration 4.",
+    "- **Psychedelic flow:** Palette 2, Time rings 16, Color cycle 0.5.",
+    "- **Trails over the picture:** Palette 3, Original underneath 0.5.",
+    "",
+    "Works best on footage with a still background and moving subjects (dancers, people walking, a handheld object). On content where everything moves all the time, the whole frame stays \"fresh\"; raise Threshold."
   ]
 }*/
 

@@ -5,12 +5,23 @@
   "CATEGORIES": ["effect", "color"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "threshold", "LABEL": "Threshold", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "softness", "LABEL": "Softness", "TYPE": "float", "DEFAULT": 0.03, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "mode", "LABEL": "Mode", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1], "LABELS": ["brightness", "per channel"] },
-    { "NAME": "noise", "LABEL": "Noise", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "darkColor", "LABEL": "Dark color", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0] },
-    { "NAME": "lightColor", "LABEL": "Light color", "TYPE": "color", "DEFAULT": [1.0, 1.0, 1.0, 1.0] }
+    { "NAME": "threshold", "LABEL": "Threshold", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "The brightness where dark turns into light." },
+    { "NAME": "softness", "LABEL": "Softness", "TYPE": "float", "DEFAULT": 0.03, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "0 = a hard cut, high values a soft two-tone gradient." },
+    { "NAME": "mode", "LABEL": "Mode", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1], "LABELS": ["brightness", "per channel"],
+      "DESCRIPTION": "brightness: two colors; per channel: red, green and blue cut each on their own (pop art with up to 8 colors)." },
+    { "NAME": "noise", "LABEL": "Noise", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "Moving grain on the threshold: the edges crawl like a photocopy." },
+    { "NAME": "darkColor", "LABEL": "Dark color", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0],
+      "DESCRIPTION": "Color of the dark parts." },
+    { "NAME": "lightColor", "LABEL": "Light color", "TYPE": "color", "DEFAULT": [1.0, 1.0, 1.0, 1.0],
+      "DESCRIPTION": "Color of the light parts." }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- Animate the threshold slowly for shapes that grow and shrink."
   ]
 }*/
 

@@ -3,10 +3,23 @@
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0", "ISFVSN": "2", "CATEGORIES": ["effect", "color"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "uPalette", "LABEL": "Palette (0-7)",   "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 7.0 },
-    { "NAME": "uRepeat",  "LABEL": "Repeat",    "TYPE": "float", "DEFAULT": 1.0, "MIN": 1.0, "MAX": 12.0 },
-    { "NAME": "uShift",   "LABEL": "Shift",    "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "uSpeed",   "LABEL": "Speed",           "TYPE": "float", "DEFAULT": 0.0, "MIN": -1.0, "MAX": 1.0 }
+    { "NAME": "uPalette", "LABEL": "Palette (0-7)",   "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 7.0,
+      "DESCRIPTION": "0 Thermal, 1 Synthwave, 2 Sepia, 3 Neon, 4 Ice, 5 Rainbow, 6 Toxic, 7 Blood." },
+    { "NAME": "uRepeat",  "LABEL": "Repeat",    "TYPE": "float", "DEFAULT": 1.0, "MIN": 1.0, "MAX": 12.0,
+      "DESCRIPTION": "Repeats the palette over the brightness range: false-color contour bands." },
+    { "NAME": "uShift",   "LABEL": "Shift",    "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "Slides the palette along the brightness." },
+    { "NAME": "uSpeed",   "LABEL": "Speed",           "TYPE": "float", "DEFAULT": 0.0, "MIN": -1.0, "MAX": 1.0,
+      "DESCRIPTION": "Keeps the palette cycling; negative = the other way." }
+  ],
+  "DOC": [
+    "Re-colors the brightness through a palette, optionally repeated into false-color contour bands, sliding or cycling.",
+    "",
+    "## Tips",
+    "",
+    "- **Thermal camera:** the defaults.",
+    "- **Contour bands:** Palette 5, Repeat 8.",
+    "- **Flowing neon:** Palette 3, Repeat 3, Speed 0.3."
   ]
 }*/
 vec3 ramp(float t, vec3 a, vec3 b, vec3 c, vec3 d){

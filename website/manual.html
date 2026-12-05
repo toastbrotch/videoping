@@ -591,31 +591,37 @@ are bigger looks: color tools, analog video, feedback, motion and machine vision
 </ul>
 
 <h3 id="shaderdocs">Shader documentation</h3>
-<p>A shader can come with a Markdown file of the same name next to it:
-<code>chaos-feedback.fs</code> + <code>chaos-feedback.md</code>. videoping reads it (it never changes it)
-and shows it in four places:</p>
+<p>A shader documents itself inside its own header, so the documentation travels with the file.
+videoping reads it (it never changes it) and shows it in four places:</p>
 <ul>
-  <li><b>Finder</b>: hover over the shader for its first paragraph.</li>
-  <li><b>Parameters</b>: hover over a parameter name for its line of the slider table.</li>
+  <li><b>Finder</b>: hover over the shader for its description.</li>
+  <li><b>Parameters</b>: hover over a parameter name for what it does, with range and default.</li>
   <li><span class="b">?</span> on the effect (or next to "generator" in the prepare detail): the whole
-    document in its own window. It stays open while you play; move and resize it, close with ×
-    or by clicking ? again. Long tables are shown as lists so the text wraps.</li>
-  <li>A grey <b>⚠</b> in the finder and next to <span class="b">?</span> when the document has a
-    warning line; hover to read it.</li>
+    documentation in its own window: the description, the warning, a table of all sliders, then tips.
+    It stays open while you play; move and resize it, close with × or by clicking ? again.</li>
+  <li>A grey <b>⚠</b> in the finder and next to <span class="b">?</span> when the shader has a
+    warning (for example: heavy on the GPU); hover to read it.</li>
 </ul>
-<p>Write the file like this, so videoping finds the parts (the rest is free):</p>
-<pre><code># Title
-
-First paragraph: what the shader does (shown in the finder).
-
-&gt; ⚠️ **Flashing:** a warning line starts with &gt; and contains ⚠.
-
-| Slider | Range | Default | What it does |
-|---|---|---|---|
-| **Feedback-Mix** | 0 – 1 | 0.85 | How much of the previous frame is added back. |</code></pre>
-<p>The bold name in the first column must be the parameter's <code>LABEL</code> from the shader
-header (or its <code>NAME</code>). The last column is the description. Edits to the .md show up
-within a second.</p>
+<p>To document your own shader, add these keys to its header. Other ISF programs ignore them, so
+the shader still works everywhere (details: <code>isf-extensions.md</code> in the repository):</p>
+<pre><code>/*{
+  "DESCRIPTION": "What the shader does, one paragraph (shown in the finder).",
+  "WARNING": "About 12 ms per frame at 1080p.",
+  "INPUTS": [
+    { "NAME": "mixAmount", "LABEL": "Feedback mix", "TYPE": "float",
+      "DEFAULT": 0.85, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "How much of the previous frame is added back." }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- Markdown, one string per line."
+  ]
+}*/</code></pre>
+<p>Only <code>DESCRIPTION</code> is standard ISF; the others are optional. Range and default come
+from the input itself. Changes show up within a second. A Markdown file next to the shader
+(<code>chaos-feedback.fs</code> + <code>chaos-feedback.md</code>) still works for shaders without these
+keys.</p>
 
 <!-- ================================================================== -->
 <h2 id="output"><span class="n">6</span>Output: screen, NDI, recording, mapping</h2>
@@ -1028,8 +1034,8 @@ read only).</p>
 </table>
 
 <p><b>Shaders</b> are ISF files (<code>.fs</code>). videoping uses them as they are and reloads a
-shader when its file changes, so you can edit a shader in a text editor while it plays. A
-<code>.md</code> file of the same name is its <a href="#shaderdocs">documentation</a>.</p>
+shader when its file changes, so you can edit a shader in a text editor while it plays. Its
+<a href="#shaderdocs">documentation</a> is in its header.</p>
 
 <!-- ================================================================== -->
 <h2 id="trouble"><span class="n">12</span>Troubleshooting</h2>

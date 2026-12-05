@@ -5,13 +5,25 @@
   "CATEGORIES": ["effect", "geometry"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "zoom", "LABEL": "Zoom", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.02, "MAX": 30.0 },
-    { "NAME": "stretch", "LABEL": "Stretch (wide .. tall)", "TYPE": "float", "DEFAULT": 0.0, "MIN": -1.0, "MAX": 1.0 },
-    { "NAME": "angle", "LABEL": "Angle", "TYPE": "float", "DEFAULT": 0.0, "MIN": -0.5, "MAX": 0.5 },
-    { "NAME": "spin", "LABEL": "Spin (turns/s)", "TYPE": "float", "DEFAULT": 0.0, "MIN": -4.0, "MAX": 4.0 },
-    { "NAME": "position", "LABEL": "Position", "TYPE": "point2D", "DEFAULT": [0.0, 0.0], "MIN": [-1.0, -1.0], "MAX": [1.0, 1.0] },
-    { "NAME": "drift", "LABEL": "Drift (screens/s)", "TYPE": "point2D", "DEFAULT": [0.0, 0.0], "MIN": [-2.0, -2.0], "MAX": [2.0, 2.0] },
-    { "NAME": "edge", "LABEL": "Outside the picture", "TYPE": "long", "DEFAULT": 3, "VALUES": [0, 1, 2, 3, 4], "LABELS": ["stretch", "repeat", "mirror", "black", "transparent"] }
+    { "NAME": "zoom", "LABEL": "Zoom", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.02, "MAX": 30.0,
+      "DESCRIPTION": "1 = unchanged, 0.02 = tiny (with repeat: a wall of tiles), 30 = a close-up." },
+    { "NAME": "stretch", "LABEL": "Stretch (wide .. tall)", "TYPE": "float", "DEFAULT": 0.0, "MIN": -1.0, "MAX": 1.0,
+      "DESCRIPTION": "Squeezes the picture wide (negative) or tall (positive)." },
+    { "NAME": "angle", "LABEL": "Angle", "TYPE": "float", "DEFAULT": 0.0, "MIN": -0.5, "MAX": 0.5,
+      "DESCRIPTION": "Turns the picture (0.25 = a quarter turn)." },
+    { "NAME": "spin", "LABEL": "Spin (turns/s)", "TYPE": "float", "DEFAULT": 0.0, "MIN": -4.0, "MAX": 4.0,
+      "DESCRIPTION": "Keeps it turning, in turns per second." },
+    { "NAME": "position", "LABEL": "Position", "TYPE": "point2D", "DEFAULT": [0.0, 0.0], "MIN": [-1.0, -1.0], "MAX": [1.0, 1.0],
+      "DESCRIPTION": "Moves the picture." },
+    { "NAME": "drift", "LABEL": "Drift (screens/s)", "TYPE": "point2D", "DEFAULT": [0.0, 0.0], "MIN": [-2.0, -2.0], "MAX": [2.0, 2.0],
+      "DESCRIPTION": "Keeps it moving, in screens per second (endless with repeat or mirror)." },
+    { "NAME": "edge", "LABEL": "Outside the picture", "TYPE": "long", "DEFAULT": 3, "VALUES": [0, 1, 2, 3, 4], "LABELS": ["stretch", "repeat", "mirror", "black", "transparent"],
+      "DESCRIPTION": "What shows where the picture runs out: stretch (the border pixels), repeat (tiles), mirror (mirrored tiles, no seams), black, transparent." }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- Zoom 0.25 + repeat + spin = a turning tile wall."
   ]
 }*/
 

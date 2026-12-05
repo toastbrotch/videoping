@@ -4,15 +4,30 @@
   "ISFVSN": "2",
   "CATEGORIES": ["generator", "lines", "op-art"],
   "INPUTS": [
-    { "NAME": "pattern", "LABEL": "Pattern", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2], "LABELS": ["rings", "lines", "rings + lines"] },
-    { "NAME": "layers", "LABEL": "Layers", "TYPE": "long", "DEFAULT": 2, "VALUES": [2, 3], "LABELS": ["2", "3"] },
-    { "NAME": "frequency", "LABEL": "Frequency", "TYPE": "float", "DEFAULT": 120.0, "MIN": 20.0, "MAX": 300.0 },
-    { "NAME": "drift", "LABEL": "Drift", "TYPE": "float", "DEFAULT": 0.25, "MIN": 0.0, "MAX": 1.5 },
-    { "NAME": "spread", "LABEL": "Spread", "TYPE": "float", "DEFAULT": 0.3, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "thickness", "LABEL": "Line thickness", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.1, "MAX": 0.9 },
-    { "NAME": "colorA", "LABEL": "Color A", "TYPE": "color", "DEFAULT": [0.96, 0.95, 0.92, 1.0] },
-    { "NAME": "colorB", "LABEL": "Color B", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0] },
-    { "NAME": "bgAlpha", "LABEL": "Background (0 = transparent)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0 }
+    { "NAME": "pattern", "LABEL": "Pattern", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2], "LABELS": ["rings", "lines", "rings + lines"],
+      "DESCRIPTION": "What each layer is made of: rings, straight lines, or one of each." },
+    { "NAME": "layers", "LABEL": "Layers", "TYPE": "long", "DEFAULT": 2, "VALUES": [2, 3], "LABELS": ["2", "3"],
+      "DESCRIPTION": "Two or three gratings laid over each other." },
+    { "NAME": "frequency", "LABEL": "Frequency", "TYPE": "float", "DEFAULT": 120.0, "MIN": 20.0, "MAX": 300.0,
+      "DESCRIPTION": "How many lines per screen height. The moire waves are the slow beat between the gratings." },
+    { "NAME": "drift", "LABEL": "Drift", "TYPE": "float", "DEFAULT": 0.25, "MIN": 0.0, "MAX": 1.5,
+      "DESCRIPTION": "How fast the gratings move and turn." },
+    { "NAME": "spread", "LABEL": "Spread", "TYPE": "float", "DEFAULT": 0.3, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "How far the centers of the gratings wander apart." },
+    { "NAME": "thickness", "LABEL": "Line thickness", "TYPE": "float", "DEFAULT": 0.45, "MIN": 0.1, "MAX": 0.9,
+      "DESCRIPTION": "Width of the dark lines of each grating." },
+    { "NAME": "colorA", "LABEL": "Color A", "TYPE": "color", "DEFAULT": [0.96, 0.95, 0.92, 1.0],
+      "DESCRIPTION": "The light color (where all gratings are clear)." },
+    { "NAME": "colorB", "LABEL": "Color B", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0],
+      "DESCRIPTION": "The line color." },
+    { "NAME": "bgAlpha", "LABEL": "Background (0 = transparent)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "How much of the background shows. 0 = transparent: only the pattern stays, and in the mixer (mix type A) the layer below shows through; light parts cover it, dark parts let it through." }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- Moire depends on the output resolution: what looks calm at 1080p can shimmer in a small preview.",
+    "- For op-art: rings, 2 layers, slow drift, frequency around 100."
   ]
 }*/
 

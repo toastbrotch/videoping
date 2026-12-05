@@ -5,19 +5,34 @@
   "CATEGORIES": ["effect", "feedback", "time"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "trailLength", "LABEL": "Trail length", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "mode", "LABEL": "Mode", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2], "LABELS": ["lighten (bright parts trail)", "blend (motion blur)", "add (burns out)"] },
-    { "NAME": "zoom", "LABEL": "Zoom per frame", "TYPE": "float", "DEFAULT": 0.0, "MIN": -1.0, "MAX": 1.0 },
-    { "NAME": "turn", "LABEL": "Turn per frame", "TYPE": "float", "DEFAULT": 0.0, "MIN": -1.0, "MAX": 1.0 },
-    { "NAME": "drift", "LABEL": "Drift per frame", "TYPE": "point2D", "DEFAULT": [0.0, 0.0], "MIN": [-1.0, -1.0], "MAX": [1.0, 1.0] },
-    { "NAME": "center", "LABEL": "Center", "TYPE": "point2D", "DEFAULT": [0.5, 0.5], "MIN": [0.0, 0.0], "MAX": [1.0, 1.0] },
-    { "NAME": "hueDrift", "LABEL": "Hue drift", "TYPE": "float", "DEFAULT": 0.0, "MIN": -1.0, "MAX": 1.0 },
-    { "NAME": "smear", "LABEL": "Smear (blurs the echoes)", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "clear", "LABEL": "Clear", "TYPE": "event" }
+    { "NAME": "trailLength", "LABEL": "Trail length", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "How long the trails last: 0 = none, 1 = several seconds." },
+    { "NAME": "mode", "LABEL": "Mode", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2], "LABELS": ["lighten (bright parts trail)", "blend (motion blur)", "add (burns out)"],
+      "DESCRIPTION": "lighten: bright parts leave trails on dark; blend: everything smears (motion blur); add: trails add up and burn out to white." },
+    { "NAME": "zoom", "LABEL": "Zoom per frame", "TYPE": "float", "DEFAULT": 0.0, "MIN": -1.0, "MAX": 1.0,
+      "DESCRIPTION": "Each echo is zoomed a little: positive = a tunnel towards you, negative = away." },
+    { "NAME": "turn", "LABEL": "Turn per frame", "TYPE": "float", "DEFAULT": 0.0, "MIN": -1.0, "MAX": 1.0,
+      "DESCRIPTION": "Each echo is turned a little: spirals." },
+    { "NAME": "drift", "LABEL": "Drift per frame", "TYPE": "point2D", "DEFAULT": [0.0, 0.0], "MIN": [-1.0, -1.0], "MAX": [1.0, 1.0],
+      "DESCRIPTION": "Each echo moves a little: smoke, falling or rising streams." },
+    { "NAME": "center", "LABEL": "Center", "TYPE": "point2D", "DEFAULT": [0.5, 0.5], "MIN": [0.0, 0.0], "MAX": [1.0, 1.0],
+      "DESCRIPTION": "The point the zoom and turn go around." },
+    { "NAME": "hueDrift", "LABEL": "Hue drift", "TYPE": "float", "DEFAULT": 0.0, "MIN": -1.0, "MAX": 1.0,
+      "DESCRIPTION": "Each echo changes color a little: rainbow trails." },
+    { "NAME": "smear", "LABEL": "Smear (blurs the echoes)", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "Blurs the echoes, so they dissolve like smoke." },
+    { "NAME": "clear", "LABEL": "Clear", "TYPE": "event",
+      "DESCRIPTION": "Wipes the trails. Map it to a pad." }
   ],
   "PASSES": [
     { "TARGET": "trail", "PERSISTENT": true },
     { }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- Trail length 0.95 + zoom 0.5 + turn 0.4 = an endless spiral tunnel.",
+    "- The trails run at the same speed at any frame rate."
   ]
 }*/
 

@@ -3,9 +3,21 @@
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0", "ISFVSN": "2", "CATEGORIES": ["effect", "color"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "uHue",   "LABEL": "Hue",      "TYPE": "float", "DEFAULT": 0.0,  "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "uWidth", "LABEL": "Range",      "TYPE": "float", "DEFAULT": 0.08, "MIN": 0.01, "MAX": 0.5 },
-    { "NAME": "uRest",  "LABEL": "Rest saturation", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 3.0 }
+    { "NAME": "uHue",   "LABEL": "Hue",      "TYPE": "float", "DEFAULT": 0.0,  "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "The color to keep, around the color wheel (0 red, 0.33 green, 0.67 blue)." },
+    { "NAME": "uWidth", "LABEL": "Range",      "TYPE": "float", "DEFAULT": 0.08, "MIN": 0.01, "MAX": 0.5,
+      "DESCRIPTION": "How wide a range of hues around it is kept." },
+    { "NAME": "uRest",  "LABEL": "Rest saturation", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 3.0,
+      "DESCRIPTION": "Saturation of everything else: 0 = gray, 1 = normal, 3 = over-saturated." }
+  ],
+  "DOC": [
+    "Keeps one color and drains the rest to gray; above 1 the rest is over-saturated instead.",
+    "",
+    "## Tips",
+    "",
+    "- **Red only:** the defaults.",
+    "- **Green screen check:** Hue 0.33, Range 0.15.",
+    "- **Inverted logic:** Rest saturation 3."
   ]
 }*/
 float hueOf(vec3 c){

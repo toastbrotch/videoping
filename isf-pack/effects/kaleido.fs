@@ -5,14 +5,27 @@
   "CATEGORIES": ["effect", "geometry", "kaleidoscope"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "segments", "LABEL": "Segments", "TYPE": "float", "DEFAULT": 6.0, "MIN": 1.0, "MAX": 64.0 },
-    { "NAME": "spin", "LABEL": "Spin (turns/s)", "TYPE": "float", "DEFAULT": 0.03, "MIN": -2.0, "MAX": 2.0 },
-    { "NAME": "angle", "LABEL": "Angle", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "zoom", "LABEL": "Zoom", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.05, "MAX": 20.0 },
-    { "NAME": "center", "LABEL": "Center", "TYPE": "point2D", "DEFAULT": [0.5, 0.5], "MIN": [0.0, 0.0], "MAX": [1.0, 1.0] },
-    { "NAME": "source", "LABEL": "Source offset", "TYPE": "point2D", "DEFAULT": [0.0, 0.0], "MIN": [-1.0, -1.0], "MAX": [1.0, 1.0] },
-    { "NAME": "rings", "LABEL": "Rings", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 30.0 },
-    { "NAME": "edge", "LABEL": "Outside the picture", "TYPE": "long", "DEFAULT": 2, "VALUES": [0, 1, 2, 3, 4], "LABELS": ["stretch", "repeat", "mirror", "black", "transparent"] }
+    { "NAME": "segments", "LABEL": "Segments", "TYPE": "float", "DEFAULT": 6.0, "MIN": 1.0, "MAX": 64.0,
+      "DESCRIPTION": "Number of mirrored wedges: 6 = a classic kaleidoscope, 64 = thin flickering slivers." },
+    { "NAME": "spin", "LABEL": "Spin (turns/s)", "TYPE": "float", "DEFAULT": 0.03, "MIN": -2.0, "MAX": 2.0,
+      "DESCRIPTION": "Turning speed, in turns per second." },
+    { "NAME": "angle", "LABEL": "Angle", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "Turns the pattern (for a fixed position or animation)." },
+    { "NAME": "zoom", "LABEL": "Zoom", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.05, "MAX": 20.0,
+      "DESCRIPTION": "Zooms into the picture; above 1 the wedges show less of it, below 1 the edge setting repeats it." },
+    { "NAME": "center", "LABEL": "Center", "TYPE": "point2D", "DEFAULT": [0.5, 0.5], "MIN": [0.0, 0.0], "MAX": [1.0, 1.0],
+      "DESCRIPTION": "Center of the kaleidoscope on the screen." },
+    { "NAME": "source", "LABEL": "Source offset", "TYPE": "point2D", "DEFAULT": [0.0, 0.0], "MIN": [-1.0, -1.0], "MAX": [1.0, 1.0],
+      "DESCRIPTION": "Which part of the picture goes into the wedges." },
+    { "NAME": "rings", "LABEL": "Rings", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 30.0,
+      "DESCRIPTION": "Folds the distance too, so the pattern repeats outwards in rings." },
+    { "NAME": "edge", "LABEL": "Outside the picture", "TYPE": "long", "DEFAULT": 2, "VALUES": [0, 1, 2, 3, 4], "LABELS": ["stretch", "repeat", "mirror", "black", "transparent"],
+      "DESCRIPTION": "What shows where the picture runs out: stretch (the border pixels), repeat (tiles), mirror (mirrored tiles, no seams), black, transparent." }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- Animate Source offset slowly: the pattern changes without turning."
   ]
 }*/
 

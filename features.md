@@ -516,7 +516,7 @@ earlier idea, decided 2026-11-21:
 - not saved: a new start or "new chat" = a new conversation; switching provider starts a new conversation (other message format)
 - token count of the chat at the bottom right (input incl. cached)
 - self-test: VIDEOPING_SELFTEST_AI=<url of a mock server> (scratchpad mock: answers set + frame, then text) checks the whole loop without api cost
-- open: streaming, a cheaper model for quick questions, images from the prepare preview / slots in the chat
+- not built (in ideas.md: "streaming answers in the ai chats", "more for the ai tab"): streaming, a cheaper model for quick questions; images from the prepare preview / slots: built (the frame tool's source: output, preview, editor, "slot N")
 
 ## videopong (videopong.net clips in the finder) — decided + built 2026-11-22
 - like the Resolume plugin ../ffgl/source/plugins/VideoPong: the public JSON API https://www.videopong.net/api (no key): /clip/search/<query>/<offset>/<count> (count max 50), /clip/random/<n>; answer {status: {error, errorstring}, data: [[clip, user], ...], count}; clip: id, title, duration, framerate, resolution, license, url_thumb (jpg), url_preview_mp4, url_videopong; user: name
@@ -544,7 +544,7 @@ earlier idea, decided 2026-11-21:
 
 ## shader editor — built 2026-11-22
 - top-level tab "shader editor": code (left), preview + parameters or ai (right), compile result (bottom), file bar (top)
-- open: "open ▾" (finder generators + effects, with search), ✎ next to an effect in the effect stack and next to "generator" in the prepare detail, right click on a shader in the finder; "new generator" / "new effect" start from a small working template, the file field gets a free name next to the other shaders of that kind
+- ways to open a shader: "open ▾" (finder generators + effects, with search), ✎ next to an effect in the effect stack and next to "generator" in the prepare detail, right click on a shader in the finder; "new generator" / "new effect" start from a small working template, the file field gets a free name next to the other shaders of that kind
 - save (Ctrl+S) writes the file in the "file" field: another name = a copy; an existing other file is never overwritten; revert = back to the saved text; "•" = unsaved; opening / new with unsaved changes asks (save / discard / cancel)
 - live preview without saving: the text goes to a work copy in $XDG_RUNTIME_DIR/videoping-edit/<name>.fs (a custom .vs next to the file is copied along), written 250 ms after the last key and compiled at once (Renderer::reload_shader); the real file and its live uses change only on save (then reloaded at once)
 - preview instance (id EDITOR_ID): a generator alone; an effect on a copy of the selected instance (else what plays in a layer), as its last effect; params follow input changes (reconcile_params); rendered only while the tab is open
@@ -556,7 +556,33 @@ earlier idea, decided 2026-11-21:
 - MCP frame source "editor" (Claude Code can look at the editor preview too)
 - self-test: VIDEOPING_SELFTEST_EDIT=<.fs> (error typed in → mapped line, fixed, file untouched); + VIDEOPING_SELFTEST_AI=<mock> = the editor's ai against a mock (get, broken set, fixed set, look)
 
-## shader documentation (.md next to the .fs) — decided + built 2026-11-22
+## shader documentation in the ISF header — decided + built 2026-12-05
+- the documentation lives in the shader's header, not in an .md next to it (the maker: "get rid of the md file";
+  one file to share, the .md got lost; no double bookkeeping of the slider table): isf-extensions.md, a proposal
+  for a generic ISF extension, so generic information does not live in a host-specific key
+  - `DESCRIPTION` (standard ISF): one paragraph; the finder's hover text
+  - `WARNING` (own key, not a ⚠ line inside DOC, so any host finds it without parsing markdown): heavy / flashing
+  - `DOC`: markdown as a list of strings, one per line (readable and diffable in the file; one string with \n is
+    accepted too); without the title (file name), the license (CREDIT), ranges / defaults (built from the inputs)
+  - `DESCRIPTION` in each input (not a top-level PARAMETERS map: everything about an input in one place, no names
+    written twice; ISF grew the same way with LABELS / IDENTITY): plain text, what the slider does
+  - host-specific data later under one key named after the host: `VIDEOPING` (favorites, a bookmarked look)
+- the "?" window: the intro of DOC (up to its first heading, else DESCRIPTION), the warning, the slider table built
+  from the inputs (label, range, default, description), the rest of DOC; title = the file name ("optical feedback
+  keyer"); tooltips and ⚠ as before; any downloaded ISF with a DESCRIPTION gets the hover text and the "?" too
+- the .md is still read for shaders whose header has none of the new keys (the user's own shaders);
+  scripts/md-to-header.py moves an .md into the header (used once for the whole pack: 51 shaders; the header
+  text is edited in place, checked = old header + exactly the new keys; an intro that says more than DESCRIPTION
+  opens DOC: 21 shaders; slider sections that became empty are dropped, so grouped tables (composite video
+  glitch) lose their grouping)
+- the ais: the shader text carries the documentation; the editor's prompt names the keys and asks to keep them
+  true and to give new inputs a DESCRIPTION; MCP shader_info lists each parameter with its description, then
+  WARNING and DOC; the new-shader templates have input DESCRIPTIONs
+- unit test: every pack shader has a DESCRIPTION, every input one, DOC is a list of strings, no .md in the pack
+- other hosts: only videoping's parser is tested so far (the ISF spec calls the format open-ended; hosts are
+  expected to skip unknown keys)
+
+## shader documentation (.md next to the .fs) — decided + built 2026-11-22 (since 2026-12-05 only for shaders without the header keys)
 - many isf shaders have a markdown file with the same name (`chaos-feedback.fs` + `chaos-feedback.md`) that explains the shader
 - structure used: `# title`, the first paragraph = short description, a slider table `| **Label** | range | default | description |` (bold first cell = the isf LABEL, else NAME; last cell = description, the cells between with their column names), `> ⚠ ...` lines = warnings; everything else is free
 - all four ideas built:
@@ -748,7 +774,7 @@ earlier idea, decided 2026-11-21:
   tokens), no documentation of the open shader, no slider values, effort "low" shared with the live chat, no
   videoping conventions in the prompt
 - every user message now starts with [editor: ...]: file, compile state (errors by line), the slider values in the
-  preview (animated ones with their range), what an effect previews on, the .md documentation (once per file and
+  preview (animated ones with their range), what an effect previews on, an .md documentation (once per file and
   conversation), the shader text when the model has not seen this version (its own edits count as seen)
 - edit_shader: exact old -> new replacements (each old exactly once, applied in order, nothing changed on an error),
   compiled at once like set_shader; set_shader only for new shaders / rewrites; undo for both

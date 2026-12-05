@@ -101,7 +101,7 @@ Useful env vars:
 | `VIDEOPING_SELFTEST_MAP=1\|grid` | a mapping preset "selftest stage" (two slices, one corner-pinned, a soft mask) in the self-test folder, mapping on (grid: test grid); at 3 s pixels of the mapped output are checked (outside black, slices lit, mask black). With `VIDEOPING_SELFTEST_TAB=mapping`: the screenshot, and from 2 s a simulated press 12 px beside a corner of slice 2 in the output view, → → →, Shift+↓ (expected: grabbed, moved 3, 10 px) |
 | `VIDEOPING_SELFTEST_AI_PROMPT=<text>` | with `_EDIT` (and `_TAB=shader`, a long `_STAY`, no `_AI`): the editor's ai **for real** (key from `ANTHROPIC_API_KEY`, costs API usage): sends the prompt at 1.5 s, waits for the whole turn, prints time, effort, rounds, tokens and whether it compiles, writes the editor text to `<dir>/ai-result.fs`, quits; `VIDEOPING_SELFTEST_AI_EFFORT=low|medium|high` overrides the effort |
 | `VIDEOPING_SELFTEST_EDIT=<.fs>` | open it in the shader editor (with `VIDEOPING_SELFTEST_TAB=shader` for the screenshot); at 1.5 s an error is typed in, at 2.5 s the mapped error line is printed (and that the file on disk is unchanged), then fixed. With `VIDEOPING_SELFTEST_AI=<url>` the editor's ai runs against a mock instead (`scripts/ai-mock-shader.py <port> <log>`: get_shader, a broken set_shader, a fixed one + look) |
-| `VIDEOPING_SELFTEST_DOC=<effect .fs>` | that effect first on the clip (slot 9), its documentation window (.md) open (screenshot of the shader docs) |
+| `VIDEOPING_SELFTEST_DOC=<effect .fs>` | that effect first on the clip (slot 9), its documentation window ("?") open (screenshot of the shader docs) |
 | `VIDEOPING_SELFTEST_SHADERS=<folder>` | compile every `.fs` in that folder on the GPU, print ok / FAIL per file, quit |
 | `VIDEOPING_SELFTEST_FPS=25` | self-test with this output frame rate; prints the measured video and ui fps (from second 2 on) |
 | `VIDEOPING_SELFTEST_FX=1` | instead of the default input script: drags the first clip effect by its "≡" handle onto the output effects and prints the effect counts before / after |
@@ -153,6 +153,7 @@ the icons, the docs and licenses; the tar.gz is the same tree under `bin/` and `
 | `ideas.md` | ideas that are not built yet; one that is picked up moves into features.md |
 | `AGENTS.md` | notes for coding agents (rules, commands, shader conventions, traps); `CLAUDE.md` includes it |
 | `website/manual.html` | end users: how to play with videoping; one self-contained HTML page (styles inline), screenshots in `website/img/`; open it in a browser |
+| `isf-extensions.md` | the shader documentation keys in the ISF header (DESCRIPTION, WARNING, DOC, input DESCRIPTION): a proposal for other hosts; `scripts/md-to-header.py` moves an old `.md` doc into the header |
 | `install.md` | installation only; the source of `website/install.html` (`python3 scripts/install-html.py`) |
 | `website/logo/` | the logo (v1 calm, v2 glitch = official): SVG, PNG sizes, editable `videoping-logo.vectorcraft` (VectorCraft) |
 | `packaging/videoping.desktop` | launcher entry; icons and install commands in install.md |

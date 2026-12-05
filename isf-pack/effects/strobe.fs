@@ -1,21 +1,34 @@
 /*{
   "DESCRIPTION": "Flashes the picture: to black, to white, inverted, to a color, or freezes it. Free running in flashes per second, or exactly on the beat by animating Phase with the bpm.",
+  "WARNING": "Fast flashing can trigger seizures in people with photosensitive epilepsy. Keep fast, high-contrast strobes short.",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "time"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "rate", "LABEL": "Flashes per second (0 = by phase)", "TYPE": "float", "DEFAULT": 2.0, "MIN": 0.0, "MAX": 30.0 },
-    { "NAME": "phase", "LABEL": "Phase", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "duty", "LABEL": "Flash length", "TYPE": "float", "DEFAULT": 0.25, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "mode", "LABEL": "Flash to", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2, 3, 4, 5], "LABELS": ["black", "white", "inverted", "color", "freeze", "transparent"] },
-    { "NAME": "fade", "LABEL": "Fade (soft flash)", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "random", "LABEL": "Random", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "flashColor", "LABEL": "Flash color", "TYPE": "color", "DEFAULT": [1.0, 1.0, 1.0, 1.0] }
+    { "NAME": "rate", "LABEL": "Flashes per second (0 = by phase)", "TYPE": "float", "DEFAULT": 2.0, "MIN": 0.0, "MAX": 30.0,
+      "DESCRIPTION": "Flashes per second. 0 = the flash follows Phase only." },
+    { "NAME": "phase", "LABEL": "Phase", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "Where in the flash cycle it is. Animate it in videoping with the bpm (loop 0 → 1, one beat) and set the rate to 0: the strobe flashes on the beat." },
+    { "NAME": "duty", "LABEL": "Flash length", "TYPE": "float", "DEFAULT": 0.25, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "How long each flash is, as a part of the cycle." },
+    { "NAME": "mode", "LABEL": "Flash to", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2, 3, 4, 5], "LABELS": ["black", "white", "inverted", "color", "freeze", "transparent"],
+      "DESCRIPTION": "black, white, inverted, color, freeze (the picture stops during the flash), transparent (the layer disappears during the flash)." },
+    { "NAME": "fade", "LABEL": "Fade (soft flash)", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "0 = hard flashes, higher = soft pulses." },
+    { "NAME": "random", "LABEL": "Random", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "Skips flashes at random: an irregular, nervous strobe." },
+    { "NAME": "flashColor", "LABEL": "Flash color", "TYPE": "color", "DEFAULT": [1.0, 1.0, 1.0, 1.0],
+      "DESCRIPTION": "Color for the flash mode color." }
   ],
   "PASSES": [
     { "TARGET": "held", "PERSISTENT": true },
     { }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- Freeze + rate 4 + flash length 0.5 = a stutter effect."
   ]
 }*/
 

@@ -5,12 +5,23 @@
   "CATEGORIES": ["effect", "stylize"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "style", "LABEL": "Style", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2], "LABELS": ["lines on black", "lines over the picture", "ink outlines"] },
-    { "NAME": "strength", "LABEL": "Strength", "TYPE": "float", "DEFAULT": 3.0, "MIN": 0.0, "MAX": 40.0 },
-    { "NAME": "width", "LABEL": "Width (px)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.5, "MAX": 30.0 },
-    { "NAME": "threshold", "LABEL": "Threshold", "TYPE": "float", "DEFAULT": 0.08, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "colored", "LABEL": "Picture colors", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "edgeColor", "LABEL": "Line color", "TYPE": "color", "DEFAULT": [1.0, 1.0, 1.0, 1.0] }
+    { "NAME": "style", "LABEL": "Style", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2], "LABELS": ["lines on black", "lines over the picture", "ink outlines"],
+      "DESCRIPTION": "lines on black: glowing lines, like a neon drawing; lines over the picture; ink outlines: dark lines on the picture, a comic look." },
+    { "NAME": "strength", "LABEL": "Strength", "TYPE": "float", "DEFAULT": 3.0, "MIN": 0.0, "MAX": 40.0,
+      "DESCRIPTION": "How bright / dark the lines are. High values catch faint edges too." },
+    { "NAME": "width", "LABEL": "Width (px)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.5, "MAX": 30.0,
+      "DESCRIPTION": "Width of the lines in pixels: big values give thick, smeared outlines." },
+    { "NAME": "threshold", "LABEL": "Threshold", "TYPE": "float", "DEFAULT": 0.08, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "Edges weaker than this are left out: higher = only the strong outlines." },
+    { "NAME": "colored", "LABEL": "Picture colors", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "1 = the lines take the picture's colors, 0 = the line color only." },
+    { "NAME": "edgeColor", "LABEL": "Line color", "TYPE": "color", "DEFAULT": [1.0, 1.0, 1.0, 1.0],
+      "DESCRIPTION": "Color of the lines (with Picture colors, a tint)." }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- Lines on black + mix type A (or the add mix) puts a glowing outline drawing over another layer."
   ]
 }*/
 

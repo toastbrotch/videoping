@@ -5,9 +5,17 @@
   "CATEGORIES": ["effect", "color"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "mode", "LABEL": "Mode", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2, 3, 4, 5], "LABELS": ["negative", "brightness", "hue", "red", "green", "blue"] },
-    { "NAME": "amount", "LABEL": "Amount", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "solarize", "LABEL": "Solarize (only above)", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
+    { "NAME": "mode", "LABEL": "Mode", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2, 3, 4, 5], "LABELS": ["negative", "brightness", "hue", "red", "green", "blue"],
+      "DESCRIPTION": "negative (all colors), brightness (dark becomes light, the colors stay), hue (opposite colors, the brightness stays), red, green, blue (one channel only)." },
+    { "NAME": "amount", "LABEL": "Amount", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "How far: 0.5 = everything gray in the middle." },
+    { "NAME": "solarize", "LABEL": "Solarize (only above)", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "Only the parts brighter than this flip, like a solarized photo. 0 = everything." }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- Map Amount to a button for an inverted flash."
   ]
 }*/
 

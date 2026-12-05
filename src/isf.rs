@@ -56,6 +56,11 @@ pub fn display_name(path: &Path) -> String {
     path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
 }
 
+/// The JSON header of an ISF file's text.
+pub fn header(src: &str) -> Result<Value, String> {
+    split(src).map(|(v, _)| v)
+}
+
 /// Split an ISF file into its JSON header and the GLSL body.
 fn split(src: &str) -> Result<(Value, String), String> {
     let start = src.find("/*").ok_or("no ISF header (/* ... */)")?;

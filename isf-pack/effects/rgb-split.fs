@@ -5,12 +5,18 @@
   "CATEGORIES": ["effect", "color", "glitch"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "dist", "LABEL": "Distance (px)", "TYPE": "float", "DEFAULT": 6.0, "MIN": 0.0, "MAX": 500.0 },
-    { "NAME": "mode", "LABEL": "Mode", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2], "LABELS": ["sideways", "from the center", "turning"] },
-    { "NAME": "angle", "LABEL": "Angle", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "wobble", "LABEL": "Wobble", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "wobbleSpeed", "LABEL": "Wobble speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 20.0 },
-    { "NAME": "center", "LABEL": "Center", "TYPE": "point2D", "DEFAULT": [0.5, 0.5], "MIN": [0.0, 0.0], "MAX": [1.0, 1.0] }
+    { "NAME": "dist", "LABEL": "Distance (px)", "TYPE": "float", "DEFAULT": 6.0, "MIN": 0.0, "MAX": 500.0,
+      "DESCRIPTION": "How far red and blue move away from green, in pixels: 6 = a lens fringe, 500 = three ghost pictures." },
+    { "NAME": "mode", "LABEL": "Mode", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2], "LABELS": ["sideways", "from the center", "turning"],
+      "DESCRIPTION": "sideways (along the angle), from the center (red zooms out, blue in), turning (red and blue turn against each other)." },
+    { "NAME": "angle", "LABEL": "Angle", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "Direction of the sideways split; in the turning mode an extra turn." },
+    { "NAME": "wobble", "LABEL": "Wobble", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "The distance breathes and jumps: a nervous, glitchy look." },
+    { "NAME": "wobbleSpeed", "LABEL": "Wobble speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 20.0,
+      "DESCRIPTION": "How fast it wobbles." },
+    { "NAME": "center", "LABEL": "Center", "TYPE": "point2D", "DEFAULT": [0.5, 0.5], "MIN": [0.0, 0.0], "MAX": [1.0, 1.0],
+      "DESCRIPTION": "Center for the modes from the center and turning." }
   ]
 }*/
 

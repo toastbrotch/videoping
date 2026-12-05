@@ -1,12 +1,17 @@
-//! Shader documentation: a markdown file next to the shader (`chaos-feedback.fs` +
-//! `chaos-feedback.md`). Read-only; re-read when the file changes.
+//! Shader documentation, from the ISF header (isf-extensions.md) or, for shaders that have one,
+//! a markdown file next to the shader (`chaos-feedback.fs` + `chaos-feedback.md`). Read-only;
+//! re-read when the file changes.
 //!
-//! What is taken from it (features.md "shader documentation"):
-//! - the whole text (long tables as lists), shown rendered in a window ("?" on the effect / generator)
-//! - the first paragraph after the `# title`: hover text in the finder
-//! - the slider table `| **Label** | range | default | what it does |`: hover text of the
-//!   parameter whose isf LABEL (or name) is the bold label
-//! - a `> ⚠ ...` line: a grey ⚠ next to the shader name, the warning on hover
+//! The header (videoping's ISF extensions, usable by any host):
+//! - `DESCRIPTION` (standard ISF): one paragraph; hover text in the finder
+//! - `WARNING`: e.g. a heavy shader; a grey ⚠ next to the shader name, the warning on hover
+//! - `DESCRIPTION` in an input: what the slider does; hover text of the parameter
+//! - `DOC`: markdown, a list of lines (or one string): the text of the "?" window, with the slider
+//!   table built from the inputs after its intro
+//!
+//! From an .md (when the header has none of DOC, WARNING, input DESCRIPTIONs; features.md "shader
+//! documentation"): the first paragraph after the `# title`, the slider table
+//! `| **Label** | range | default | what it does |`, a `> ⚠ ...` line, the whole text.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -195,9 +200,193 @@ pub fn parse(md: &Path, text: &str) -> Doc {
     d
 }
 
+/// The documentation of a shader: from its header when it has any (DESCRIPTION, WARNING, DOC, an
+/// input DESCRIPTION), else from the .md next to it; None when there is none.
+pub fn load(shader: &Path) -> Option<Doc> {
+    let src = std::fs::read_to_string(shader).ok();
+    let h = src.as_deref().and_then(|t| crate::isf::header(t).ok());
+    let hd = h.as_ref().map(HeaderDoc::from_json).unwrap_or_default();
+    if hd.has_extensions() {
+        return Some(from_header(shader, &hd));
+    }
+    let md = md_path(shader);
+    if let Ok(t) = std::fs::read_to_string(&md) {
+        return Some(parse(&md, &t));
+    }
+    (!hd.description.is_empty()).then(|| from_header(shader, &hd))
+}
+
+/// For the ai and MCP: the documentation as text (WARNING and DOC from the header, or the .md),
+/// and each input's description by NAME. The header itself comes with the shader text.
+pub fn for_ai(shader: &Path) -> (Option<String>, HashMap<String, String>) {
+    let src = std::fs::read_to_string(shader).ok();
+    let hd = src.as_deref().and_then(|t| crate::isf::header(t).ok()).as_ref().map(HeaderDoc::from_json).unwrap_or_default();
+    let descs: HashMap<String, String> = hd.inputs.iter().filter(|i| !i.description.is_empty()).map(|i| (i.name.clone(), i.description.clone())).collect();
+    if hd.has_extensions() {
+        let mut t = vec![];
+        if !hd.warning.is_empty() {
+            t.push(format!("WARNING: {}", hd.warning));
+        }
+        if !hd.doc.is_empty() {
+            t.push(hd.doc.join("\n"));
+        }
+        return ((!t.is_empty()).then(|| t.join("\n\n")), descs);
+    }
+    (std::fs::read_to_string(md_path(shader)).ok(), descs)
+}
+
+/// What a header documents (isf-extensions.md).
+#[derive(Default, Debug)]
+pub struct HeaderDoc {
+    pub description: String,
+    pub warning: String,
+    pub doc: Vec<String>,
+    pub inputs: Vec<InputDoc>,
+}
+
+#[derive(Default, Debug)]
+pub struct InputDoc {
+    pub name: String,
+    pub label: String,
+    pub description: String,
+    /// range and default as text ("1 – 600", "12")
+    pub range: String,
+    pub default: String,
+}
+
+impl HeaderDoc {
+    pub fn from_json(h: &serde_json::Value) -> HeaderDoc {
+        let s = |v: Option<&serde_json::Value>| v.and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
+        let doc = match h.get("DOC") {
+            Some(serde_json::Value::Array(a)) => a.iter().map(|x| x.as_str().unwrap_or("").to_string()).collect(),
+            Some(serde_json::Value::String(t)) => t.lines().map(|l| l.to_string()).collect(),
+            _ => vec![],
+        };
+        let inputs = h
+            .get("INPUTS")
+            .and_then(|v| v.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter(|i| !matches!(i.get("TYPE").and_then(|t| t.as_str()), Some("image" | "audio")))
+                    .filter_map(|i| {
+                        let name = s(i.get("NAME"));
+                        if name.is_empty() {
+                            return None;
+                        }
+                        let label = Some(s(i.get("LABEL"))).filter(|l| !l.is_empty()).unwrap_or_else(|| name.clone());
+                        let (range, default) = range_default(i);
+                        Some(InputDoc { name, label, description: s(i.get("DESCRIPTION")), range, default })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        HeaderDoc { description: s(h.get("DESCRIPTION")), warning: s(h.get("WARNING")), doc, inputs }
+    }
+
+    /// Any of videoping's documentation keys (beyond the standard DESCRIPTION).
+    pub fn has_extensions(&self) -> bool {
+        !self.warning.is_empty() || !self.doc.is_empty() || self.inputs.iter().any(|i| !i.description.is_empty())
+    }
+}
+
+fn num(v: Option<&serde_json::Value>) -> Option<f64> {
+    v.and_then(|x| x.as_f64().or_else(|| x.as_bool().map(|b| if b { 1.0 } else { 0.0 })))
+}
+
+/// 12.0 -> "12", 0.25 -> "0.25"
+fn fmt_num(x: f64) -> String {
+    let t = format!("{:.4}", x);
+    let t = t.trim_end_matches('0').trim_end_matches('.');
+    if t == "-0" { "0".into() } else { t.to_string() }
+}
+
+/// Range and default of an input as the slider table shows them.
+fn range_default(i: &serde_json::Value) -> (String, String) {
+    let ty = i.get("TYPE").and_then(|t| t.as_str()).unwrap_or("float");
+    let min = num(i.get("MIN"));
+    let max = num(i.get("MAX"));
+    let def = num(i.get("DEFAULT"));
+    let span = || match (min, max) {
+        (Some(a), Some(b)) => format!("{} – {}", fmt_num(a), fmt_num(b)),
+        _ => String::new(),
+    };
+    match ty {
+        "bool" => ("on/off".into(), if def.unwrap_or(0.0) != 0.0 { "on".into() } else { "off".into() }),
+        "event" => ("button".into(), String::new()),
+        "color" => {
+            let c: Vec<f64> = i.get("DEFAULT").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_f64()).collect()).unwrap_or_default();
+            let hex = if c.len() >= 3 { format!("#{:02x}{:02x}{:02x}", (c[0].clamp(0.0, 1.0) * 255.0).round() as u8, (c[1].clamp(0.0, 1.0) * 255.0).round() as u8, (c[2].clamp(0.0, 1.0) * 255.0).round() as u8) } else { String::new() };
+            ("color".into(), hex)
+        }
+        "point2D" => {
+            let p: Vec<String> = i.get("DEFAULT").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_f64()).map(fmt_num).collect()).unwrap_or_default();
+            ("x, y".into(), if p.is_empty() { String::new() } else { format!("({})", p.join(", ")) })
+        }
+        "long" => {
+            let labels: Vec<String> = i.get("LABELS").and_then(|v| v.as_array()).map(|a| a.iter().map(|x| x.as_str().unwrap_or("").to_string()).collect()).unwrap_or_default();
+            let values: Vec<f64> = i.get("VALUES").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_f64()).collect()).unwrap_or_default();
+            if labels.is_empty() {
+                (span(), def.map(fmt_num).unwrap_or_default())
+            } else {
+                let d = def.and_then(|d| values.iter().position(|v| *v == d)).and_then(|k| labels.get(k).cloned()).or_else(|| def.map(fmt_num)).unwrap_or_default();
+                ("choice".into(), d)
+            }
+        }
+        _ => (span(), def.map(fmt_num).unwrap_or_default()),
+    }
+}
+
+/// "pixelate" / "optical-feedback-keyer" -> "Pixelate" / "Optical feedback keyer"
+fn title_of(shader: &Path) -> String {
+    let n = crate::isf::display_name(shader).replace(['-', '_'], " ");
+    let mut c = n.chars();
+    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+}
+
+/// The doc from a header: the intro (DOC up to its first heading, else DESCRIPTION), the warning,
+/// the slider table from the inputs, the rest of DOC.
+pub fn from_header(shader: &Path, h: &HeaderDoc) -> Doc {
+    let split = h.doc.iter().position(|l| l.trim_start().starts_with('#')).unwrap_or(h.doc.len());
+    let intro = h.doc[..split].join("\n");
+    let rest = h.doc[split..].join("\n");
+    let mut text = vec![];
+    text.push(if intro.trim().is_empty() { h.description.clone() } else { intro.trim().to_string() });
+    if !h.warning.is_empty() {
+        text.push(format!("> ⚠ {}", h.warning.replace('\n', " ")));
+    }
+    if !h.inputs.is_empty() {
+        let cell = |t: &str| t.replace('|', "\\|").replace('\n', " ");
+        let mut t = vec!["## Sliders".to_string(), String::new(), "| Slider | Range | Default | What it does |".into(), "|---|---|---|---|".into()];
+        for i in &h.inputs {
+            t.push(format!("| **{}** | {} | {} | {} |", cell(&i.label), cell(&i.range), cell(&i.default), cell(&i.description)));
+        }
+        text.push(t.join("\n"));
+    }
+    if !rest.trim().is_empty() {
+        text.push(rest.trim().to_string());
+    }
+    let view = view_text(&text.join("\n\n"));
+    let mut params = HashMap::new();
+    for i in &h.inputs {
+        if i.description.is_empty() {
+            continue;
+        }
+        let extra: Vec<String> = [("range", &i.range), ("default", &i.default)].iter().filter(|(_, v)| !v.is_empty()).map(|(k, v)| format!("{k}: {v}")).collect();
+        let full = if extra.is_empty() { i.description.clone() } else { format!("{}\n({})", i.description, extra.join(", ")) };
+        params.entry(i.label.clone()).or_insert(full);
+    }
+    Doc {
+        title: title_of(shader),
+        summary: plain(&h.description),
+        view,
+        params,
+        warnings: if h.warning.is_empty() { vec![] } else { vec![h.warning.clone()] },
+    }
+}
+
 struct Entry {
     checked: Instant,
-    mtime: Option<SystemTime>,
+    mtime: (Option<SystemTime>, Option<SystemTime>),
     doc: Option<Rc<Doc>>,
 }
 
@@ -216,14 +405,15 @@ impl Docs {
             }
         }
         let md = md_path(shader);
-        let mtime = std::fs::metadata(&md).and_then(|m| m.modified()).ok();
+        let mt = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+        let mtime = (mt(shader), mt(&md));
         if let Some(e) = self.map.get_mut(shader) {
             e.checked = now;
             if e.mtime == mtime {
                 return e.doc.clone();
             }
         }
-        let doc = mtime.and_then(|_| std::fs::read_to_string(&md).ok()).map(|t| Rc::new(parse(&md, &t)));
+        let doc = load(shader).map(Rc::new);
         self.map.insert(shader.to_path_buf(), Entry { checked: now, mtime, doc: doc.clone() });
         doc
     }
@@ -246,6 +436,73 @@ mod tests {
         // the slider table (long cells) as a list, the short table stays
         let v = view_text("| Slider | Range | Default | What it does |\n|---|---|---|---|\n| **Gain** | -2 – 2 | -1.05 | Gain of the loop, negative inverts every generation. |\n\n| Value | Name |\n|---|---|\n| 1 | Mono |");
         assert_eq!(v, "- **Gain** · -2 – 2 · default -1.05 — Gain of the loop, negative inverts every generation.\n\n| Value | Name |\n|---|---|\n| 1 | Mono |");
+    }
+
+    #[test]
+    fn doc_from_header() {
+        let h: serde_json::Value = serde_json::from_str(r###"{
+          "DESCRIPTION": "Big **pixels**.",
+          "WARNING": "About 9 ms.",
+          "INPUTS": [
+            { "NAME": "inputImage", "TYPE": "image" },
+            { "NAME": "size", "LABEL": "Pixel size (px)", "TYPE": "float", "DEFAULT": 12.0, "MIN": 1.0, "MAX": 600.0,
+              "DESCRIPTION": "Size of the pixels." },
+            { "NAME": "shape", "LABEL": "Shape", "TYPE": "long", "DEFAULT": 1, "VALUES": [0, 1], "LABELS": ["squares", "dots"],
+              "DESCRIPTION": "squares | dots" },
+            { "NAME": "on", "TYPE": "bool", "DEFAULT": true },
+            { "NAME": "gap", "LABEL": "Gap color", "TYPE": "color", "DEFAULT": [1.0, 0.5, 0.0, 1.0] }
+          ],
+          "DOC": ["Intro line.", "", "## Tips", "", "- a tip"]
+        }"###).unwrap();
+        let hd = HeaderDoc::from_json(&h);
+        assert!(hd.has_extensions());
+        assert_eq!(hd.inputs.len(), 4);
+        assert_eq!((hd.inputs[0].range.as_str(), hd.inputs[0].default.as_str()), ("1 – 600", "12"));
+        assert_eq!((hd.inputs[1].range.as_str(), hd.inputs[1].default.as_str()), ("choice", "dots"));
+        assert_eq!((hd.inputs[2].label.as_str(), hd.inputs[2].default.as_str()), ("on", "on"));
+        assert_eq!(hd.inputs[3].default, "#ff8000");
+        let d = from_header(Path::new("x/optical-feedback.fs"), &hd);
+        assert_eq!(d.title, "Optical feedback");
+        assert_eq!(d.summary, "Big pixels.");
+        assert_eq!(d.warning().as_deref(), Some("About 9 ms."));
+        assert_eq!(d.param("Pixel size (px)", "size"), Some("Size of the pixels.\n(range: 1 – 600, default: 12)"));
+        // the intro, the warning, the slider table, then the rest of DOC
+        let (i, w, t, r) = (d.view.find("Intro line.").unwrap(), d.view.find("> ⚠ About 9 ms.").unwrap(), d.view.find("## Sliders").unwrap(), d.view.find("## Tips").unwrap());
+        assert!(i < w && w < t && t < r, "{}", d.view);
+        assert!(d.view.contains("| **Shape** | choice | dots | squares \\| dots |"), "{}", d.view);
+        // DOC as one string; no DOC: the DESCRIPTION is the intro
+        let h2: serde_json::Value = serde_json::from_str(r#"{ "DESCRIPTION": "Only this.", "DOC": "a\nb" }"#).unwrap();
+        assert_eq!(HeaderDoc::from_json(&h2).doc, vec!["a", "b"]);
+        let h3: serde_json::Value = serde_json::from_str(r#"{ "DESCRIPTION": "Only this." }"#).unwrap();
+        let hd3 = HeaderDoc::from_json(&h3);
+        assert!(!hd3.has_extensions());
+        assert!(from_header(Path::new("a.fs"), &hd3).view.starts_with("Only this."));
+    }
+
+    /// The pack documents every shader in its header (isf-extensions.md); no .md files.
+    #[test]
+    fn pack_is_documented_in_the_headers() {
+        let mut n = 0;
+        for dir in ["isf-pack/generators", "isf-pack/effects"] {
+            for e in std::fs::read_dir(dir).unwrap() {
+                let p = e.unwrap().path();
+                assert_ne!(p.extension().and_then(|x| x.to_str()), Some("md"), "{}: the documentation belongs into the header", p.display());
+                if p.extension().and_then(|x| x.to_str()) != Some("fs") {
+                    continue;
+                }
+                n += 1;
+                let h = crate::isf::header(&std::fs::read_to_string(&p).unwrap()).unwrap();
+                let hd = HeaderDoc::from_json(&h);
+                assert!(!hd.description.is_empty(), "{}: no DESCRIPTION", p.display());
+                for i in &hd.inputs {
+                    assert!(!i.description.is_empty(), "{}: input {} has no DESCRIPTION", p.display(), i.name);
+                }
+                if let Some(d) = h.get("DOC") {
+                    assert!(d.as_array().is_some_and(|a| a.iter().all(|l| l.is_string())), "{}: DOC is a list of strings", p.display());
+                }
+            }
+        }
+        assert!(n > 40);
     }
 
     #[test]

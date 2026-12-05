@@ -3,15 +3,29 @@
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0", "ISFVSN": "2", "CATEGORIES": ["effect", "feedback"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "uMix",    "LABEL": "Feedback",   "TYPE": "float", "DEFAULT": 0.7, "MIN": 0.0, "MAX": 1.2 },
-    { "NAME": "uZoom",   "LABEL": "Zoom",       "TYPE": "float", "DEFAULT": 0.3, "MIN": -1.0, "MAX": 1.0 },
-    { "NAME": "uRotate", "LABEL": "Turn",    "TYPE": "float", "DEFAULT": 0.0, "MIN": -1.0, "MAX": 1.0 },
-    { "NAME": "uShiftX", "LABEL": "Shift X",  "TYPE": "float", "DEFAULT": 0.0, "MIN": -1.0, "MAX": 1.0 },
-    { "NAME": "uShiftY", "LABEL": "Shift Y",  "TYPE": "float", "DEFAULT": 0.0, "MIN": -1.0, "MAX": 1.0 }
+    { "NAME": "uMix",    "LABEL": "Feedback",   "TYPE": "float", "DEFAULT": 0.7, "MIN": 0.0, "MAX": 1.2,
+      "DESCRIPTION": "Amount of feedback. Around 1 the loop takes over; above 1 it builds up." },
+    { "NAME": "uZoom",   "LABEL": "Zoom",       "TYPE": "float", "DEFAULT": 0.3, "MIN": -1.0, "MAX": 1.0,
+      "DESCRIPTION": "Zoom per frame; negative = the other way." },
+    { "NAME": "uRotate", "LABEL": "Turn",    "TYPE": "float", "DEFAULT": 0.0, "MIN": -1.0, "MAX": 1.0,
+      "DESCRIPTION": "Turn per frame; negative = the other way." },
+    { "NAME": "uShiftX", "LABEL": "Shift X",  "TYPE": "float", "DEFAULT": 0.0, "MIN": -1.0, "MAX": 1.0,
+      "DESCRIPTION": "Sideways shift per frame: the feedback streams left or right." },
+    { "NAME": "uShiftY", "LABEL": "Shift Y",  "TYPE": "float", "DEFAULT": 0.0, "MIN": -1.0, "MAX": 1.0,
+      "DESCRIPTION": "Vertical shift per frame: the feedback streams up or down." }
   ],
   "PASSES": [
     { "TARGET": "fbBuf", "PERSISTENT": true, "FLOAT": true },
     {}
+  ],
+  "DOC": [
+    "Classic video feedback: the previous output is zoomed, turned and shifted and mixed back over the picture. Low = echoes; around 1 the loop takes over (tunnels, spirals, streams); above 1 it builds up until it burns out to white (a little of the input always stays in).",
+    "",
+    "## Tips",
+    "",
+    "- **Echo tunnel:** the defaults.",
+    "- **Spiral:** Feedback 1, Zoom 0.4, Turn 0.3.",
+    "- **Stream:** Feedback 1, Zoom 0, Shift Y 0.3."
   ]
 }*/
 void main(){

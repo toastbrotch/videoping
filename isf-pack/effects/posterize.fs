@@ -5,11 +5,21 @@
   "CATEGORIES": ["effect", "color", "retro"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "levels", "LABEL": "Steps", "TYPE": "float", "DEFAULT": 5.0, "MIN": 2.0, "MAX": 32.0 },
-    { "NAME": "mode", "LABEL": "Mode", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1], "LABELS": ["color", "brightness (keeps the hue)"] },
-    { "NAME": "dither", "LABEL": "Dither", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "ditherSize", "LABEL": "Dither size (px)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 1.0, "MAX": 32.0 },
-    { "NAME": "gamma", "LABEL": "Step spread", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.2, "MAX": 5.0 }
+    { "NAME": "levels", "LABEL": "Steps", "TYPE": "float", "DEFAULT": 5.0, "MIN": 2.0, "MAX": 32.0,
+      "DESCRIPTION": "Number of steps per color: 2 = hard poster, 32 = almost smooth." },
+    { "NAME": "mode", "LABEL": "Mode", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1], "LABELS": ["color", "brightness (keeps the hue)"],
+      "DESCRIPTION": "color: every channel in steps (colors shift); brightness: only the brightness in steps, the hue stays." },
+    { "NAME": "dither", "LABEL": "Dither", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "Breaks the steps into a fine pattern of dots (ordered dither, like old computer graphics)." },
+    { "NAME": "ditherSize", "LABEL": "Dither size (px)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 1.0, "MAX": 32.0,
+      "DESCRIPTION": "Size of the dither dots in pixels: big values give a coarse pixel pattern." },
+    { "NAME": "gamma", "LABEL": "Step spread", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.2, "MAX": 5.0,
+      "DESCRIPTION": "Where the steps sit: below 1 more steps in the bright parts, above 1 more in the dark parts." }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- Steps 2 + dither 1 + dither size 3 = 8-bit computer look."
   ]
 }*/
 

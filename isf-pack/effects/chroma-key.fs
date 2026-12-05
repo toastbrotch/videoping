@@ -5,13 +5,28 @@
   "CATEGORIES": ["effect", "key", "color"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "keyColor", "LABEL": "Key color", "TYPE": "color", "DEFAULT": [0.1, 0.75, 0.25, 1.0] },
-    { "NAME": "tolerance", "LABEL": "Tolerance", "TYPE": "float", "DEFAULT": 0.25, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "softness", "LABEL": "Softness", "TYPE": "float", "DEFAULT": 0.1, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "lumaWeight", "LABEL": "Brightness counts", "TYPE": "float", "DEFAULT": 0.15, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "spill", "LABEL": "Spill removal", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "edge", "LABEL": "Edge (shrink .. grow, px)", "TYPE": "float", "DEFAULT": 0.0, "MIN": -12.0, "MAX": 12.0 },
-    { "NAME": "view", "LABEL": "Show", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2], "LABELS": ["keyed picture", "matte (white = kept)", "only the key color"] }
+    { "NAME": "keyColor", "LABEL": "Key color", "TYPE": "color", "DEFAULT": [0.1, 0.75, 0.25, 1.0],
+      "DESCRIPTION": "The color that becomes transparent: the green (or blue) of the screen. Pick it from the middle of the screen." },
+    { "NAME": "tolerance", "LABEL": "Tolerance", "TYPE": "float", "DEFAULT": 0.25, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "How far a color may differ from the key color and still go: 0.25 = a green screen with its shadows, 1 = almost everything but white, black and strong opposite colors." },
+    { "NAME": "softness", "LABEL": "Softness", "TYPE": "float", "DEFAULT": 0.1, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "How soft the edge between kept and keyed is: 0 = a hard cut, higher = a soft fade (hair, motion blur)." },
+    { "NAME": "lumaWeight", "LABEL": "Brightness counts", "TYPE": "float", "DEFAULT": 0.15, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "How much brightness counts besides the color: 0 = a dark and a bright green key out alike, 1 = only the same brightness keys out." },
+    { "NAME": "spill", "LABEL": "Spill removal", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "Takes the key color's tint off what is kept, so edges do not glow green." },
+    { "NAME": "edge", "LABEL": "Edge (shrink .. grow, px)", "TYPE": "float", "DEFAULT": 0.0, "MIN": -12.0, "MAX": 12.0,
+      "DESCRIPTION": "Shrinks (negative) or grows (positive) what is kept, in pixels: negative removes a remaining fringe." },
+    { "NAME": "view", "LABEL": "Show", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2], "LABELS": ["keyed picture", "matte (white = kept)", "only the key color"],
+      "DESCRIPTION": "keyed picture; matte (white = kept, black = transparent: to set tolerance and softness); only the key color (the inverse: keeps the screen, removes the rest)." }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- Use mix type A in the mixer: the layer below shows where the color was.",
+    "- Set it up with Show = matte: raise Tolerance until the screen is black, raise Softness for soft edges, then back to the keyed picture.",
+    "- A remaining green fringe: Edge -2 to -4, or more Spill removal.",
+    "- It keys any color, not only screens: a blue sky, a colored background in a generator."
   ]
 }*/
 

@@ -5,16 +5,33 @@
   "CATEGORIES": ["effect", "retro", "geometry"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "size", "LABEL": "Pixel size (px)", "TYPE": "float", "DEFAULT": 12.0, "MIN": 1.0, "MAX": 600.0 },
-    { "NAME": "shape", "LABEL": "Shape", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2, 3, 4], "LABELS": ["squares", "round dots", "diamonds", "horizontal bars", "vertical bars"] },
-    { "NAME": "gap", "LABEL": "Gap", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 0.95 },
-    { "NAME": "sizeByBrightness", "LABEL": "Size by brightness", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "gapColor", "LABEL": "Gap color", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0] },
-    { "NAME": "gapAlpha", "LABEL": "Gap (0 = transparent)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "sampleMode", "LABEL": "Sample", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2], "LABELS": ["one point", "average", "brightest"] },
-    { "NAME": "sampleX", "LABEL": "Sample point x", "TYPE": "float", "DEFAULT": 0.0, "MIN": -0.5, "MAX": 0.5 },
-    { "NAME": "sampleY", "LABEL": "Sample point y", "TYPE": "float", "DEFAULT": 0.0, "MIN": -0.5, "MAX": 0.5 },
-    { "NAME": "scatter", "LABEL": "Sample scatter", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 }
+    { "NAME": "size", "LABEL": "Pixel size (px)", "TYPE": "float", "DEFAULT": 12.0, "MIN": 1.0, "MAX": 600.0,
+      "DESCRIPTION": "Size of the pixels: 12 = retro grain, 600 = a few giant blocks." },
+    { "NAME": "shape", "LABEL": "Shape", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2, 3, 4], "LABELS": ["squares", "round dots", "diamonds", "horizontal bars", "vertical bars"],
+      "DESCRIPTION": "squares, round dots (an LED wall), diamonds, horizontal bars, vertical bars." },
+    { "NAME": "gap", "LABEL": "Gap", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 0.95,
+      "DESCRIPTION": "Space between the pixels." },
+    { "NAME": "sizeByBrightness", "LABEL": "Size by brightness", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "Dark pixels get smaller: a halftone look." },
+    { "NAME": "gapColor", "LABEL": "Gap color", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0],
+      "DESCRIPTION": "Color between the pixels." },
+    { "NAME": "gapAlpha", "LABEL": "Gap (0 = transparent)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "How much of the gap color shows. 0 = transparent gaps." },
+    { "NAME": "sampleMode", "LABEL": "Sample", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2], "LABELS": ["one point", "average", "brightest"],
+      "DESCRIPTION": "Where a pixel takes its color from: one point of the cell (the classic look: thin lines mostly fall between the points, so only a few pixels light up), the average of the cell (thin lines become faint pixels), or its brightest point (every pixel a line touches lights up fully). Average and brightest look at 36 points per cell: about 3 ms more GPU time at 1080p." },
+    { "NAME": "sampleX", "LABEL": "Sample point x", "TYPE": "float", "DEFAULT": 0.0, "MIN": -0.5, "MAX": 0.5,
+      "DESCRIPTION": "With one point: where in the cell it sits, left .. right (0 = the center). Animate it and the pixels light up wherever the point crosses something." },
+    { "NAME": "sampleY", "LABEL": "Sample point y", "TYPE": "float", "DEFAULT": 0.0, "MIN": -0.5, "MAX": 0.5,
+      "DESCRIPTION": "The same, top .. bottom." },
+    { "NAME": "scatter", "LABEL": "Sample scatter", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "With one point: every cell gets its own random offset, so the lit pixels are no longer in rows." }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- Round dots + gap 0.2 + size by brightness 1 = a halftone print.",
+    "- Over a line generator (shape-morph, wireframes): **one point** with an animated sample point gives sparkling dots",
+    "  along the lines; **brightest** draws the lines as solid chains of dots."
   ]
 }*/
 

@@ -4,18 +4,35 @@
   "ISFVSN": "2",
   "CATEGORIES": ["generator", "pattern", "grid"],
   "INPUTS": [
-    { "NAME": "hexSize", "LABEL": "Hex size", "TYPE": "float", "DEFAULT": 0.06, "MIN": 0.015, "MAX": 0.25 },
-    { "NAME": "gap", "LABEL": "Gap", "TYPE": "float", "DEFAULT": 0.12, "MIN": 0.0, "MAX": 0.6 },
-    { "NAME": "sources", "LABEL": "Wave sources", "TYPE": "float", "DEFAULT": 3.0, "MIN": 1.0, "MAX": 6.0 },
-    { "NAME": "waveSpeed", "LABEL": "Wave speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 4.0 },
-    { "NAME": "waveLength", "LABEL": "Wave length", "TYPE": "float", "DEFAULT": 0.35, "MIN": 0.05, "MAX": 1.5 },
-    { "NAME": "sharp", "LABEL": "Wave sharpness", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "wander", "LABEL": "Sources wander", "TYPE": "float", "DEFAULT": 0.2, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "outline", "LABEL": "Outline", "TYPE": "float", "DEFAULT": 0.25, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "colorA", "LABEL": "Color A", "TYPE": "color", "DEFAULT": [0.22, 0.56, 0.24, 1.0] },
-    { "NAME": "colorB", "LABEL": "Color B", "TYPE": "color", "DEFAULT": [0.95, 0.95, 0.6, 1.0] },
-    { "NAME": "bgColor", "LABEL": "Background", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0] },
-    { "NAME": "bgAlpha", "LABEL": "Background (0 = transparent)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0 }
+    { "NAME": "hexSize", "LABEL": "Hex size", "TYPE": "float", "DEFAULT": 0.06, "MIN": 0.015, "MAX": 0.25,
+      "DESCRIPTION": "Size of the hexagons." },
+    { "NAME": "gap", "LABEL": "Gap", "TYPE": "float", "DEFAULT": 0.12, "MIN": 0.0, "MAX": 0.6,
+      "DESCRIPTION": "Gap between the cells." },
+    { "NAME": "sources", "LABEL": "Wave sources", "TYPE": "float", "DEFAULT": 3.0, "MIN": 1.0, "MAX": 6.0,
+      "DESCRIPTION": "Number of points the waves start from." },
+    { "NAME": "waveSpeed", "LABEL": "Wave speed", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 4.0,
+      "DESCRIPTION": "Speed of the waves." },
+    { "NAME": "waveLength", "LABEL": "Wave length", "TYPE": "float", "DEFAULT": 0.35, "MIN": 0.05, "MAX": 1.5,
+      "DESCRIPTION": "Distance between the waves." },
+    { "NAME": "sharp", "LABEL": "Wave sharpness", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "Soft swells or thin sharp rings." },
+    { "NAME": "wander", "LABEL": "Sources wander", "TYPE": "float", "DEFAULT": 0.2, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "How fast the wave sources move." },
+    { "NAME": "outline", "LABEL": "Outline", "TYPE": "float", "DEFAULT": 0.25, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "A thin outline on every cell." },
+    { "NAME": "colorA", "LABEL": "Color A", "TYPE": "color", "DEFAULT": [0.22, 0.56, 0.24, 1.0],
+      "DESCRIPTION": "Color of weakly lit cells (and the outlines)." },
+    { "NAME": "colorB", "LABEL": "Color B", "TYPE": "color", "DEFAULT": [0.95, 0.95, 0.6, 1.0],
+      "DESCRIPTION": "Color of strongly lit cells." },
+    { "NAME": "bgColor", "LABEL": "Background", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0],
+      "DESCRIPTION": "Background and gaps." },
+    { "NAME": "bgAlpha", "LABEL": "Background (0 = transparent)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "How much of the background shows. 0 = transparent: only the pattern stays, and in the mixer (mix type A) the layer below shows through; light parts cover it, dark parts let it through." }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- Each cell lights as one, like a real LED floor; a light flicker keeps it alive."
   ]
 }*/
 

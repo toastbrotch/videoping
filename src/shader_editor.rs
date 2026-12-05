@@ -17,9 +17,12 @@ const GENERATOR_TEMPLATE: &str = r#"/*{
   "ISFVSN": "2",
   "CATEGORIES": ["Generator"],
   "INPUTS": [
-    { "NAME": "speed", "LABEL": "Speed", "TYPE": "float", "MIN": 0.0, "MAX": 4.0, "DEFAULT": 1.0 },
-    { "NAME": "scale", "LABEL": "Scale", "TYPE": "float", "MIN": 1.0, "MAX": 40.0, "DEFAULT": 10.0 },
-    { "NAME": "color", "LABEL": "Color", "TYPE": "color", "DEFAULT": [0.55, 0.29, 0.53, 1.0] }
+    { "NAME": "speed", "LABEL": "Speed", "TYPE": "float", "MIN": 0.0, "MAX": 4.0, "DEFAULT": 1.0,
+      "DESCRIPTION": "How fast the pattern moves." },
+    { "NAME": "scale", "LABEL": "Scale", "TYPE": "float", "MIN": 1.0, "MAX": 40.0, "DEFAULT": 10.0,
+      "DESCRIPTION": "Size of the pattern: higher = more, smaller waves." },
+    { "NAME": "color", "LABEL": "Color", "TYPE": "color", "DEFAULT": [0.55, 0.29, 0.53, 1.0],
+      "DESCRIPTION": "Color of the waves." }
   ]
 }*/
 
@@ -38,7 +41,8 @@ const EFFECT_TEMPLATE: &str = r#"/*{
   "CATEGORIES": ["Effect"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "amount", "LABEL": "Amount", "TYPE": "float", "MIN": 0.0, "MAX": 1.0, "DEFAULT": 0.5 }
+    { "NAME": "amount", "LABEL": "Amount", "TYPE": "float", "MIN": 0.0, "MAX": 1.0, "DEFAULT": 0.5,
+      "DESCRIPTION": "How much of the inverted picture: 0 = unchanged, 1 = fully inverted." }
   ]
 }*/
 
@@ -66,6 +70,10 @@ of most of it (always the complete file, header included). Both answer whether i
 fix them until it compiles; then look at the result with look (the editor preview) when the picture matters. Keep the \
 inputs the user already has unless asked (renaming an input loses the user's setting and MIDI mappings); add new inputs at \
 the end; give them a LABEL, MIN, MAX and DEFAULT, so they work as sliders and on a MIDI controller. \
+The header also documents the shader (videoping's ISF extensions, other hosts ignore them): DESCRIPTION (one \
+paragraph: what it is), WARNING (only when it is heavy or flashes hard), DOC (markdown as a list of strings, one per \
+line: how to use it, tips) and a DESCRIPTION in each input (what the slider does, one or two plain sentences); give \
+new inputs a DESCRIPTION and keep all of it true when you change what the shader does. \
 videoping conventions: the defaults look natural, the ranges reach far into the extreme; output straight (not \
 premultiplied) alpha: a generator with a background usually has a \"Background (0 = transparent)\" slider (bgAlpha) and \
 the mixer's mix type A lays its transparent parts over the layer below; dark backgrounds are pure black; there is no audio \
@@ -83,7 +91,7 @@ pub fn ai_tools() -> serde_json::Value {
         { "name": "edit_shader", "description": "Change the editor text by replacing exact pieces of it (fast: only the changed parts are sent). Each old text must occur exactly once in the current text (include enough surrounding text to make it unique); the edits are applied in order. It is compiled at once; the answer says whether it compiles, else the errors with file line numbers.", "inputSchema": { "type": "object", "properties": { "edits": { "type": "array", "items": { "type": "object", "properties": { "old": { "type": "string", "description": "exact text in the shader now" }, "new": { "type": "string", "description": "its replacement (empty = delete)" } }, "required": ["old", "new"] } }, "note": { "type": "string", "description": "a few words on what changed (shown to the user)" } }, "required": ["edits"] } },
         { "name": "look", "description": "The editor preview as PNG (a generator alone, an effect on the selected clip). Optional width (default 480).", "inputSchema": { "type": "object", "properties": { "width": { "type": "integer" } } } },
         { "name": "list_shaders", "description": "The shader files in the finder (generators and effects), optionally filtered by a substring of the name.", "inputSchema": { "type": "object", "properties": { "filter": { "type": "string" } } } },
-        { "name": "read_shader", "description": "Read another shader file from the finder (path as list_shaders shows it), e.g. to learn from it or reuse parts. Its documentation (.md) comes along when there is one.", "inputSchema": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"] } }
+        { "name": "read_shader", "description": "Read another shader file from the finder (path as list_shaders shows it), e.g. to learn from it or reuse parts. Its documentation is in its header (DESCRIPTION, WARNING, DOC, a DESCRIPTION per input); an .md next to it comes along when there is one.", "inputSchema": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"] } }
     ])
 }
 
@@ -471,7 +479,8 @@ impl App {
                 }
                 match std::fs::read_to_string(&p) {
                     Ok(t) => {
-                        let md = std::fs::read_to_string(crate::shader_doc::md_path(&p)).map(|m| format!("\n\ndocumentation:\n{m}")).unwrap_or_default();
+                        // the header documents the shader itself; an older shader may have an .md next to it
+                        let md = std::fs::read_to_string(crate::shader_doc::md_path(&p)).map(|m| format!("\n\ndocumentation ({}):\n{m}", crate::shader_doc::md_path(&p).display())).unwrap_or_default();
                         ToolResult::text(format!("{}{md}", t))
                     }
                     Err(e) => ToolResult::error(e.to_string()),
@@ -529,7 +538,8 @@ impl App {
                 out.push(format!("the preview applies it to: {on}"));
             }
         }
-        // the documentation, once per file and conversation
+        // an .md next to an older shader, once per file and conversation (the header's documentation
+        // comes with the shader text)
         let doc_key = self.shed.path.clone().unwrap_or_default();
         if self.shed.ai_doc.as_ref() != Some(&doc_key) {
             self.shed.ai_doc = Some(doc_key.clone());

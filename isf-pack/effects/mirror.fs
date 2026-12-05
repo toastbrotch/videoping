@@ -5,12 +5,23 @@
   "CATEGORIES": ["effect", "geometry"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "mode", "LABEL": "Mirror", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2], "LABELS": ["left-right", "top-bottom", "four quarters"] },
-    { "NAME": "flip", "LABEL": "Other half", "TYPE": "bool", "DEFAULT": false },
-    { "NAME": "center", "LABEL": "Mirror line", "TYPE": "point2D", "DEFAULT": [0.5, 0.5], "MIN": [0.0, 0.0], "MAX": [1.0, 1.0] },
-    { "NAME": "angle", "LABEL": "Angle", "TYPE": "float", "DEFAULT": 0.0, "MIN": -0.5, "MAX": 0.5 },
-    { "NAME": "spin", "LABEL": "Spin (turns/s)", "TYPE": "float", "DEFAULT": 0.0, "MIN": -2.0, "MAX": 2.0 },
-    { "NAME": "edge", "LABEL": "Outside the picture", "TYPE": "long", "DEFAULT": 2, "VALUES": [0, 1, 2, 3, 4], "LABELS": ["stretch", "repeat", "mirror", "black", "transparent"] }
+    { "NAME": "mode", "LABEL": "Mirror", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2], "LABELS": ["left-right", "top-bottom", "four quarters"],
+      "DESCRIPTION": "left-right, top-bottom or four quarters." },
+    { "NAME": "flip", "LABEL": "Other half", "TYPE": "bool", "DEFAULT": false,
+      "DESCRIPTION": "Mirrors the other half." },
+    { "NAME": "center", "LABEL": "Mirror line", "TYPE": "point2D", "DEFAULT": [0.5, 0.5], "MIN": [0.0, 0.0], "MAX": [1.0, 1.0],
+      "DESCRIPTION": "Where the mirror line is." },
+    { "NAME": "angle", "LABEL": "Angle", "TYPE": "float", "DEFAULT": 0.0, "MIN": -0.5, "MAX": 0.5,
+      "DESCRIPTION": "Turns the mirror line." },
+    { "NAME": "spin", "LABEL": "Spin (turns/s)", "TYPE": "float", "DEFAULT": 0.0, "MIN": -2.0, "MAX": 2.0,
+      "DESCRIPTION": "Keeps the mirror line turning, in turns per second." },
+    { "NAME": "edge", "LABEL": "Outside the picture", "TYPE": "long", "DEFAULT": 2, "VALUES": [0, 1, 2, 3, 4], "LABELS": ["stretch", "repeat", "mirror", "black", "transparent"],
+      "DESCRIPTION": "What shows where the picture runs out: stretch (the border pixels), repeat (tiles), mirror (mirrored tiles, no seams), black, transparent." }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- A face or a dancer mirrored left-right turns into a symmetric creature."
   ]
 }*/
 

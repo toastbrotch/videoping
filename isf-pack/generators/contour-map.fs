@@ -4,17 +4,34 @@
   "ISFVSN": "2",
   "CATEGORIES": ["generator", "lines", "organic"],
   "INPUTS": [
-    { "NAME": "lines", "LABEL": "Lines", "TYPE": "float", "DEFAULT": 16.0, "MIN": 3.0, "MAX": 60.0 },
-    { "NAME": "lineWidth", "LABEL": "Line width", "TYPE": "float", "DEFAULT": 1.2, "MIN": 0.3, "MAX": 5.0 },
-    { "NAME": "scale", "LABEL": "Scale", "TYPE": "float", "DEFAULT": 2.0, "MIN": 0.5, "MAX": 8.0 },
-    { "NAME": "speed", "LABEL": "Speed", "TYPE": "float", "DEFAULT": 0.15, "MIN": 0.0, "MAX": 2.0 },
-    { "NAME": "warp", "LABEL": "Warp", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 2.0 },
-    { "NAME": "flow", "LABEL": "Flow (lines move)", "TYPE": "float", "DEFAULT": 0.1, "MIN": -1.0, "MAX": 1.0 },
-    { "NAME": "fill", "LABEL": "Height shading", "TYPE": "float", "DEFAULT": 0.2, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "lineColor", "LABEL": "Line color", "TYPE": "color", "DEFAULT": [0.95, 0.9, 0.8, 1.0] },
-    { "NAME": "lowColor", "LABEL": "Low color", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0] },
-    { "NAME": "highColor", "LABEL": "High color", "TYPE": "color", "DEFAULT": [0.35, 0.18, 0.33, 1.0] },
-    { "NAME": "bgAlpha", "LABEL": "Background (0 = transparent)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0 }
+    { "NAME": "lines", "LABEL": "Lines", "TYPE": "float", "DEFAULT": 16.0, "MIN": 3.0, "MAX": 60.0,
+      "DESCRIPTION": "Number of height lines over the whole range. More = denser map." },
+    { "NAME": "lineWidth", "LABEL": "Line width", "TYPE": "float", "DEFAULT": 1.2, "MIN": 0.3, "MAX": 5.0,
+      "DESCRIPTION": "Line width in pixels." },
+    { "NAME": "scale", "LABEL": "Scale", "TYPE": "float", "DEFAULT": 2.0, "MIN": 0.5, "MAX": 8.0,
+      "DESCRIPTION": "Zoom of the landscape: higher = more, smaller hills." },
+    { "NAME": "speed", "LABEL": "Speed", "TYPE": "float", "DEFAULT": 0.15, "MIN": 0.0, "MAX": 2.0,
+      "DESCRIPTION": "How fast the landscape changes shape." },
+    { "NAME": "warp", "LABEL": "Warp", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 2.0,
+      "DESCRIPTION": "How strongly the terrain is folded and twisted." },
+    { "NAME": "flow", "LABEL": "Flow (lines move)", "TYPE": "float", "DEFAULT": 0.1, "MIN": -1.0, "MAX": 1.0,
+      "DESCRIPTION": "Moves the lines up or down the slopes without changing the terrain; negative = the other way." },
+    { "NAME": "fill", "LABEL": "Height shading", "TYPE": "float", "DEFAULT": 0.2, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "Shading by height between the lines. 0 = lines on a flat background." },
+    { "NAME": "lineColor", "LABEL": "Line color", "TYPE": "color", "DEFAULT": [0.95, 0.9, 0.8, 1.0],
+      "DESCRIPTION": "Color of the lines." },
+    { "NAME": "lowColor", "LABEL": "Low color", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0],
+      "DESCRIPTION": "Background, and the color of the low ground." },
+    { "NAME": "highColor", "LABEL": "High color", "TYPE": "color", "DEFAULT": [0.35, 0.18, 0.33, 1.0],
+      "DESCRIPTION": "Color of the high ground (with height shading)." },
+    { "NAME": "bgAlpha", "LABEL": "Background (0 = transparent)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "How much of the background shows. 0 = transparent: only the pattern stays, and in the mixer (mix type A) the layer below shows through; light parts cover it, dark parts let it through." }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- Every fifth line is drawn thicker, like the index lines of a real map.",
+    "- Slow speed and some flow give a calm, breathing background; high warp and speed a boiling one."
   ]
 }*/
 

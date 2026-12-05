@@ -10,6 +10,7 @@ GStreamer, ALSA MIDI). Read this first, then the files it points to.
   changing behavior; a change that contradicts it needs the maintainer's OK.
 - `ideas.md`: ideas that are not built yet.
 - `website/manual.html`: the end-user manual (HTML, written by hand).
+- `isf-extensions.md`: how shaders document themselves in the ISF header.
 
 ## Commands
 
@@ -53,9 +54,10 @@ Release: set `version` in Cargo.toml, write its section in CHANGELOG.md (the rel
   "Background (0 = transparent)" slider (`bgAlpha`); dark backgrounds are pure black. An effect's alpha
   becomes the layer's alpha: effects that only change colors keep the input's alpha.
 - `"CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0"`.
-- Every shader has a `.md` doc next to it: title, "`x.fs` is an ISF generator / effect from the
-  videoping shader pack. …", a ⚠ line when it is heavy, a slider table (label, range, default, what
-  it does) that matches the header, tips, the license line.
+- Every shader documents itself in its header (`isf-extensions.md`): `DESCRIPTION` (one paragraph),
+  `WARNING` when it is heavy or flashes (with the measured ms), `DOC` (markdown, one string per line:
+  tips, background; not the title, license, ranges or defaults) and a plain-text `DESCRIPTION` in
+  every input. No `.md` next to pack shaders (a unit test checks all of this).
 - Test them in a running videoping (`scripts/render-shaders.py`), not only by compiling.
 
 ## Traps we ran into

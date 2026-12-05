@@ -1,26 +1,45 @@
 /*{
   "DESCRIPTION": "Glowing oscilloscope curves with afterglow. The phase drifts, so the figure turns slowly in space; the trail buffer keeps the phosphor glow.",
+  "WARNING": "Heavy on laptop GPUs: about 10 ms per frame at 1080p on an Intel Iris Xe (fine on a dedicated GPU).",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["generator", "lines", "retro", "feedback"],
   "INPUTS": [
-    { "NAME": "freqX", "LABEL": "Frequency X", "TYPE": "float", "DEFAULT": 3.0, "MIN": 1.0, "MAX": 9.0 },
-    { "NAME": "freqY", "LABEL": "Frequency Y", "TYPE": "float", "DEFAULT": 2.0, "MIN": 1.0, "MAX": 9.0 },
-    { "NAME": "freqZ", "LABEL": "Frequency Z (depth)", "TYPE": "float", "DEFAULT": 5.0, "MIN": 0.0, "MAX": 9.0 },
-    { "NAME": "drift", "LABEL": "Phase drift", "TYPE": "float", "DEFAULT": 0.3, "MIN": 0.0, "MAX": 2.0 },
-    { "NAME": "spin", "LABEL": "Spin", "TYPE": "float", "DEFAULT": 0.2, "MIN": -2.0, "MAX": 2.0 },
-    { "NAME": "size", "LABEL": "Size", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.2, "MAX": 1.2 },
-    { "NAME": "beam", "LABEL": "Beam width", "TYPE": "float", "DEFAULT": 1.5, "MIN": 0.5, "MAX": 6.0 },
-    { "NAME": "glow", "LABEL": "Glow", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 2.0 },
-    { "NAME": "afterglow", "LABEL": "Afterglow", "TYPE": "float", "DEFAULT": 0.85, "MIN": 0.0, "MAX": 0.98 },
-    { "NAME": "beamColor", "LABEL": "Beam color", "TYPE": "color", "DEFAULT": [0.45, 1.0, 0.6, 1.0] },
-    { "NAME": "bgColor", "LABEL": "Background", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0] },
-    { "NAME": "graticule", "LABEL": "Graticule", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "bgAlpha", "LABEL": "Background (0 = transparent)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0 }
+    { "NAME": "freqX", "LABEL": "Frequency X", "TYPE": "float", "DEFAULT": 3.0, "MIN": 1.0, "MAX": 9.0,
+      "DESCRIPTION": "Horizontal frequency (whole numbers; the curve then closes)." },
+    { "NAME": "freqY", "LABEL": "Frequency Y", "TYPE": "float", "DEFAULT": 2.0, "MIN": 1.0, "MAX": 9.0,
+      "DESCRIPTION": "Vertical frequency." },
+    { "NAME": "freqZ", "LABEL": "Frequency Z (depth)", "TYPE": "float", "DEFAULT": 5.0, "MIN": 0.0, "MAX": 9.0,
+      "DESCRIPTION": "Depth frequency: with spin the figure turns in 3D. 0 = flat." },
+    { "NAME": "drift", "LABEL": "Phase drift", "TYPE": "float", "DEFAULT": 0.3, "MIN": 0.0, "MAX": 2.0,
+      "DESCRIPTION": "Phase drift: how fast the figure changes." },
+    { "NAME": "spin", "LABEL": "Spin", "TYPE": "float", "DEFAULT": 0.2, "MIN": -2.0, "MAX": 2.0,
+      "DESCRIPTION": "Turning around the vertical axis." },
+    { "NAME": "size", "LABEL": "Size", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.2, "MAX": 1.2,
+      "DESCRIPTION": "Size of the figure." },
+    { "NAME": "beam", "LABEL": "Beam width", "TYPE": "float", "DEFAULT": 1.5, "MIN": 0.5, "MAX": 6.0,
+      "DESCRIPTION": "Width of the beam in pixels." },
+    { "NAME": "glow", "LABEL": "Glow", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 2.0,
+      "DESCRIPTION": "Soft light around the beam." },
+    { "NAME": "afterglow", "LABEL": "Afterglow", "TYPE": "float", "DEFAULT": 0.85, "MIN": 0.0, "MAX": 0.98,
+      "DESCRIPTION": "How long the phosphor glows on. High = long trails." },
+    { "NAME": "beamColor", "LABEL": "Beam color", "TYPE": "color", "DEFAULT": [0.45, 1.0, 0.6, 1.0],
+      "DESCRIPTION": "Color of the beam." },
+    { "NAME": "bgColor", "LABEL": "Background", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0],
+      "DESCRIPTION": "Screen color." },
+    { "NAME": "graticule", "LABEL": "Graticule", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "The measuring grid of the oscilloscope screen (off by default)." },
+    { "NAME": "bgAlpha", "LABEL": "Background (0 = transparent)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "How much of the background shows. 0 = transparent: only the pattern stays, and in the mixer (mix type A) the layer below shows through; light parts cover it, dark parts let it through." }
   ],
   "PASSES": [
     { "TARGET": "trail", "PERSISTENT": true },
     { }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- Ratios like 3:2, 5:4 or 3:4 give the classic figures; with afterglow near the top the drift paints ribbons."
   ]
 }*/
 

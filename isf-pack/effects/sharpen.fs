@@ -5,9 +5,12 @@
   "CATEGORIES": ["effect", "blur"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "amount", "LABEL": "Amount", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.0, "MAX": 20.0 },
-    { "NAME": "radius", "LABEL": "Radius (px)", "TYPE": "float", "DEFAULT": 1.5, "MIN": 0.5, "MAX": 40.0 },
-    { "NAME": "threshold", "LABEL": "Leave flat areas", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 0.5 }
+    { "NAME": "amount", "LABEL": "Amount", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.0, "MAX": 20.0,
+      "DESCRIPTION": "How strong: 0.8 = crisper, 20 = hard halos and crunchy noise." },
+    { "NAME": "radius", "LABEL": "Radius (px)", "TYPE": "float", "DEFAULT": 1.5, "MIN": 0.5, "MAX": 40.0,
+      "DESCRIPTION": "Size of the detail that is sharpened: small = fine detail, big = broad halos around shapes." },
+    { "NAME": "threshold", "LABEL": "Leave flat areas", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 0.5,
+      "DESCRIPTION": "Leaves areas with little detail (noise, soft gradients) alone." }
   ]
 }*/
 

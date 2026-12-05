@@ -5,10 +5,14 @@
   "CATEGORIES": ["effect", "color", "retro"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "colors", "LABEL": "Colors (64 = off)", "TYPE": "float", "DEFAULT": 8.0, "MIN": 2.0, "MAX": 64.0 },
-    { "NAME": "rotate", "LABEL": "Palette rotate", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "dither", "LABEL": "Dithering", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "pixel", "LABEL": "Pixel size (px)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 1.0, "MAX": 64.0 }
+    { "NAME": "colors", "LABEL": "Colors (64 = off)", "TYPE": "float", "DEFAULT": 8.0, "MIN": 2.0, "MAX": 64.0,
+      "DESCRIPTION": "How many colors the picture is reduced to. 2 = a hard two-tone picture in its two most common colors; 64 = effect off (the original picture), as in the plugin. Whole numbers." },
+    { "NAME": "rotate", "LABEL": "Palette rotate", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "Shifts every pixel to another color of the palette, so colors swap places: shapes stay, colors scramble. 0 = correct colors. With N colors there are N different shifts across the range." },
+    { "NAME": "dither", "LABEL": "Dithering", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "Ordered dithering: a fine dot pattern that fakes the shades between the palette colors. 0 = flat color areas, as in the plugin." },
+    { "NAME": "pixel", "LABEL": "Pixel size (px)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 1.0, "MAX": 64.0,
+      "DESCRIPTION": "Big pixels, each in one palette color: a chunky low-resolution look." }
   ],
   "PASSES": [
     { "TARGET": "rowBuf" },
@@ -16,6 +20,23 @@
     { "TARGET": "rankBuf" },
     { "TARGET": "palBuf" },
     { }
+  ],
+  "DOC": [
+    "It reduces the picture to its **N most common colors** and repaints every pixel in the nearest of them, like the ColorReduce FreeFrame plugin. The palette comes from the picture itself and changes as the picture changes.",
+    "",
+    "How it works:",
+    "1. The colors of the frame are counted on a coarse 6 × 6 × 6 grid (216 possible colors), at 128 × 72 points.",
+    "2. The N most frequent become the palette.",
+    "3. Every pixel takes the closest palette color.",
+    "",
+    "Because the palette is the *dominant* colors, small bright details can disappear at low color counts when they don't cover enough of the picture: a small sun on a big purple sky turns purple at 2 colors.",
+    "",
+    "## Tips",
+    "",
+    "- **Poster look:** Colors 4–8.",
+    "- **Two-tone:** Colors 2.",
+    "- **Color scramble:** Colors 6, Palette rotate 0.5. Animate Palette rotate for colors stepping through the palette.",
+    "- **Retro screen:** Colors 16, Dithering 1, Pixel size 3."
   ]
 }*/
 

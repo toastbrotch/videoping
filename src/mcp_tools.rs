@@ -237,17 +237,19 @@ impl App {
                 match isf::parse_info(Path::new(&p)) {
                     Ok((info, _)) => {
                         let mut lines = vec![format!("{} ({})", info.name, if info.is_effect { "effect" } else { "generator" })];
+                        let (doc, descs) = crate::shader_doc::for_ai(Path::new(&p));
                         let shown = info.inputs.iter().filter(|i| !matches!(i.kind, InputKind::Image | InputKind::Audio));
                         for (k, i) in shown.enumerate() {
-                            lines.push(format!("param/{} | {} | {} | {}", k + 1, i.name, i.label, input_text(&i.kind)));
+                            let d = descs.get(&i.name).map(|d| format!(" | {d}")).unwrap_or_default();
+                            lines.push(format!("param/{} | {} | {} | {}{d}", k + 1, i.name, i.label, input_text(&i.kind)));
                         }
                         let images: Vec<&str> = info.inputs.iter().filter(|i| matches!(i.kind, InputKind::Image)).map(|i| i.name.as_str()).collect();
                         if !images.is_empty() {
                             lines.push(format!("image inputs: {}", images.join(", ")));
                         }
-                        // the documentation next to the shader (.md), when there is one
-                        if let Ok(md) = std::fs::read_to_string(crate::shader_doc::md_path(Path::new(&p))) {
-                            lines.push(format!("\ndocumentation ({}):\n{md}", crate::shader_doc::md_path(Path::new(&p)).display()));
+                        // the documentation (the header's WARNING and DOC, or the .md next to it)
+                        if let Some(d) = doc {
+                            lines.push(format!("\ndocumentation:\n{d}"));
                         }
                         ToolResult::text(lines.join("\n"))
                     }

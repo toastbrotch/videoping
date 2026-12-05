@@ -4,18 +4,35 @@
   "ISFVSN": "2",
   "CATEGORIES": ["generator", "3d", "lines", "retro"],
   "INPUTS": [
-    { "NAME": "style", "LABEL": "Style", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2, 3], "LABELS": ["ridge lines", "wire grid", "solid", "dots"] },
-    { "NAME": "lineCount", "LABEL": "Lines", "TYPE": "float", "DEFAULT": 40.0, "MIN": 8.0, "MAX": 80.0 },
-    { "NAME": "height", "LABEL": "Mountain height", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0 },
-    { "NAME": "roughness", "LABEL": "Roughness", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "speed", "LABEL": "Speed", "TYPE": "float", "DEFAULT": 1.5, "MIN": -6.0, "MAX": 6.0 },
-    { "NAME": "valley", "LABEL": "Valley in the middle", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "horizon", "LABEL": "Horizon", "TYPE": "float", "DEFAULT": 0.62, "MIN": 0.3, "MAX": 0.95 },
-    { "NAME": "lineWidth", "LABEL": "Line width", "TYPE": "float", "DEFAULT": 1.3, "MIN": 0.5, "MAX": 24.0 },
-    { "NAME": "lineColor", "LABEL": "Line color", "TYPE": "color", "DEFAULT": [0.92, 0.95, 1.0, 1.0] },
-    { "NAME": "fillColor", "LABEL": "Fill color", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0] },
-    { "NAME": "skyColor", "LABEL": "Sky color", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0] },
-    { "NAME": "bgAlpha", "LABEL": "Background (0 = transparent)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0 }
+    { "NAME": "style", "LABEL": "Style", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1, 2, 3], "LABELS": ["ridge lines", "wire grid", "solid", "dots"],
+      "DESCRIPTION": "ridge lines (the classic look), wire grid (with lines along the flight), solid (shaded faces), dots (points on the ridges)." },
+    { "NAME": "lineCount", "LABEL": "Lines", "TYPE": "float", "DEFAULT": 40.0, "MIN": 8.0, "MAX": 80.0,
+      "DESCRIPTION": "Number of ridge lines from front to horizon." },
+    { "NAME": "height", "LABEL": "Mountain height", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 3.0,
+      "DESCRIPTION": "Height of the mountains. 0 = a flat plane." },
+    { "NAME": "roughness", "LABEL": "Roughness", "TYPE": "float", "DEFAULT": 0.5, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "Smooth hills or jagged peaks." },
+    { "NAME": "speed", "LABEL": "Speed", "TYPE": "float", "DEFAULT": 1.5, "MIN": -6.0, "MAX": 6.0,
+      "DESCRIPTION": "Flying speed; negative flies backwards." },
+    { "NAME": "valley", "LABEL": "Valley in the middle", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "A flat valley along the middle, mountains on the sides." },
+    { "NAME": "horizon", "LABEL": "Horizon", "TYPE": "float", "DEFAULT": 0.62, "MIN": 0.3, "MAX": 0.95,
+      "DESCRIPTION": "Height of the horizon on the screen." },
+    { "NAME": "lineWidth", "LABEL": "Line width", "TYPE": "float", "DEFAULT": 1.3, "MIN": 0.5, "MAX": 24.0,
+      "DESCRIPTION": "Line width in pixels, up to thick glowing tubes (dot size in the dots style)." },
+    { "NAME": "lineColor", "LABEL": "Line color", "TYPE": "color", "DEFAULT": [0.92, 0.95, 1.0, 1.0],
+      "DESCRIPTION": "Color of lines and light." },
+    { "NAME": "fillColor", "LABEL": "Fill color", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0],
+      "DESCRIPTION": "Color of the terrain faces (hidden lines are covered by it)." },
+    { "NAME": "skyColor", "LABEL": "Sky color", "TYPE": "color", "DEFAULT": [0.0, 0.0, 0.0, 1.0],
+      "DESCRIPTION": "Sky above the horizon." },
+    { "NAME": "bgAlpha", "LABEL": "Background (0 = transparent)", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "How much of the background shows. 0 = transparent: only the pattern stays, and in the mixer (mix type A) the layer below shows through; light parts cover it, dark parts let it through." }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- Hidden-line removal is real: a front ridge covers the lines behind it, like the famous pulsar plot."
   ]
 }*/
 

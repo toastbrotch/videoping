@@ -5,16 +5,25 @@
   "CATEGORIES": ["effect", "blur"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },
-    { "NAME": "radius", "LABEL": "Radius (px)", "TYPE": "float", "DEFAULT": 6.0, "MIN": 0.0, "MAX": 400.0 },
-    { "NAME": "shape", "LABEL": "Shape", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1], "LABELS": ["round", "directional"] },
-    { "NAME": "angle", "LABEL": "Direction", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0 },
-    { "NAME": "glow", "LABEL": "Glow (blur added on top)", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 4.0 }
+    { "NAME": "radius", "LABEL": "Radius (px)", "TYPE": "float", "DEFAULT": 6.0, "MIN": 0.0, "MAX": 400.0,
+      "DESCRIPTION": "Size of the blur in pixels: 6 = soft focus, 400 = only big color fields stay." },
+    { "NAME": "shape", "LABEL": "Shape", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1], "LABELS": ["round", "directional"],
+      "DESCRIPTION": "round: blurs in all directions; directional: smears along one direction (motion blur)." },
+    { "NAME": "angle", "LABEL": "Direction", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0,
+      "DESCRIPTION": "The direction of the directional blur (0 = sideways, 0.5 = up and down)." },
+    { "NAME": "glow", "LABEL": "Glow (blur added on top)", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 4.0,
+      "DESCRIPTION": "Adds the blur on top of the sharp picture: a bloom / glow look. 0 = plain blur." }
   ],
   "PASSES": [
     { "TARGET": "bufA" },
     { "TARGET": "bufB" },
     { "TARGET": "bufA" },
     { }
+  ],
+  "DOC": [
+    "## Tips",
+    "",
+    "- Glow 1-2 with radius 30 makes bright parts shine."
   ]
 }*/
 
