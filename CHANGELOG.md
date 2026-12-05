@@ -3,6 +3,25 @@
 What changed in each release. The release workflow puts the section of a version into its GitHub
 release (`.github/workflows/release.yml`); write it before tagging.
 
+## 0.0.4
+
+- **Favorite parameters:** hover over a parameter name and click its ☆: favorites come first, the
+  others fold away under "other parameters". The stars are saved in the shader file itself (other ISF
+  programs ignore them); a shader that cannot be changed keeps them in the config.
+- **save as…** on every effect and generator: a copy of the shader with the current values as its
+  defaults, plus how its parameters are animated and an effect's mix. The effect or generator then
+  uses the copy (nothing visibly changes, MIDI keeps working); added again later, it brings back the
+  same look. The name counts on: "pixelate 2" → "pixelate 3".
+- **Shader documentation inside the shader:** the pack's .md files moved into the ISF headers
+  (a description per parameter, a warning for heavy shaders, tips), so a shared shader brings its
+  documentation along. Any ISF shader with a description now shows it on hover and in "?". The
+  keys are written down as a proposal for other hosts (`isf-extensions.md`); an .md next to a
+  shader still works.
+- **Dialogs stand out:** a plum frame and a deep shadow; quit, new and save as dim the rest of the
+  ui more.
+- More space around choices, checkboxes and colors in the parameters.
+- Robustness: a broken video or NDI frame is skipped instead of risking a crash.
+
 ## 0.0.3
 
 - **Onto a layer in one click:** L1 L2 L3 buttons in the prepare detail put the selected clip or
