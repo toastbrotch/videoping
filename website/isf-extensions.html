@@ -106,7 +106,7 @@ th { background:var(--card); }
 }*/</code></pre>
 <h2 id="why-it-looks-like-this">why it looks like this</h2>
 <ul><li>
-<b>In the header, not next to it.</b> A Markdown file next to the shader was videoping's first approach; it got lost when shaders were shared, and its slider table had to be kept in step with the header by hand.
+<b>In the header.</b> Documentation outside the file gets lost when shaders are shared, and a separate slider table has to be kept in step with the header by hand.
 </li><li>
 <b>A <code>DESCRIPTION</code> inside each input</b>, not a separate list of parameters: everything about an input stays in one place, no names are written twice (a renamed input can't leave its text behind), and it is how ISF already works: everything about an input (<code>LABEL</code>, <code>LABELS</code>, <code>IDENTITY</code>, …) sits in the input itself.
 </li><li>
@@ -161,8 +161,6 @@ please keep the keys when you save a shader
 <h2 id="compatibility">compatibility</h2>
 <ul><li>
 programs that don't know the keys: tested with videoping's own parser so far; other ISF programs are expected to skip unknown keys (the ISF spec calls the format "very loose, open-ended"). Please report a program that refuses such a shader.
-</li><li>
-shaders documented with a Markdown file next to them (<code>x.fs</code> + <code>x.md</code>): videoping still reads those when the header has none of the new keys; <a href="https://github.com/toastbrotch/videoping/blob/main/scripts/md-to-header.py">scripts/md-to-header.py</a> moves such a file into the header.
 </li></ul>
 </main>
 </body>

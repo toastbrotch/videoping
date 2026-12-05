@@ -91,7 +91,7 @@ pub fn ai_tools() -> serde_json::Value {
         { "name": "edit_shader", "description": "Change the editor text by replacing exact pieces of it (fast: only the changed parts are sent). Each old text must occur exactly once in the current text (include enough surrounding text to make it unique); the edits are applied in order. It is compiled at once; the answer says whether it compiles, else the errors with file line numbers.", "inputSchema": { "type": "object", "properties": { "edits": { "type": "array", "items": { "type": "object", "properties": { "old": { "type": "string", "description": "exact text in the shader now" }, "new": { "type": "string", "description": "its replacement (empty = delete)" } }, "required": ["old", "new"] } }, "note": { "type": "string", "description": "a few words on what changed (shown to the user)" } }, "required": ["edits"] } },
         { "name": "look", "description": "The editor preview as PNG (a generator alone, an effect on the selected clip). Optional width (default 480).", "inputSchema": { "type": "object", "properties": { "width": { "type": "integer" } } } },
         { "name": "list_shaders", "description": "The shader files in the finder (generators and effects), optionally filtered by a substring of the name.", "inputSchema": { "type": "object", "properties": { "filter": { "type": "string" } } } },
-        { "name": "read_shader", "description": "Read another shader file from the finder (path as list_shaders shows it), e.g. to learn from it or reuse parts. Its documentation is in its header (DESCRIPTION, FOOTPRINT, DOC, a DESCRIPTION per input); an .md next to it comes along when there is one.", "inputSchema": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"] } }
+        { "name": "read_shader", "description": "Read another shader file from the finder (path as list_shaders shows it), e.g. to learn from it or reuse parts. Its documentation is in its header (DESCRIPTION, FOOTPRINT, DOC, a DESCRIPTION per input).", "inputSchema": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"] } }
     ])
 }
 
@@ -127,8 +127,6 @@ pub(super) struct ShaderEd {
     pub show_ai: bool,
     /// hash of the editor text the ai has seen (sent or written by it); None = not yet
     ai_seen: Option<u64>,
-    /// the file whose documentation the ai has (this conversation)
-    ai_doc: Option<PathBuf>,
 }
 
 fn text_hash(t: &str) -> u64 {
@@ -478,11 +476,8 @@ impl App {
                     return ToolResult::error("not a shader of the finder (see list_shaders)");
                 }
                 match std::fs::read_to_string(&p) {
-                    Ok(t) => {
-                        // the header documents the shader itself; an older shader may have an .md next to it
-                        let md = std::fs::read_to_string(crate::shader_doc::md_path(&p)).map(|m| format!("\n\ndocumentation ({}):\n{m}", crate::shader_doc::md_path(&p).display())).unwrap_or_default();
-                        ToolResult::text(format!("{}{md}", t))
-                    }
+                    // the header documents the shader itself
+                    Ok(t) => ToolResult::text(t),
                     Err(e) => ToolResult::error(e.to_string()),
                 }
             }
@@ -510,7 +505,6 @@ impl App {
     pub(super) fn shed_context(&mut self, fresh: bool) -> String {
         if fresh {
             self.shed.ai_seen = None;
-            self.shed.ai_doc = None;
         }
         if self.shed.work.as_os_str().is_empty() {
             return "[editor: empty; write a new shader with set_shader]".into();
@@ -536,17 +530,6 @@ impl App {
             if info.is_effect {
                 let on = self.shed.base.and_then(|id| self.s.find(id)).map(|i| i.name.clone()).unwrap_or_else(|| "nothing (no clip selected)".into());
                 out.push(format!("the preview applies it to: {on}"));
-            }
-        }
-        // an .md next to an older shader, once per file and conversation (the header's documentation
-        // comes with the shader text)
-        let doc_key = self.shed.path.clone().unwrap_or_default();
-        if self.shed.ai_doc.as_ref() != Some(&doc_key) {
-            self.shed.ai_doc = Some(doc_key.clone());
-            if let Some(p) = &self.shed.path {
-                if let Ok(md) = std::fs::read_to_string(crate::shader_doc::md_path(p)) {
-                    out.push(format!("documentation ({}):\n{md}", crate::shader_doc::md_path(p).display()));
-                }
             }
         }
         // the text, when the model has not seen this version

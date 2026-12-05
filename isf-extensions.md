@@ -87,9 +87,8 @@ Everything else a VJ might want to know (it flashes, it needs a moving input) is
 
 # why it looks like this
 
-- **In the header, not next to it.** A Markdown file next to the shader was videoping's first
-  approach; it got lost when shaders were shared, and its slider table had to be kept in step with
-  the header by hand.
+- **In the header.** Documentation outside the file gets lost when shaders are shared, and a
+  separate slider table has to be kept in step with the header by hand.
 - **A `DESCRIPTION` inside each input**, not a separate list of parameters: everything about an
   input stays in one place, no names are written twice (a renamed input can't leave its text behind),
   and it is how ISF already works: everything about an input (`LABEL`, `LABELS`, `IDENTITY`, …) sits in
@@ -153,7 +152,3 @@ All 51 shaders of videoping's shader pack are documented this way.
 - programs that don't know the keys: tested with videoping's own parser so far; other ISF programs
   are expected to skip unknown keys (the ISF spec calls the format "very loose, open-ended"). Please
   report a program that refuses such a shader.
-- shaders documented with a Markdown file next to them (`x.fs` + `x.md`): videoping still reads
-  those when the header has none of the new keys;
-  [scripts/md-to-header.py](https://github.com/toastbrotch/videoping/blob/main/scripts/md-to-header.py)
-  moves such a file into the header.

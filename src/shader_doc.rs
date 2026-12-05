@@ -1,18 +1,11 @@
-//! Shader documentation, from the ISF header (isf-extensions.md) or, for shaders that have one,
-//! a markdown file next to the shader (`chaos-feedback.fs` + `chaos-feedback.md`). Read-only;
-//! re-read when the file changes.
-//!
-//! The header (videoping's ISF extensions, usable by any host):
+//! Shader documentation, from the ISF header (isf-extensions.md); read-only, re-read when the file
+//! changes. The keys (videoping's ISF extensions, usable by any host):
 //! - `DESCRIPTION` (standard ISF): one paragraph; hover text in the finder
 //! - `FOOTPRINT`: light / medium / heavy, how much of a frame it takes (the same three steps as
 //!   the resource meter); the meter's bars, greyed, next to the shader name in the finder
 //! - `DESCRIPTION` in an input: what the slider does; hover text of the parameter
 //! - `DOC`: markdown, a list of lines (or one string): the text of the "?" window, with the slider
 //!   table built from the inputs after its intro
-//!
-//! From an .md (when the header has none of DOC, FOOTPRINT, input DESCRIPTIONs; features.md "shader
-//! documentation"): the first paragraph after the `# title`, the slider table
-//! `| **Label** | range | default | what it does |`, the whole text.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -37,11 +30,6 @@ impl Doc {
     pub fn param(&self, label: &str, name: &str) -> Option<&str> {
         self.params.get(label).or_else(|| self.params.get(name)).map(|s| s.as_str())
     }
-}
-
-/// The .md file that belongs to a shader.
-pub fn md_path(shader: &Path) -> PathBuf {
-    shader.with_extension("md")
 }
 
 /// Markdown inline marks away: **bold**, *italic*, `code`, [text](link) -> text.
@@ -131,103 +119,29 @@ pub fn view_text(text: &str) -> String {
     out.join("\n")
 }
 
-pub fn parse(md: &Path, text: &str) -> Doc {
-    let _ = md;
-    let mut d = Doc { view: view_text(text), ..Default::default() };
-    let mut header: Vec<String> = vec![];
-    let mut para: Vec<String> = vec![];
-    let mut seen_title = false;
-    for line in text.lines() {
-        let t = line.trim();
-        if let Some(h) = t.strip_prefix("# ") {
-            if d.title.is_empty() {
-                d.title = plain(h);
-                seen_title = true;
-                continue;
-            }
-        }
-        // the first paragraph after the title
-        if d.summary.is_empty() && (seen_title || d.title.is_empty()) {
-            let block = t.is_empty() || t.starts_with('#') || t.starts_with('|') || t.starts_with('>') || t.starts_with("```");
-            if block {
-                if !para.is_empty() {
-                    d.summary = plain(&para.join(" "));
-                }
-            } else {
-                para.push(t.to_string());
-            }
-        }
-        if t.starts_with('>') {
-            continue;
-        }
-        if t.starts_with('|') {
-            let c = cells(t);
-            if c.iter().all(|x| x.chars().all(|ch| ch == '-' || ch == ':' || ch == ' ')) {
-                continue; // |---|---|
-            }
-            // a parameter row: the first cell bold
-            let first = &c[0];
-            if first.starts_with("**") && first.ends_with("**") && first.len() > 4 && c.len() >= 2 {
-                let label = first[2..first.len() - 2].trim().to_string();
-                let desc = plain(c.last().unwrap());
-                // the cells between: range, default ... with their column names
-                let extra: Vec<String> = c[1..c.len() - 1]
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, v)| !v.is_empty())
-                    .map(|(i, v)| match header.get(i + 1) {
-                        Some(h) if !h.is_empty() => format!("{}: {}", plain(h).to_lowercase(), plain(v)),
-                        _ => plain(v),
-                    })
-                    .collect();
-                let full = if extra.is_empty() { desc } else { format!("{desc}\n({})", extra.join(", ")) };
-                d.params.entry(label).or_insert(full);
-            } else {
-                header = c;
-            }
-        } else if !t.is_empty() {
-            header.clear();
-        }
-    }
-    if d.summary.is_empty() && !para.is_empty() {
-        d.summary = plain(&para.join(" "));
-    }
-    d
-}
-
-/// The documentation of a shader: from its header when it has any (DESCRIPTION, FOOTPRINT, DOC, an
-/// input DESCRIPTION), else from the .md next to it; None when there is none.
+/// The documentation of a shader, from its header; None when it has none (no DESCRIPTION,
+/// FOOTPRINT, DOC or input DESCRIPTION).
 pub fn load(shader: &Path) -> Option<Doc> {
     let src = std::fs::read_to_string(shader).ok();
     let h = src.as_deref().and_then(|t| crate::isf::header(t).ok());
     let hd = h.as_ref().map(HeaderDoc::from_json).unwrap_or_default();
-    if hd.has_extensions() {
-        return Some(from_header(shader, &hd));
-    }
-    let md = md_path(shader);
-    if let Ok(t) = std::fs::read_to_string(&md) {
-        return Some(parse(&md, &t));
-    }
-    (!hd.description.is_empty()).then(|| from_header(shader, &hd))
+    (hd.has_extensions() || !hd.description.is_empty()).then(|| from_header(shader, &hd))
 }
 
-/// For the ai and MCP: the documentation as text (FOOTPRINT and DOC from the header, or the .md),
+/// For the ai and MCP: the documentation as text (FOOTPRINT and DOC from the header),
 /// and each input's description by NAME. The header itself comes with the shader text.
 pub fn for_ai(shader: &Path) -> (Option<String>, HashMap<String, String>) {
     let src = std::fs::read_to_string(shader).ok();
     let hd = src.as_deref().and_then(|t| crate::isf::header(t).ok()).as_ref().map(HeaderDoc::from_json).unwrap_or_default();
     let descs: HashMap<String, String> = hd.inputs.iter().filter(|i| !i.description.is_empty()).map(|i| (i.name.clone(), i.description.clone())).collect();
-    if hd.has_extensions() {
-        let mut t = vec![];
-        if let Some(f) = hd.footprint {
-            t.push(format!("FOOTPRINT: {}", FOOTPRINTS[f as usize - 1]));
-        }
-        if !hd.doc.is_empty() {
-            t.push(hd.doc.join("\n"));
-        }
-        return ((!t.is_empty()).then(|| t.join("\n\n")), descs);
+    let mut t = vec![];
+    if let Some(f) = hd.footprint {
+        t.push(format!("FOOTPRINT: {}", FOOTPRINTS[f as usize - 1]));
     }
-    (std::fs::read_to_string(md_path(shader)).ok(), descs)
+    if !hd.doc.is_empty() {
+        t.push(hd.doc.join("\n"));
+    }
+    ((!t.is_empty()).then(|| t.join("\n\n")), descs)
 }
 
 /// What a header documents (isf-extensions.md).
@@ -397,11 +311,11 @@ pub fn from_header(shader: &Path, h: &HeaderDoc) -> Doc {
 
 struct Entry {
     checked: Instant,
-    mtime: (Option<SystemTime>, Option<SystemTime>),
+    mtime: Option<SystemTime>,
     doc: Option<Rc<Doc>>,
 }
 
-/// The docs of all shaders seen, re-read when the .md changes (checked at most once a second).
+/// The docs of all shaders seen, re-read when the shader file changes (checked at most once a second).
 #[derive(Default)]
 pub struct Docs {
     map: HashMap<PathBuf, Entry>,
@@ -415,9 +329,7 @@ impl Docs {
                 return e.doc.clone();
             }
         }
-        let md = md_path(shader);
-        let mt = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
-        let mtime = (mt(shader), mt(&md));
+        let mtime = std::fs::metadata(shader).and_then(|m| m.modified()).ok();
         if let Some(e) = self.map.get_mut(shader) {
             e.checked = now;
             if e.mtime == mtime {
@@ -435,14 +347,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parse_doc() {
-        let md = "# Chaos Feedback\n\n`chaos.fs` is an ISF effect: a **black-and-white** loop, see [videoskillet](https://x.y) (MIT).\nSecond line.\n\n1. list\n\n> ⚠️ **Flashing:** with *Haerte* high it flips.\n\n## Sliders\n\n| Slider | Range | Default | What it does |\n|---|---|---|---|\n| **Feedback-Gain (<0 = invers)** | -2 – 2 | -1.05 | Gain of the *loop*. |\n| **Reset** | on/off | off | Empties it. |\n\n| Value | Name |\n|---|---|\n| 1 | Mono |\n";
-        let d = parse(Path::new("a.md"), md);
-        assert_eq!(d.title, "Chaos Feedback");
-        assert_eq!(d.summary, "chaos.fs is an ISF effect: a black-and-white loop, see videoskillet (MIT). Second line.");
-        assert_eq!(d.param("Feedback-Gain (<0 = invers)", "x"), Some("Gain of the loop.\n(range: -2 – 2, default: -1.05)"));
-        assert_eq!(d.param("nope", "Reset"), Some("Empties it.\n(range: on/off, default: off)"));
-        assert_eq!(d.params.len(), 2);
+    fn long_tables_become_lists() {
         // the slider table (long cells) as a list, the short table stays
         let v = view_text("| Slider | Range | Default | What it does |\n|---|---|---|---|\n| **Gain** | -2 – 2 | -1.05 | Gain of the loop, negative inverts every generation. |\n\n| Value | Name |\n|---|---|\n| 1 | Mono |");
         assert_eq!(v, "- **Gain** · -2 – 2 · default -1.05 — Gain of the loop, negative inverts every generation.\n\n| Value | Name |\n|---|---|\n| 1 | Mono |");

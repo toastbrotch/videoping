@@ -549,7 +549,7 @@ earlier idea, decided 2026-11-21:
 - save (Ctrl+S) writes the file in the "file" field: another name = a copy; an existing other file is never overwritten; revert = back to the saved text; "•" = unsaved; opening / new with unsaved changes asks (save / discard / cancel)
 - live preview without saving: the text goes to a work copy in $XDG_RUNTIME_DIR/videoping-edit/<name>.fs (a custom .vs next to the file is copied along), written 250 ms after the last key and compiled at once (Renderer::reload_shader); the real file and its live uses change only on save (then reloaded at once)
 - preview instance (id EDITOR_ID): a generator alone; an effect on a copy of the selected instance (else what plays in a layer), as its last effect; params follow input changes (reconcile_params); rendered only while the tab is open
-- parameters of the preview as sliders (with the .md descriptions of the saved file)
+- parameters of the preview as sliders (with the descriptions from the saved file's header)
 - errors: GLSL log lines (NVIDIA "0(N)", Mesa "0:N(") and JSON header errors ("at line N") mapped to file lines (the body starts after "*/"; text before the header counts); red line numbers; click an error = cursor to that line
 - code view: monospace 13, line numbers, highlighting in greys + accent (comments, keywords, types, ISF builtins, numbers, JSON strings), no wrapping (scrolls sideways)
 - ai (panel "ai" under the preview): its own chat with the provider / model / key of the ai tab; tools get_shader, set_shader (whole file, compiled at once, answers "compiles ✓ — kind, parameters" or the errors by file line), look (the editor preview; waits 3 frames after set_shader so the new shader is rendered), list_shaders, read_shader (finder shaders only, with their .md); system prompt: ISF in videoping (header, builtins, passes), workflow get → set → fix → look, keep the user's inputs, LABEL/MIN/MAX/DEFAULT for new inputs, fast + no hard flashing, answer short
@@ -633,8 +633,8 @@ earlier idea, decided 2026-11-21:
 - the "?" window: the intro of DOC (up to its first heading, else DESCRIPTION), the footprint, the slider table built
   from the inputs (label, range, default, description), the rest of DOC; title = the file name ("optical feedback
   keyer"); tooltips as before; any downloaded ISF with a DESCRIPTION gets the hover text and the "?" too
-- the .md is still read for shaders whose header has none of the new keys (the user's own shaders);
-  scripts/md-to-header.py moves an .md into the header (used once for the whole pack: 51 shaders; the header
+- an .md next to a shader is not read any more (2026-12-05, the maker: "remove all about the md-file next to a fs
+  file"; the converter scripts/md-to-header.py is removed too); it was used once for the whole pack (51 shaders; the header
   text is edited in place, checked = old header + exactly the new keys; an intro that says more than DESCRIPTION
   opens DOC: 21 shaders; slider sections that became empty are dropped, so grouped tables (composite video
   glitch) lose their grouping)
@@ -666,21 +666,13 @@ earlier idea, decided 2026-11-21:
 - what the free-text key held: the speed numbers are gone (the footprint replaces them); lidar scan's advice (a low flight
   through a dense cloud costs much more; lower Point density / raise Depth fog) became a "Speed" section in DOC;
   the three flashing texts (strobe, optical feedback, three tubes) a "Flashing" section in DOC: information
-- no ⚠ for shaders any more (also not from an .md: its "> ⚠" lines are plain text in the window);
-  scripts/md-to-header.py turns them into a "Notes" section in DOC (a footprint has to be measured)
+- no ⚠ for shaders any more
 - unit test: every pack shader has a FOOTPRINT
 
-## shader documentation (.md next to the .fs) — decided + built 2026-11-22 (since 2026-12-05 only for shaders without the header keys)
-- many isf shaders have a markdown file with the same name (`chaos-feedback.fs` + `chaos-feedback.md`) that explains the shader
-- structure used: `# title`, the first paragraph = short description, a slider table `| **Label** | range | default | description |` (bold first cell = the isf LABEL, else NAME; last cell = description, the cells between with their column names), `> ⚠ ...` lines were shown as a ⚠ marker (since 2026-12-05 plain text); everything else is free
-- all four ideas built:
-  1. parameter tooltip: hover over a parameter name = its label + description (range, default) from the slider table
-  2. "?" button on the effect header and on a "generator" line above the generator parameters (only when an .md exists): the whole document rendered (egui_commonmark 0.26) in its own window; several can be open, they stay open while playing (also in the midi tab), ? again or × closes
-     - tables with a cell longer than 50 characters are shown as lists (`- **Label** · range · default x — text`): egui_commonmark table cells do not wrap; short tables stay tables
-  3. finder: hover over a shader file = the first paragraph (+ the path); clips: path only
-  4. ⚠ marker after the name in the finder and next to the "?" (removed 2026-12-05: the footprint instead)
-- read-only: the .md and .fs files are never changed; re-read when the .md changes (stat at most once a second per shader)
-- MCP `shader_info` returns the .md text too (context for the ai tab later)
+## shader documentation (.md next to the .fs) — decided + built 2026-11-22, removed 2026-12-05
+- an .md with the same name next to a shader was read as its documentation (title, first paragraph, a slider
+  table, ⚠ lines); replaced by the documentation in the ISF header (above) and no longer read; the places it
+  is shown (parameter hover, "?" window, finder hover) work from the header now
 - self-test: VIDEOPING_SELFTEST_DOC=<effect .fs> puts that effect first on the clip and opens its doc window (screenshot)
 
 ## audio
@@ -706,7 +698,7 @@ earlier idea, decided 2026-11-21:
 
 ## license — decided 2026-11-23
 - the program: GPL-3.0-or-later (`LICENSE`, `license` in Cargo.toml); forks that are distributed stay open; all dependencies are permissive (MIT / Apache / BSD / Zlib / ISC, one MPL-2.0), GStreamer (LGPL) is linked dynamically, libndi is loaded at runtime and never shipped
-- the shaders that come with videoping (isf-pack/, their .md docs): CC BY-NC-SA 4.0 (`LICENSE-shaders.md`); they are data loaded at runtime, not part of the program; the basic shaders are still to be written; third-party shaders keep their own license
+- the shaders that come with videoping (isf-pack/): CC BY-NC-SA 4.0 (`LICENSE-shaders.md`); they are data loaded at runtime, not part of the program; the basic shaders are still to be written; third-party shaders keep their own license
 - the name "videoping" and the logo are covered by neither license
 - shown in install.md (and so install.html) and in the website footer
 
@@ -864,8 +856,7 @@ earlier idea, decided 2026-11-21:
   tokens), no documentation of the open shader, no slider values, effort "low" shared with the live chat, no
   videoping conventions in the prompt
 - every user message now starts with [editor: ...]: file, compile state (errors by line), the slider values in the
-  preview (animated ones with their range), what an effect previews on, an .md documentation (once per file and
-  conversation), the shader text when the model has not seen this version (its own edits count as seen)
+  preview (animated ones with their range), what an effect previews on, the shader text when the model has not seen this version (its own edits count as seen)
 - edit_shader: exact old -> new replacements (each old exactly once, applied in order, nothing changed on an error),
   compiled at once like set_shader; set_shader only for new shaders / rewrites; undo for both
 - own effort for the editor (config ai_effort_shader, default medium), chosen above its message field; the live

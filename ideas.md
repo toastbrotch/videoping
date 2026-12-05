@@ -40,7 +40,7 @@ Collected here so nothing discussed gets lost. When one is picked up, it moves i
   download); after REC: "share on videopong.net" on the recording -> title, tags, Creative Commons license (choice),
   upload with progress; the clip page link afterwards
 - maximum version: upload the ISF shaders used in the recording along with the clip (videopong.net can attach ISF
-  shaders to a clip): the generators / effects that were on the output while recording, each with its .md doc;
+  shaders to a clip): the generators / effects that were on the output while recording, each with its documentation;
   only own shaders or ones whose license allows it (ask before uploading)
 - MCP / ai tools for videopong.net: "find some arrow clips and load one into slot 5", "a random loop for layer 3"
   - tools: videopong_search (query or random: title, author, length, license, a thumbnail on request) and

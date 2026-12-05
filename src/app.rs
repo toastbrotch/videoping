@@ -3163,7 +3163,7 @@ fn params_ui(ui: &mut Ui, info: &IsfInfo, params: &mut [Param], doc: Option<&cra
 fn param_row(ui: &mut Ui, info: &IsfInfo, inp: &isf::Input, params: &mut [Param], doc: Option<&crate::shader_doc::Doc>, star: Option<bool>, salt: impl std::hash::Hash + Copy + std::fmt::Debug) -> bool {
     let Some(p) = params.iter_mut().find(|p| p.name == inp.name) else { return false };
     let mut starred = false;
-        // hover text of the name: its line from the .md slider table
+        // hover text of the name: what it does (the input's DESCRIPTION), range, default
     let tip = doc.and_then(|d| d.param(&inp.label, &inp.name));
     let tip = tip.map(|t| format!("{}\n\n{t}", inp.label)).unwrap_or_else(|| inp.label.clone());
     let row = ui.push_id((salt, &inp.name), |ui| match (&inp.kind, &mut p.value) {
@@ -3917,7 +3917,7 @@ fn selftest_session(t: &SelfTest) -> Session {
         }],
         seed: rng.next_f32(),
     });
-    // VIDEOPING_SELFTEST_DOC=<effect .fs with an .md>: that effect first on the clip, its
+    // VIDEOPING_SELFTEST_DOC=<effect .fs>: that effect first on the clip, its
     // documentation window open (screenshot of the shader docs)
     if let Ok(p) = std::env::var("VIDEOPING_SELFTEST_DOC") {
         let path = PathBuf::from(p);
