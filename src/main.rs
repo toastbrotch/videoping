@@ -13,6 +13,7 @@ mod ndi;
 mod record;
 mod render;
 mod favorites;
+mod look;
 mod shader_doc;
 mod state;
 mod undo;

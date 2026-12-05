@@ -26,6 +26,47 @@ enum Owner {
     Output,
 }
 
+/// What "save as" saves: an effect (by its uid) or the generator of an instance.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum SaveTarget {
+    Effect(Owner, u64),
+    Generator(u64),
+}
+
+/// The open "save as" dialog (features.md "save as").
+struct SaveAs {
+    target: SaveTarget,
+    /// the file name without .fs
+    name: String,
+    dir: String,
+    error: String,
+    /// focus the name field once
+    focus: bool,
+}
+
+/// The proposed name of a copy: "pixelate" -> "pixelate 2", "pixelate 2" -> "pixelate 3" (a number
+/// at the end counts on), the first one that does not exist yet.
+fn next_name(stem: &str, exists: impl Fn(&str) -> bool) -> String {
+    let (base, from) = match stem.rsplit_once(' ') {
+        Some((b, n)) if !b.is_empty() && !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) => (b, n.parse::<u32>().unwrap_or(1).saturating_add(1)),
+        _ => (stem, 2),
+    };
+    (from..from.saturating_add(1000)).map(|n| format!("{base} {n}")).find(|n| !exists(n)).unwrap_or_else(|| format!("{stem} copy"))
+}
+
+/// Whether files can be written into `dir` (tried: permissions alone do not tell).
+fn dir_writable(dir: &Path) -> bool {
+    let t = dir.join(".videoping-write-test");
+    let ok = std::fs::write(&t, b"").is_ok();
+    let _ = std::fs::remove_file(&t);
+    ok
+}
+
+/// "2026-12-05 21:40"
+fn now_text() -> String {
+    gstreamer::glib::DateTime::now_local().ok().and_then(|d| d.format("%Y-%m-%d %H:%M").ok()).map(|s| s.to_string()).unwrap_or_default()
+}
+
 struct FinderEntry {
     path: PathBuf,
     name: String,
@@ -125,6 +166,7 @@ pub struct App {
     /// the .md docs next to the shaders (features.md "shader documentation")
     docs: crate::shader_doc::Docs,
     favs: crate::favorites::Favorites,
+    save_as: Option<SaveAs>,
     /// shaders whose doc window is open
     doc_windows: Vec<PathBuf>,
     md_cache: egui_commonmark::CommonMarkCache,
@@ -463,6 +505,7 @@ impl App {
             prepare_div: 2,
             docs: Default::default(),
             favs: Default::default(),
+            save_as: None,
             doc_windows: std::env::var("VIDEOPING_SELFTEST_DOC").ok().filter(|_| std::env::var_os("VIDEOPING_SELFTEST").is_some()).map(PathBuf::from).into_iter().collect(),
             md_cache: Default::default(),
             ai: Default::default(),
@@ -531,7 +574,9 @@ impl App {
             uid: self.s.new_id(),
             path: path.to_path_buf(),
             active: true,
-            mix: Mix::default(), mix_anim: None,
+            // a saved look brings its mix along
+            mix: info.look.mix.clone().unwrap_or_default(),
+            mix_anim: info.look.mix_anim.clone(),
             params: isf::default_params(&info),
             seed: self.rng.next_f32(),
             open: false,
@@ -2081,6 +2126,7 @@ impl App {
         let mut scrub = None;
         let mut open_doc: Option<PathBuf> = None;
         let mut fav_toggle: Option<(PathBuf, String, Vec<String>)> = None;
+        let mut save_req: Option<SaveTarget> = None;
         let infos = &self.infos;
         let r_ref = self.r.as_ref();
         if let Some(inst) = self.s.find_mut(id) {
@@ -2122,6 +2168,9 @@ impl App {
                         if widgets::btn(ui, "✎").on_hover_text("edit this shader in the shader editor").clicked() {
                             self.edit_request = Some(path.clone());
                         }
+                        if widgets::btn(ui, "save as…").on_hover_text(SAVE_AS_TIP).clicked() {
+                            save_req = Some(SaveTarget::Generator(id));
+                        }
                     });
                     if let Some(info) = infos.get(path) {
                         let favs = self.favs.get(path);
@@ -2143,6 +2192,9 @@ impl App {
         if let Some((p, name, names)) = fav_toggle {
             self.toggle_favorite(&p, &name, &names);
         }
+        if let Some(t) = save_req {
+            self.open_save_as(t);
+        }
         ui.add_space(4.0);
         self.effect_stack(ui, Owner::Instance(id));
     }
@@ -2161,6 +2213,7 @@ impl App {
         let fx_docs: Vec<Option<std::rc::Rc<crate::shader_doc::Doc>>> = fx_paths.iter().map(|p| self.docs.get(p)).collect();
         let fx_favs: Vec<Vec<String>> = fx_paths.iter().map(|p| self.favs.get(p)).collect();
         let mut fav_toggle: Option<(PathBuf, String, Vec<String>)> = None;
+        let mut save_req: Option<SaveTarget> = None;
         let mut open_doc: Option<PathBuf> = None;
         let mut edit: Option<PathBuf> = None;
         // resource meter per effect: (level, tooltip), None when not rendered
@@ -2259,6 +2312,13 @@ impl App {
                     if widgets::btn(ui, "✎").on_hover_text("edit this shader in the shader editor").clicked() {
                         edit = Some(fx.path.clone());
                     }
+                    let sa = widgets::btn(ui, "save as…").on_hover_text(SAVE_AS_TIP);
+                    if std::env::var_os("VIDEOPING_SELFTEST_SAVEAS").is_some() && i == 0 {
+                        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("selftest_save_as"), sa.rect));
+                    }
+                    if sa.clicked() {
+                        save_req = Some(SaveTarget::Effect(owner, fx.uid));
+                    }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if widgets::btn(ui, "×").clicked() {
                             ev_remove = Some(i);
@@ -2340,9 +2400,152 @@ impl App {
         if let Some((p, name, names)) = fav_toggle {
             self.toggle_favorite(&p, &name, &names);
         }
+        if let Some(t) = save_req {
+            self.open_save_as(t);
+        }
         if edit.is_some() {
             self.edit_request = edit;
         }
+    }
+
+    /// Open the "save as" dialog for an effect / a generator: the name "<original> 2" (the first
+    /// free one), the folder of the original when it can be written, else the first finder folder
+    /// that can.
+    fn open_save_as(&mut self, target: SaveTarget) {
+        let Some(path) = self.save_as_source(target).map(|(p, ..)| p) else { return };
+        let here = path.parent().map(Path::to_path_buf).unwrap_or_default();
+        let dir = if dir_writable(&here) {
+            here
+        } else {
+            self.s.finder_roots.iter().find(|d| dir_writable(d)).cloned().unwrap_or_else(|| dirs::home_dir().unwrap_or_default().join("videoping-shaders"))
+        };
+        let name = next_name(&isf::display_name(&path), |n| dir.join(format!("{n}.fs")).exists());
+        self.save_as = Some(SaveAs { target, name, dir: dir.display().to_string(), error: String::new(), focus: true });
+    }
+
+    /// The shader file, values and (for an effect) mix that "save as" saves.
+    fn save_as_source(&mut self, target: SaveTarget) -> Option<(PathBuf, Vec<Param>, Option<(Mix, Option<AnimParam>)>)> {
+        match target {
+            SaveTarget::Effect(owner, uid) => {
+                let fx = self.effects_mut(owner)?.iter().find(|f| f.uid == uid)?;
+                Some((fx.path.clone(), fx.params.clone(), Some((fx.mix.clone(), fx.mix_anim.clone()))))
+            }
+            SaveTarget::Generator(id) => match &self.s.find(id)?.source {
+                SourceKind::Generator { path, params } => Some((path.clone(), params.clone(), None)),
+                _ => None,
+            },
+        }
+    }
+
+    fn save_as_window(&mut self, ctx: &egui::Context) {
+        let Some(sa) = self.save_as.as_mut() else { return };
+        let mut open = true;
+        let mut save = false;
+        let mut cancel = false;
+        egui::Window::new("save as")
+            .id(egui::Id::unique("save as"))
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .default_pos(ctx.pointer_latest_pos().unwrap_or_default())
+            .show(ctx, |ui| {
+                ui.label(egui::RichText::new("a copy of the shader with the current values, animations and mix as its defaults; this effect / generator then uses the copy").weak());
+                ui.horizontal(|ui| {
+                    ui.label("name");
+                    let r = ui.add(egui::TextEdit::singleline(&mut sa.name).desired_width(240.0));
+                    if sa.focus {
+                        r.request_focus();
+                        sa.focus = false;
+                    }
+                    if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                        save = true;
+                    }
+                    ui.label(".fs");
+                });
+                ui.horizontal(|ui| {
+                    ui.label("folder");
+                    ui.add(egui::TextEdit::singleline(&mut sa.dir).desired_width(320.0));
+                });
+                if !sa.error.is_empty() {
+                    ui.colored_label(Color32::RED, &sa.error);
+                }
+                ui.horizontal(|ui| {
+                    if widgets::btn(ui, "save").clicked() {
+                        save = true;
+                    }
+                    if widgets::btn(ui, "cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                        cancel = true;
+                    }
+                });
+            });
+        if !open || cancel {
+            self.save_as = None;
+            return;
+        }
+        if save {
+            let (target, name, dir) = (sa.target, sa.name.trim().trim_end_matches(".fs").to_string(), PathBuf::from(sa.dir.trim()));
+            match self.save_as_now(target, &name, &dir) {
+                Ok(p) => {
+                    self.save_as = None;
+                    self.set_status(format!("saved as {}", p.display()));
+                }
+                Err(e) => {
+                    if let Some(sa) = self.save_as.as_mut() {
+                        sa.error = e;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Write the copy and switch the effect / generator to it (same values: nothing visible
+    /// changes; feedback buffers and time go on, they belong to the effect, not to the file).
+    fn save_as_now(&mut self, target: SaveTarget, name: &str, dir: &Path) -> Result<PathBuf, String> {
+        if name.is_empty() || name.contains('/') {
+            return Err("a name without /".into());
+        }
+        let (path, params, mix) = self.save_as_source(target).ok_or("the effect / generator is gone")?;
+        let dest = dir.join(format!("{name}.fs"));
+        if dest.exists() {
+            return Err(format!("{} exists already: choose another name", dest.display()));
+        }
+        let src = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let (info, _) = isf::parse_info(&path)?;
+        let look = crate::look::Look {
+            params: &params,
+            mix: mix.as_ref().map(|(m, a)| (m, a.as_ref())),
+            from: path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+            saved: now_text(),
+            bpm: self.s.bpm,
+            favorites: self.favs.get(&path),
+        };
+        let text = crate::look::save_as(&src, &info, &look)?;
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        std::fs::write(&dest, text).map_err(|e| format!("{}: {e}", dest.display()))?;
+        // switch to the copy
+        match target {
+            SaveTarget::Effect(owner, uid) => {
+                if let Some(fx) = self.effects_mut(owner).and_then(|v| v.iter_mut().find(|f| f.uid == uid)) {
+                    fx.path = dest.clone();
+                }
+            }
+            SaveTarget::Generator(id) => {
+                if let Some(inst) = self.s.find_mut(id) {
+                    if let SourceKind::Generator { path: p, .. } = &mut inst.source {
+                        *p = dest.clone();
+                    }
+                    if inst.name == isf::display_name(&path) {
+                        inst.name = name.to_string();
+                    }
+                }
+            }
+        }
+        // in the finder: its folder (or a folder above it) is there, else it is added
+        if !self.s.finder_roots.iter().any(|r| dest.starts_with(r)) {
+            self.s.finder_roots.push(dir.to_path_buf());
+        }
+        self.rescan_finder();
+        Ok(dest)
     }
 
     /// Star / unstar a parameter of a shader (features.md "favorite parameters").
@@ -3016,6 +3219,8 @@ fn param_row(ui: &mut Ui, info: &IsfInfo, inp: &isf::Input, params: &mut [Param]
 /// Width of the parameter label column.
 const PARAM_LABEL_W: f32 = 120.0;
 
+const SAVE_AS_TIP: &str = "save as: a copy of this shader with the current values, animations (and an effect's mix) as its defaults; this one then uses the copy";
+
 /// Extra space above and below a one-line parameter (choice, checkbox, color): a slider takes two
 /// lines (bar + play buttons), so without it the one-line rows sit too close to their neighbours.
 const SINGLE_ROW_GAP: f32 = 5.0;
@@ -3302,6 +3507,7 @@ impl eframe::App for App {
         }
 
         self.doc_windows(&ctx);
+        self.save_as_window(&ctx);
         self.confirm_new_dialog(&ctx, &gl);
         self.guard_quit(&ctx);
         // the screens (every 3 s: projectors get plugged in during setup)
@@ -3353,6 +3559,10 @@ impl eframe::App for App {
         }
         if std::env::var("VIDEOPING_SELFTEST_FAV").is_ok() {
             self.selftest_favorites(ctx, raw);
+            return;
+        }
+        if std::env::var("VIDEOPING_SELFTEST_SAVEAS").is_ok() {
+            self.selftest_save_as(ctx, raw);
             return;
         }
         let _ = ctx;
@@ -3638,7 +3848,7 @@ fn selftest_session(t: &SelfTest) -> Session {
         .map(PathBuf::from)
         .unwrap_or_else(|_| root.join("isf-pack/effects/color-adjust.fs"));
     // the favorites test stars a copy in the self-test folder (never the pack)
-    let fx_path = if std::env::var_os("VIDEOPING_SELFTEST_FAV").is_some() {
+    let fx_path = if std::env::var_os("VIDEOPING_SELFTEST_FAV").is_some() || std::env::var_os("VIDEOPING_SELFTEST_SAVEAS").is_some() {
         let copy = t.dir.join("fav-pixelate.fs");
         let _ = std::fs::copy(root.join("isf-pack/effects/pixelate.fs"), &copy);
         copy
@@ -3777,6 +3987,87 @@ impl App {
             _ => {}
         }
         t.drag_step += 1;
+    }
+
+    /// VIDEOPING_SELFTEST_SAVEAS: the clip effect (a copy of pixelate in the self-test folder) gets
+    /// a value, an animation and an Add mix; real click on "save as…", Enter in the dialog; then
+    /// the file, the switch to it, and the copy added again (same values, animation, mix).
+    fn selftest_save_as(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        let Some(t) = self.selftest.as_mut() else { return };
+        if t.start.elapsed().as_secs_f32() < 2.0 || t.drag_step > 40 {
+            return;
+        }
+        let dir = t.dir.clone();
+        let step = t.drag_step;
+        t.drag_step += 1;
+        let btn: Option<Rect> = ctx.data(|d| d.get_temp(egui::Id::unique("selftest_save_as")));
+        let click = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        let Some(id) = self.s.selected_instance else { return };
+        match (step, btn) {
+            (0, _) => {
+                let Some(fx) = self.s.find_mut(id).and_then(|i| i.effects.first_mut()) else { return };
+                for p in fx.params.iter_mut() {
+                    match (p.name.as_str(), &mut p.value) {
+                        ("size", ParamValue::Anim(a)) => {
+                            a[0].value = 30.0;
+                            a[0].lo = 20.0;
+                            a[0].hi = 60.0;
+                            a[0].mode = crate::state::PlayMode::Forward;
+                            a[0].loop_mode = crate::state::LoopMode::Bounce;
+                        }
+                        ("shape", ParamValue::Anim(a)) => a[0].value = 1.0,
+                        _ => {}
+                    }
+                }
+                fx.mix.mix_type = MixType::Add;
+                fx.set_mix(0.7);
+                eprintln!("selftest save as: effect {} set (size 20..60 bounce, shape 1, Add 70 %)", fx.path.display());
+            }
+            (2, Some(r)) => raw.events.push(egui::Event::PointerMoved(r.center())),
+            (3, Some(r)) => raw.events.push(click(r.center(), true)),
+            (4, Some(r)) => raw.events.push(click(r.center(), false)),
+            (8, _) => {
+                let name = self.save_as.as_ref().map(|s| s.name.clone());
+                eprintln!("selftest save as: dialog open = {}, name {:?} (expected \"fav-pixelate 2\")", self.save_as.is_some(), name);
+                raw.events.push(egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE });
+            }
+            (12, _) => {
+                let dest = dir.join("fav-pixelate 2.fs");
+                let h = std::fs::read_to_string(&dest).ok().and_then(|s| isf::header(&s).ok());
+                let def = |n: &str| h.as_ref().and_then(|h| h["INPUTS"].as_array()?.iter().find(|i| i["NAME"] == n).map(|i| i["DEFAULT"].clone()));
+                let vp = h.as_ref().map(|h| h["VIDEOPING"].clone()).unwrap_or_default();
+                let path_now = self.s.find(id).and_then(|i| i.effects.first()).map(|f| f.path.clone());
+                eprintln!(
+                    "selftest save as: dialog closed = {}, file {} = {}, DEFAULT size {:?} shape {:?} (expected the value at that moment, 20..60, and 1), anim size lo/hi {:?}/{:?}, mix {:?}, from {:?}",
+                    self.save_as.is_none(),
+                    dest.display(),
+                    dest.exists(),
+                    def("size"),
+                    def("shape"),
+                    vp["anim"]["size"][0]["lo"],
+                    vp["anim"]["size"][0]["hi"],
+                    vp["mix"]["mix_type"],
+                    vp["from"]
+                );
+                eprintln!("selftest save as: the effect now uses {:?} (expected the copy), status {:?}", path_now, self.status);
+                // the copy added again: the same look
+                self.add_effect(Owner::Instance(id), &dest);
+            }
+            (20, _) => {
+                let shader_err = self.r.as_ref().and_then(|r| r.shader_error(&dir.join("fav-pixelate 2.fs")).map(|e| e.to_string()));
+                if let Some(fx2) = self.s.find(id).and_then(|i| i.effects.last()) {
+                    let a = fx2.params.iter().find(|p| p.name == "size").and_then(|p| if let ParamValue::Anim(a) = &p.value { Some(a[0].clone()) } else { None });
+                    eprintln!(
+                        "selftest save as: added again: size {:?} (expected 20..60 Forward Bounce), mix {:?} {:.2} (expected Add 0.70), compile error {:?} (expected None)",
+                        a.map(|a| (a.value, a.lo, a.hi, a.mode, a.loop_mode)),
+                        fx2.mix.mix_type,
+                        fx2.mix_anim.as_ref().map(|m| m.value).unwrap_or(fx2.mix.amount),
+                        shader_err
+                    );
+                }
+            }
+            _ => {}
+        }
     }
 
     /// VIDEOPING_SELFTEST_FAV: real clicks on the stars of the clip effect (a copy of pixelate in
@@ -4097,10 +4388,12 @@ impl App {
             let mut files: Vec<_> = std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|e| e.path()).collect();
             files.sort();
             for f in files.iter().filter(|f| f.extension().is_some_and(|e| e == "fs")) {
+                let t0 = Instant::now();
                 r.shader_info(gl, f);
+                let ms = t0.elapsed().as_secs_f32() * 1000.0;
                 match r.shader_error(f) {
                     Some(e) => eprintln!("selftest shader FAIL {}: {e}", f.display()),
-                    None => eprintln!("selftest shader ok   {}", f.display()),
+                    None => eprintln!("selftest shader ok   {} ({ms:.1} ms to compile)", f.display()),
                 }
             }
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -4585,6 +4878,19 @@ impl App {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn next_name_counts_on() {
+        let none = |_: &str| false;
+        assert_eq!(super::next_name("pixelate", none), "pixelate 2");
+        assert_eq!(super::next_name("pixelate 2", none), "pixelate 3");
+        assert_eq!(super::next_name("pixelate 9", none), "pixelate 10");
+        assert_eq!(super::next_name("pixelate 3", |n| n == "pixelate 4" || n == "pixelate 5"), "pixelate 6");
+        assert_eq!(super::next_name("pixelate", |n| n == "pixelate 2"), "pixelate 3");
+        // not a number at the end: counts from 2
+        assert_eq!(super::next_name("trails v2", none), "trails v2 2");
+        assert_eq!(super::next_name("2", none), "2 2");
+    }
+
     use super::*;
 
     #[test]

@@ -214,6 +214,18 @@ fn spans(json: &str) -> Result<Spans, String> {
 /// VIDEOPING key when nothing else is in it). Checked: the header is the old one with exactly
 /// this change.
 pub fn with_favorites(src: &str, favs: &[String]) -> Result<String, String> {
+    with_videoping(src, |m| {
+        if favs.is_empty() {
+            m.remove("favorites");
+        } else {
+            m.insert("favorites".into(), Value::from(favs.to_vec()));
+        }
+    })
+}
+
+/// The shader text with its VIDEOPING object changed by `edit` (written on one line; removed when
+/// it ends up empty). Only that key's text changes; checked against the parsed result.
+pub fn with_videoping(src: &str, edit: impl FnOnce(&mut serde_json::Map<String, Value>)) -> Result<String, String> {
     let start = src.find("/*").ok_or("no ISF header")? + 2;
     let end = src[start..].find("*/").ok_or("ISF header not closed")? + start;
     let json = &src[start..end];
@@ -222,11 +234,7 @@ pub fn with_favorites(src: &str, favs: &[String]) -> Result<String, String> {
     // the new value of VIDEOPING
     let mut vp = old.get("VIDEOPING").cloned().filter(|v| v.is_object()).unwrap_or_else(|| Value::Object(Default::default()));
     let m = vp.as_object_mut().expect("object");
-    if favs.is_empty() {
-        m.remove("favorites");
-    } else {
-        m.insert("favorites".into(), Value::from(favs.to_vec()));
-    }
+    edit(m);
     let keep = !m.is_empty();
     let vp_text = format!("\"VIDEOPING\": {}", serde_json::to_string(&vp).map_err(|e| e.to_string())?);
     let new_json = match (sp.key, keep) {

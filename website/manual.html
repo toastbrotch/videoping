@@ -473,6 +473,14 @@ change the same settings.</p>
     videopings (other ISF programs ignore them). A shader that cannot be changed (the installed shader
     pack) keeps its stars in <code>~/.config/videoping/favorites.json</code> instead. MIDI mappings and
     the ai are not affected.</li>
+  <li><b>save as…</b> (on an effect, and next to "generator"): you like how it looks right now? This
+    saves a copy of the shader with the current values as its defaults, plus how its parameters are
+    animated and, for an effect, its mix (mix type, amount, R G B). Give it a name: videoping proposes
+    "pixelate 2", and for a copy that already ends in a number the next free one ("pixelate 2" →
+    "pixelate 3"). It goes next to the original (or, when that folder cannot be written, into your first finder folder that can; you can
+    type another folder). The effect or generator then uses the copy: nothing visibly changes, and your
+    MIDI controls keep working. Added again later from the finder, the copy brings back the same look.
+    Other ISF programs open it too, with the saved values (without the animations).</li>
 </ul>
 
 <!-- ================================================================== -->

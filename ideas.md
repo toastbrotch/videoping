@@ -17,25 +17,19 @@ Collected here so nothing discussed gets lost. When one is picked up, it moves i
 - no typing on midi: prepare several text instances in slots and launch them with pads
 - basic text shaders come with the shader pack
 
-## bookmark a look
-- a button on an effect / generator: "bookmark" saves a copy of the shader as a new ISF file, with the current
-  values burned in as the DEFAULTs; the look is frozen exactly as it is (fixes to the original are not wanted)
-- the videoping state goes into the header under the host key `VIDEOPING` (isf-extensions.md), e.g. `"VIDEOPING": { "from": "effects/pixelate.fs",
-  "saved": "…", "anim": { "<input>": { mode, lo, hi, speed, loop, sync } }, "bpm": 128, "transport": { speed,
-  loop } }`; other ISF hosts ignore the key (they play the burned-in values), videoping restores the animations
-  and the transport; fallback if a host is strict about unknown keys: the same json in a second
-  `/* videoping … */` comment after the header (a plain GLSL comment)
-- bpm is global: loading a bookmark does not change the running tempo; it shows the saved bpm, bpm-synced
-  animations follow the current tempo
-- saved next to the original (or in a bookmarks folder), named after it ("pixelate - dots.fs"); "based on x.fs"
-  in the DESCRIPTION; a copy of the .md doc with the new defaults
-- a copy starts with no saved settings and no midi mapping (it is a new file)
-- discussed alternative: a parameter set per shader (preset file, small, gets the shader's fixes, works only in
-  videoping); the maker prefers the copy: a liked look should stay exactly as it is
-
-## favorite parameters in the mixer
-- the favorites (built, features.md "favorite parameters") of what is live, shown compactly in the mixer under
-  each layer: play without leaving the output column
+## the mixer: what a layer shows besides its mix (to be decided)
+- today it is uneven: a clip layer shows its timeline and transport row (features.md, from clip-mixer.gif), a
+  generator or NDI layer shows nothing besides the mix; everything else is one click away (prepare detail).
+  The maker: keep it for now, decide later
+- options:
+  1. keep it: the timeline is a clip's live control (position, time left, scrub / cue); generators have nothing
+     like it
+  2. no timeline in the mixer: every layer only its mix controls, compact and even; loses the at-a-glance
+     position of live clips
+  3. every layer shows its source's live controls: a clip its timeline, a generator its favorite parameters
+     (built, features.md "favorite parameters"); without favorites nothing, as today. Open: only the source's
+     favorites or also its effects' (start: the source); a cap per layer (e.g. 3 rows, the rest under "more")
+     so three layers fit; whether a clip's timeline can be "unstarred" too
 
 ## finder
 - "in use" marker (files in the grid / live), clip thumbnails, recently used (see "finder")

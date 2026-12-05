@@ -5,7 +5,8 @@
 //! uniforms are declared, the IMG_* macros are defined and the GLSL 1.x keywords
 //! (gl_FragColor, varying, texture2D) are mapped to their 3.30 equivalents.
 
-use crate::state::{AnimParam, Param, ParamValue};
+use crate::state::{AnimParam, Mix, Param, ParamValue};
+use std::collections::HashMap;
 use serde_json::Value;
 use std::path::Path;
 
@@ -39,6 +40,30 @@ pub struct IsfInfo {
     pub inputs: Vec<Input>,
     pub passes: Vec<Pass>,
     pub is_effect: bool,
+    /// a saved look (features.md "save as"): how its inputs were animated and, for an effect, its
+    /// mix, from the header's VIDEOPING key; applied when it is added (default_params)
+    pub look: Look,
+}
+
+/// The videoping state of a shader saved with "save as" (isf-extensions.md, VIDEOPING).
+#[derive(Clone, Debug, Default)]
+pub struct Look {
+    /// input NAME -> its animation (2 channels for point2D)
+    pub anim: HashMap<String, Vec<AnimParam>>,
+    pub mix: Option<Mix>,
+    pub mix_anim: Option<AnimParam>,
+}
+
+impl Look {
+    fn from_header(h: &Value) -> Look {
+        let vp = h.get("VIDEOPING");
+        let get = |k: &str| vp.and_then(|v| v.get(k)).cloned();
+        Look {
+            anim: get("anim").and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default(),
+            mix: get("mix").and_then(|v| serde_json::from_value(v).ok()),
+            mix_anim: get("mix_anim").and_then(|v| serde_json::from_value(v).ok()),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -182,6 +207,7 @@ pub fn parse_info(path: &Path) -> Result<(IsfInfo, String), String> {
         inputs,
         passes,
         is_effect,
+        look: Look::from_header(&h),
     };
     Ok((info, body))
 }
@@ -203,17 +229,29 @@ pub fn default_params(info: &IsfInfo) -> Vec<Param> {
     info.inputs
         .iter()
         .filter_map(|i| {
+            // a saved look: its animation (range, play mode, speed), inside the input's limits
+            let saved = |k: usize, a: AnimParam| match info.look.anim.get(&i.name).and_then(|v| v.get(k)) {
+                Some(s) => {
+                    let (min, max) = (a.lo.min(a.hi), a.lo.max(a.hi));
+                    let mut s = s.clone();
+                    s.lo = s.lo.clamp(min, max);
+                    s.hi = s.hi.clamp(min, max);
+                    s.value = a.value;
+                    s
+                }
+                None => a,
+            };
             let value = match &i.kind {
-                InputKind::Float { min, max, default } => ParamValue::Anim(vec![AnimParam::new(*default, *min, *max)]),
+                InputKind::Float { min, max, default } => ParamValue::Anim(vec![saved(0, AnimParam::new(*default, *min, *max))]),
                 InputKind::Long { min, max, default, .. } => {
-                    ParamValue::Anim(vec![AnimParam::new(*default, *min, *max)])
+                    ParamValue::Anim(vec![saved(0, AnimParam::new(*default, *min, *max))])
                 }
                 InputKind::Bool { default } => ParamValue::Bool(*default),
                 InputKind::Event => ParamValue::Bool(false),
                 InputKind::Color { default } => ParamValue::Color(*default),
                 InputKind::Point2D { min, max, default } => ParamValue::Anim(vec![
-                    AnimParam::new(default[0], min[0], max[0]),
-                    AnimParam::new(default[1], min[1], max[1]),
+                    saved(0, AnimParam::new(default[0], min[0], max[0])),
+                    saved(1, AnimParam::new(default[1], min[1], max[1])),
                 ]),
                 InputKind::Image | InputKind::Audio => return None,
             };

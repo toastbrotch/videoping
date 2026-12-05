@@ -557,6 +557,35 @@ earlier idea, decided 2026-11-21:
 - MCP frame source "editor" (Claude Code can look at the editor preview too)
 - self-test: VIDEOPING_SELFTEST_EDIT=<.fs> (error typed in → mapped line, fixed, file untouched); + VIDEOPING_SELFTEST_AI=<mock> = the editor's ai against a mock (get, broken set, fixed set, look)
 
+## save as (a look as its own shader) — decided + built 2026-12-05
+- "save as…" on every effect (header, after ✎) and next to "generator" in the prepare detail: a copy of the shader
+  with the current state; named "save as" (the maker: "it simply is more a save as", the same words as the editor),
+  not "bookmark"; the idea was "bookmark a look"
+- the copy: the current values as the DEFAULTs (other ISF hosts play the look without animation); the DESCRIPTION
+  gets "Saved look of <original>.fs." (a copy of a copy replaces that note); under VIDEOPING (isf-extensions.md):
+  from, saved (date, time), bpm (shown only: loading never changes the running tempo), anim (only the animated
+  inputs: range, play mode, loop, speed), for an effect mix / mix_anim; the favorites come along (also those kept
+  in the config for a read-only original); the docs come along (they are in the header); numbers rounded to 4
+  decimals; the header text is edited in place (only the DEFAULTs, the DESCRIPTION and the one VIDEOPING line
+  change) and checked against the parsed result; the code is never touched
+- the look is frozen: fixes to the original are not wanted (the maker: "when i liked a look, i like it exactly
+  how it is in this very moment")
+- where: next to the original (the maker's choice); when that folder cannot be written (installed pack), the
+  first finder folder that can, else ~/videoping-shaders; the dialog has the folder as a text field; a folder
+  that is not in the finder is added; the name is "<original> 2", and a name that already ends in a number counts on ("pixelate 2" -> "pixelate 3"; the first free one); an existing file is
+  never overwritten
+- afterwards the effect / generator uses the copy (the maker: yes, if it has no other impact). Checked: feedback
+  buffers and time belong to the effect (its uid) and are found by target name, so they go on; control / midi
+  addresses go by position and parameter name, so mapped controls keep working; the values are the same, so
+  nothing visibly changes. The one cost: the copy is compiled once: measured on NVIDIA median 1 ms (effects) /
+  2.5 ms (generators), slowest composite video glitch 20 ms, lidar scan 12 ms, synthwave 10 ms (one dropped
+  frame at 60 fps for those, at the moment of saving). A generator instance is renamed to the copy when it had
+  the original's name. Undo switches back to the original (the file stays)
+- added again later (finder, MCP): default_params restores the animations (clamped to the input's range), a new
+  effect its mix; a right click on a parameter resets it to the copy's look
+- self-test VIDEOPING_SELFTEST_SAVEAS (real click, Enter): DEFAULTs, VIDEOPING data, the switch, the copy added
+  again with the same animation and mix, compiles
+
 ## favorite parameters — decided + built 2026-12-05
 - fast access to the parameters one plays often: a ☆ in front of a parameter name (in the label column), shown
   only while the name or the star is hovered (the maker: "only on hover as we do in the finder"); a favorite's
@@ -592,7 +621,7 @@ earlier idea, decided 2026-11-21:
     accepted too); without the title (file name), the license (CREDIT), ranges / defaults (built from the inputs)
   - `DESCRIPTION` in each input (not a top-level PARAMETERS map: everything about an input in one place, no names
     written twice; ISF grew the same way with LABELS / IDENTITY): plain text, what the slider does
-  - host-specific data later under one key named after the host: `VIDEOPING` (favorites, a bookmarked look)
+  - host-specific data later under one key named after the host: `VIDEOPING` (favorites, a look saved with "save as")
 - the "?" window: the intro of DOC (up to its first heading, else DESCRIPTION), the warning, the slider table built
   from the inputs (label, range, default, description), the rest of DOC; title = the file name ("optical feedback
   keyer"); tooltips and ⚠ as before; any downloaded ISF with a DESCRIPTION gets the hover text and the "?" too

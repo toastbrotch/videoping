@@ -72,7 +72,11 @@ clean. videoping reserves `VIDEOPING` for its own things:
 - `"VIDEOPING": { "favorites": ["pixelSize", "shape"] }`: the inputs (by NAME) the user starred; videoping
   shows them first and folds the others away. Written by videoping when the user clicks a star (only this
   key changes; the rest of the file stays as it is).
-- later (idea): the animation state of a bookmarked look.
+- written by "save as" (a copy of a shader with the current values as its DEFAULTs, which other hosts
+  use): `"from"` (the original's file name), `"saved"` (date and time), `"bpm"` (the tempo then; shown
+  only, never set), `"anim"` (input NAME -> how it was animated: range, play mode, loop, speed; only the
+  animated ones), and for an effect `"mix"` / `"mix_anim"` (mix type, amount, R G B). videoping restores
+  them when the shader is added.
 
 ## Compatibility
 

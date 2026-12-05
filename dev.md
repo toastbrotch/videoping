@@ -103,7 +103,8 @@ Useful env vars:
 | `VIDEOPING_SELFTEST_AI_PROMPT=<text>` | with `_EDIT` (and `_TAB=shader`, a long `_STAY`, no `_AI`): the editor's ai **for real** (key from `ANTHROPIC_API_KEY`, costs API usage): sends the prompt at 1.5 s, waits for the whole turn, prints time, effort, rounds, tokens and whether it compiles, writes the editor text to `<dir>/ai-result.fs`, quits; `VIDEOPING_SELFTEST_AI_EFFORT=low|medium|high` overrides the effort |
 | `VIDEOPING_SELFTEST_EDIT=<.fs>` | open it in the shader editor (with `VIDEOPING_SELFTEST_TAB=shader` for the screenshot); at 1.5 s an error is typed in, at 2.5 s the mapped error line is printed (and that the file on disk is unchanged), then fixed. With `VIDEOPING_SELFTEST_AI=<url>` the editor's ai runs against a mock instead (`scripts/ai-mock-shader.py <port> <log>`: get_shader, a broken set_shader, a fixed one + look) |
 | `VIDEOPING_SELFTEST_DOC=<effect .fs>` | that effect first on the clip (slot 9), its documentation window ("?") open (screenshot of the shader docs) |
-| `VIDEOPING_SELFTEST_SHADERS=<folder>` | compile every `.fs` in that folder on the GPU, print ok / FAIL per file, quit |
+| `VIDEOPING_SELFTEST_SHADERS=<folder>` | compile every `.fs` in that folder on the GPU, print ok (with the compile time) / FAIL per file, quit |
+| `VIDEOPING_SELFTEST_SAVEAS=1` | the clip effect is a copy of pixelate in the self-test folder; it gets an animated size (20..60 bounce), shape 1 and an Add mix at 70 %; real click on "save as…", Enter; prints the copy's DEFAULTs and VIDEOPING data, that the effect uses the copy, and the copy added again (same animation and mix, compiles); use `VIDEOPING_SELFTEST_STAY=9` |
 | `VIDEOPING_SELFTEST_FPS=25` | self-test with this output frame rate; prints the measured video and ui fps (from second 2 on) |
 | `VIDEOPING_SELFTEST_FX=1` | instead of the default input script: drags the first clip effect by its "≡" handle onto the output effects and prints the effect counts before / after |
 | `VIDEOPING_SELFTEST_NDI=1` | self-test also sends NDI and receives its own output as NDI input (slot 17, selected) |
@@ -209,7 +210,8 @@ src/
   mapping_tab.rs the tab "mapping": preset bar, slice / mask list, input + output views with handles
   shader_editor.rs the tab "shader editor": work copy + live preview, error line mapping, highlighting, the ai tools
   shader_doc.rs a shader's documentation (ISF header keys, or an .md next to it): summary, parameter descriptions, warnings, view text
-  favorites.rs  favorite parameters: in the header (VIDEOPING.favorites, edited in place) or the config for read-only files
+  favorites.rs  favorite parameters: in the header (VIDEOPING.favorites, edited in place) or the config for read-only files; with_videoping (edit the VIDEOPING key in place)
+  look.rs       "save as": the copy of a shader with the current values as DEFAULTs and the animations / mix under VIDEOPING (header edited in place, checked)
   meter.rs     resource meters (GPU timer queries, VRAM bookkeeping, process CPU / RAM)
   record.rs    REC: NV12 frames -> hardware H.264 -> crash-safe mp4
 ```
