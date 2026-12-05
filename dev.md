@@ -73,6 +73,7 @@ Useful env vars:
 | `VIDEOPING_SELFTEST_CLIP=<mp4>` | clip for the self-test (default `<dir>/testclip.mp4`) |
 | `VIDEOPING_PACK=<dir>` | where the shader pack is (default: `<exe>/../share/videoping/isf-pack`, the repository when run from `target/`, `./isf-pack`); a new session puts it into the finder |
 | `VIDEOPING_SELFTEST_EFFECT=<fs>` | first (open) clip effect of the self-test (default `isf-pack/effects/color-adjust.fs`) |
+| `VIDEOPING_SELFTEST_FAV=1` | the clip effect is a copy of pixelate in the self-test folder; real clicks on its stars: star "Shape" (prints the header's favorites, that the others folded away, 0 hot reloads after 3 s), make the file read-only and unstar (header unchanged, the config in the self-test folder has `[]`), then a real code change (1 hot reload); quits after ~12 s with `VIDEOPING_SELFTEST_STAY=12` |
 | `VIDEOPING_SELFTEST_RESET=1` | change the first parameter of the first clip effect, right click its row, print value before / after (expected: default) |
 | `VIDEOPING_SELFTEST_NOMETERS=1` | self-test with the resource meters off (overhead comparison: `time` both runs); with meters on, the self-test prints the meter of each instance |
 | `VIDEOPING_SELFTEST_REC=<seconds>` | record from 1.5 s to the given time (default 4) into the self-test folder (without it the recording folder is the default and nothing is recorded); the self-test stays open until then; check the file with `cargo run --release --example transport_test -- <file>` |
@@ -207,7 +208,8 @@ src/
   mapping.rs   projection mapping: slices, masks, presets (config folder), corner-pin homography
   mapping_tab.rs the tab "mapping": preset bar, slice / mask list, input + output views with handles
   shader_editor.rs the tab "shader editor": work copy + live preview, error line mapping, highlighting, the ai tools
-  shader_doc.rs the .md next to a shader: summary, parameter descriptions, warnings, view text
+  shader_doc.rs a shader's documentation (ISF header keys, or an .md next to it): summary, parameter descriptions, warnings, view text
+  favorites.rs  favorite parameters: in the header (VIDEOPING.favorites, edited in place) or the config for read-only files
   meter.rs     resource meters (GPU timer queries, VRAM bookkeeping, process CPU / RAM)
   record.rs    REC: NV12 frames -> hardware H.264 -> crash-safe mp4
 ```

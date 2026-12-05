@@ -27,7 +27,13 @@ pub struct Shader {
     bool_as_float: bool,
     pub error: Option<String>,
     mtime: Option<SystemTime>,
+    /// isf::compile_key of the file: a change of only the favorites needs no recompile
+    key: u64,
     checked: Instant,
+}
+
+fn file_key(p: &Path) -> u64 {
+    std::fs::read_to_string(p).map(|t| isf::compile_key(&t)).unwrap_or(0)
 }
 
 fn mtime(p: &Path) -> Option<SystemTime> {
@@ -37,6 +43,7 @@ fn mtime(p: &Path) -> Option<SystemTime> {
 impl Shader {
     fn load(gl: &Gl, path: &Path) -> Shader {
         let mt = mtime(path);
+        let key = file_key(path);
         let built = isf::parse_info(path).and_then(|(info, body)| {
             let custom_vs = isf::custom_vertex(path);
             let compile = |bool_as_float| {
@@ -65,6 +72,7 @@ impl Shader {
                 bool_as_float,
                 error: None,
                 mtime: mt,
+                key,
                 checked: Instant::now(),
             },
             Err(e) => {
@@ -75,6 +83,7 @@ impl Shader {
                     bool_as_float: false,
                     error: Some(e),
                     mtime: mt,
+                    key,
                     checked: Instant::now(),
                 }
             }
@@ -175,6 +184,8 @@ pub struct ClipStatus {
 
 pub struct Renderer {
     pub b: Builtins,
+    /// how often a loaded shader was compiled again because its file changed (self-test)
+    pub hot_reloads: u32,
     /// instances shown in a big preview (prepare detail, finder, shader editor): they get a full
     /// size view over a checkerboard; set by the app every frame
     pub view_ids: Vec<u64>,
@@ -228,6 +239,7 @@ impl Renderer {
             w,
             h,
             shaders: HashMap::new(),
+            hot_reloads: 0,
             insts: HashMap::new(),
             fx_states: HashMap::new(),
             black: Target::new(gl, 4, 4),
@@ -355,13 +367,22 @@ impl Renderer {
             Some(s) => {
                 if s.checked.elapsed().as_millis() > 1000 {
                     s.checked = Instant::now();
-                    mtime(path) != s.mtime
+                    let mt = mtime(path);
+                    // changed, unless only the favorites in the header did (no recompile, no
+                    // reset of feedback buffers while it plays)
+                    if mt != s.mtime && file_key(path) == s.key {
+                        s.mtime = mt;
+                    }
+                    mt != s.mtime
                 } else {
                     false
                 }
             }
         };
         if reload {
+            if self.shaders.contains_key(path) {
+                self.hot_reloads += 1;
+            }
             if let Some(old) = self.shaders.remove(path) {
                 if let Some(p) = old.prog {
                     p.delete(gl);

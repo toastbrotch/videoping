@@ -784,10 +784,10 @@ impl App {
                 if let (Some(info), Some(inst)) = (&info, self.shed.inst.as_mut()) {
                     let doc = self.docs.get(self.shed.path.as_deref().unwrap_or(Path::new("")));
                     match &mut inst.source {
-                        SourceKind::Generator { params, .. } if !info.is_effect => params_ui(ui, info, params, doc.as_deref(), "shed"),
+                        SourceKind::Generator { params, .. } if !info.is_effect => { params_ui(ui, info, params, doc.as_deref(), None, "shed"); }
                         _ => {
                             if let Some(fx) = inst.effects.last_mut() {
-                                params_ui(ui, info, &mut fx.params, doc.as_deref(), "shed");
+                                params_ui(ui, info, &mut fx.params, doc.as_deref(), None, "shed");
                             }
                         }
                     }

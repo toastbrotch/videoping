@@ -557,6 +557,31 @@ earlier idea, decided 2026-11-21:
 - MCP frame source "editor" (Claude Code can look at the editor preview too)
 - self-test: VIDEOPING_SELFTEST_EDIT=<.fs> (error typed in → mapped line, fixed, file untouched); + VIDEOPING_SELFTEST_AI=<mock> = the editor's ai against a mock (get, broken set, fixed set, look)
 
+## favorite parameters — decided + built 2026-12-05
+- fast access to the parameters one plays often: a ☆ in front of a parameter name (in the label column), shown
+  only while the name or the star is hovered (the maker: "only on hover as we do in the finder"); a favorite's
+  plum ★ always shows; the star's space is always reserved, so names do not move
+- starred parameters come first (in the shader's order); the others fold away under "other parameters (N)"
+  (closed by default, its state per effect / generator in the ui memory); without favorites nothing changes
+- no reordering (the maker: not important; the order of the file stays)
+- stored by input NAME in the shader's header: `"VIDEOPING": { "favorites": [...] }` (isf-extensions.md), so they
+  travel with the file; the header text is edited in place (only this key, checked: the old header with exactly
+  this change; other VIDEOPING data stays; the key goes when the list is empty); written as a new file renamed
+  over the old one (the renderer never reads half a file), with the old permissions
+- a file that cannot be written (read-only, e.g. the installed pack in /usr/share; a folder without write
+  access) -> `~/.config/videoping/favorites.json` by path (the maker chose this over "save a copy"); an entry
+  there wins over the header (also an empty one, so a read-only shader with stars in its header can be
+  changed) and is removed once the header could be written; the status line says where they went
+- no recompile: the renderer compares isf::compile_key (header without VIDEOPING + body) when the file's time
+  changes, so a star never recompiles a playing shader or resets its feedback buffers
+- renamed inputs (the maker asked): a changed LABEL changes nothing; a changed NAME makes it a normal parameter
+  again (as saved values and midi mappings, which also go by NAME); the next star click drops names the shader
+  no longer has
+- not in the shader editor's preview (it works on a temporary copy); only the view changes: control addresses,
+  /sel/param/#n numbering, midi and the ai stay as they are
+- self-test VIDEOPING_SELFTEST_FAV (real clicks on a copy of pixelate): header ["shape"], the others folded, 0 hot
+  reloads after 3 s; read-only + unstar -> config `[]`, header unchanged; a code change -> 1 hot reload
+
 ## shader documentation in the ISF header — decided + built 2026-12-05
 - the documentation lives in the shader's header, not in an .md next to it (the maker: "get rid of the md file";
   one file to share, the .md got lost; no double bookkeeping of the slider table): isf-extensions.md, a proposal

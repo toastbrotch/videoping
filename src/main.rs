@@ -12,6 +12,7 @@ mod midi;
 mod ndi;
 mod record;
 mod render;
+mod favorites;
 mod shader_doc;
 mod state;
 mod undo;

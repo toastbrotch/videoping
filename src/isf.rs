@@ -61,6 +61,24 @@ pub fn header(src: &str) -> Result<Value, String> {
     split(src).map(|(v, _)| v)
 }
 
+/// What the compiled program depends on: the header without videoping's own key (favorites,
+/// isf-extensions.md) and the GLSL body. The renderer recompiles only when this changes.
+pub fn compile_key(src: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    match split(src) {
+        Ok((mut v, body)) => {
+            if let Some(o) = v.as_object_mut() {
+                o.remove("VIDEOPING");
+            }
+            v.to_string().hash(&mut h);
+            body.hash(&mut h);
+        }
+        Err(_) => src.hash(&mut h),
+    }
+    h.finish()
+}
+
 /// Split an ISF file into its JSON header and the GLSL body.
 fn split(src: &str) -> Result<(Value, String), String> {
     let start = src.find("/*").ok_or("no ISF header (/* ... */)")?;

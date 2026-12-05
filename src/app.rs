@@ -124,6 +124,7 @@ pub struct App {
     prepare_div: u32,
     /// the .md docs next to the shaders (features.md "shader documentation")
     docs: crate::shader_doc::Docs,
+    favs: crate::favorites::Favorites,
     /// shaders whose doc window is open
     doc_windows: Vec<PathBuf>,
     md_cache: egui_commonmark::CommonMarkCache,
@@ -461,6 +462,7 @@ impl App {
             inst_clock: HashMap::new(),
             prepare_div: 2,
             docs: Default::default(),
+            favs: Default::default(),
             doc_windows: std::env::var("VIDEOPING_SELFTEST_DOC").ok().filter(|_| std::env::var_os("VIDEOPING_SELFTEST").is_some()).map(PathBuf::from).into_iter().collect(),
             md_cache: Default::default(),
             ai: Default::default(),
@@ -2078,6 +2080,7 @@ impl App {
         let ndi_status = self.r.as_ref().and_then(|r| r.ndi_status.get(&id).copied());
         let mut scrub = None;
         let mut open_doc: Option<PathBuf> = None;
+        let mut fav_toggle: Option<(PathBuf, String, Vec<String>)> = None;
         let infos = &self.infos;
         let r_ref = self.r.as_ref();
         if let Some(inst) = self.s.find_mut(id) {
@@ -2121,7 +2124,10 @@ impl App {
                         }
                     });
                     if let Some(info) = infos.get(path) {
-                        params_ui(ui, info, params, doc.as_deref(), ("gen", id));
+                        let favs = self.favs.get(path);
+                        if let Some(name) = params_ui(ui, info, params, doc.as_deref(), Some(&favs), ("gen", id)) {
+                            fav_toggle = Some((path.clone(), name, input_names(info)));
+                        }
                     }
                 }
             }
@@ -2133,6 +2139,9 @@ impl App {
         }
         if let Some(p) = open_doc {
             self.open_doc(p);
+        }
+        if let Some((p, name, names)) = fav_toggle {
+            self.toggle_favorite(&p, &name, &names);
         }
         ui.add_space(4.0);
         self.effect_stack(ui, Owner::Instance(id));
@@ -2150,6 +2159,8 @@ impl App {
         let fx_paths: Vec<PathBuf> = self.effects_mut(owner).map(|v| v.iter().map(|e| e.path.clone()).collect()).unwrap_or_default();
         let shader_errors: Vec<Option<String>> = fx_paths.iter().map(|p| self.r.as_ref().and_then(|r| r.shader_error(p)).map(|s| s.to_string())).collect();
         let fx_docs: Vec<Option<std::rc::Rc<crate::shader_doc::Doc>>> = fx_paths.iter().map(|p| self.docs.get(p)).collect();
+        let fx_favs: Vec<Vec<String>> = fx_paths.iter().map(|p| self.favs.get(p)).collect();
+        let mut fav_toggle: Option<(PathBuf, String, Vec<String>)> = None;
         let mut open_doc: Option<PathBuf> = None;
         let mut edit: Option<PathBuf> = None;
         // resource meter per effect: (level, tooltip), None when not rendered
@@ -2270,7 +2281,10 @@ impl App {
                     widgets::effect_mix_controls(ui, fx, ("fxmix", fx.uid));
                     if fx.open {
                         if let Some(info) = infos.get(&fx.path) {
-                            params_ui(ui, info, &mut fx.params, fx_docs.get(i).and_then(|d| d.as_deref()), ("fxp", fx.uid));
+                            let favs = fx_favs.get(i).map(|f| f.as_slice()).unwrap_or(&[]);
+                            if let Some(name) = params_ui(ui, info, &mut fx.params, fx_docs.get(i).and_then(|d| d.as_deref()), Some(favs), ("fxp", fx.uid)) {
+                                fav_toggle = Some((fx.path.clone(), name, input_names(info)));
+                            }
                         }
                     }
                 });
@@ -2323,8 +2337,22 @@ impl App {
         if let Some(p) = open_doc {
             self.open_doc(p);
         }
+        if let Some((p, name, names)) = fav_toggle {
+            self.toggle_favorite(&p, &name, &names);
+        }
         if edit.is_some() {
             self.edit_request = edit;
+        }
+    }
+
+    /// Star / unstar a parameter of a shader (features.md "favorite parameters").
+    fn toggle_favorite(&mut self, shader: &Path, name: &str, inputs: &[String]) {
+        match self.favs.toggle(shader, name, inputs) {
+            Ok(crate::favorites::Stored::Header) => {}
+            Ok(crate::favorites::Stored::Config) => {
+                self.set_status(format!("{} cannot be changed: favorites kept in the config", isf::display_name(shader)));
+            }
+            Err(e) => self.set_status(format!("favorites: {e}")),
         }
     }
 
@@ -2877,68 +2905,112 @@ impl App {
 }
 
 /// Parameter ui: range slider + animation row per parameter.
-fn params_ui(ui: &mut Ui, info: &IsfInfo, params: &mut [Param], doc: Option<&crate::shader_doc::Doc>, salt: impl std::hash::Hash + Copy + std::fmt::Debug) {
-    for inp in &info.inputs {
-        let Some(p) = params.iter_mut().find(|p| p.name == inp.name) else { continue };
-        // hover text of the name: its line from the .md slider table
-        let tip = doc.and_then(|d| d.param(&inp.label, &inp.name));
-        let tip = tip.map(|t| format!("{}\n\n{t}", inp.label)).unwrap_or_else(|| inp.label.clone());
-        let row = ui.push_id((salt, &inp.name), |ui| match (&inp.kind, &mut p.value) {
-            (InputKind::Float { min, max, .. }, ParamValue::Anim(a)) => anim_ui(ui, &inp.label, &tip, &mut a[0], *min, *max, false),
-            (InputKind::Long { min, max, labels, .. }, ParamValue::Anim(a)) => {
-                if labels.is_empty() {
-                    anim_ui(ui, &inp.label, &tip, &mut a[0], *min, *max, true)
-                } else {
-                    // same layout as the sliders: name column, then the control
-                    single_row(ui, |ui| {
-                        param_label(ui, &inp.label, &tip);
-                        let cur = a[0].value.round() as i32;
-                        let opts: Vec<(i32, String, String)> = labels.iter().map(|(v, l)| (*v, l.clone(), String::new())).collect();
-                        if let Some(v) = widgets::choice_row(ui, &cur, &opts) {
-                            a[0].value = v as f32;
-                        }
-                    });
-                }
+/// The NAMEs of a shader's inputs, in their order.
+fn input_names(info: &IsfInfo) -> Vec<String> {
+    info.inputs.iter().map(|i| i.name.clone()).collect()
+}
+
+/// The parameters of a shader. `favs`: its favorite inputs (None: no stars, e.g. the shader
+/// editor); with at least one favorite they come first and the others fold away. Returns the
+/// NAME of a parameter whose star was clicked.
+fn params_ui(ui: &mut Ui, info: &IsfInfo, params: &mut [Param], doc: Option<&crate::shader_doc::Doc>, favs: Option<&[String]>, salt: impl std::hash::Hash + Copy + std::fmt::Debug) -> Option<String> {
+    let mut toggled = None;
+    let shown: Vec<&isf::Input> = info.inputs.iter().filter(|inp| params.iter().any(|p| p.name == inp.name)).collect();
+    let is_fav = |n: &str| favs.is_some_and(|f| f.iter().any(|x| x == n));
+    let star = |n: &str| favs.map(|_| is_fav(n));
+    if !shown.iter().any(|i| is_fav(&i.name)) {
+        for inp in &shown {
+            if param_row(ui, info, inp, params, doc, star(&inp.name), salt) {
+                toggled = Some(inp.name.clone());
             }
-            (InputKind::Point2D { min, max, .. }, ParamValue::Anim(a)) if a.len() == 2 => {
-                anim_ui(ui, &format!("{} x", inp.label), &tip, &mut a[0], min[0], max[0], false);
-                anim_ui(ui, &format!("{} y", inp.label), &tip, &mut a[1], min[1], max[1], false);
-            }
-            (InputKind::Bool { .. }, ParamValue::Bool(b)) => {
-                // same layout as the sliders: name column, then the control
-                single_row(ui, |ui| {
-                    param_label(ui, &inp.label, &tip);
-                    widgets::check(ui, b, ACCENT);
-                });
-            }
-            (InputKind::Event, ParamValue::Bool(b)) => {
-                if ui.button(&inp.label).on_hover_text(&tip).clicked() {
-                    *b = true;
-                }
-            }
-            (InputKind::Color { .. }, ParamValue::Color(c)) => {
-                // same layout as the sliders: name column, then the control
-                single_row(ui, |ui| {
-                    param_label(ui, &inp.label, &tip);
-                    ui.color_edit_button_rgba_unmultiplied(c);
-                });
-            }
-            _ => {}
-        });
-        // right click on a parameter row (name or control): back to the default of the isf
-        // header, as freshly loaded (value, range limits, animation off)
-        if std::env::var_os("VIDEOPING_SELFTEST_RESET").is_some() {
-            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique(("selftest_param_row", &inp.name)), row.response.rect));
         }
-        // (rect_contains_pointer: not when a popup or dragged item lies on top of the row)
-        // on press, not on click: a click is not counted when the mouse moves a little or the
-        // button is held a bit longer
-        let right_click = ui.input(|i| i.pointer.button_pressed(egui::PointerButton::Secondary))
-            && ui.rect_contains_pointer(row.response.rect);
-        if right_click && let Some(d) = isf::default_params(info).into_iter().find(|d| d.name == inp.name) {
-            p.value = d.value;
+        return toggled;
+    }
+    for inp in shown.iter().filter(|i| is_fav(&i.name)) {
+        if param_row(ui, info, inp, params, doc, Some(true), salt) {
+            toggled = Some(inp.name.clone());
         }
     }
+    let rest: Vec<&&isf::Input> = shown.iter().filter(|i| !is_fav(&i.name)).collect();
+    if !rest.is_empty() {
+        ui.add_space(SINGLE_ROW_GAP);
+        egui::CollapsingHeader::new(egui::RichText::new(format!("other parameters ({})", rest.len())).weak())
+            .id_salt((salt, "other parameters"))
+            .default_open(false)
+            .show_unindented(ui, |ui| {
+                for inp in rest {
+                    if param_row(ui, info, inp, params, doc, Some(false), salt) {
+                        toggled = Some(inp.name.clone());
+                    }
+                }
+            });
+    }
+    toggled
+}
+
+/// One parameter row (name column with the star, then the control); true = the star was clicked.
+fn param_row(ui: &mut Ui, info: &IsfInfo, inp: &isf::Input, params: &mut [Param], doc: Option<&crate::shader_doc::Doc>, star: Option<bool>, salt: impl std::hash::Hash + Copy + std::fmt::Debug) -> bool {
+    let Some(p) = params.iter_mut().find(|p| p.name == inp.name) else { return false };
+    let mut starred = false;
+        // hover text of the name: its line from the .md slider table
+    let tip = doc.and_then(|d| d.param(&inp.label, &inp.name));
+    let tip = tip.map(|t| format!("{}\n\n{t}", inp.label)).unwrap_or_else(|| inp.label.clone());
+    let row = ui.push_id((salt, &inp.name), |ui| match (&inp.kind, &mut p.value) {
+        (InputKind::Float { min, max, .. }, ParamValue::Anim(a)) => starred |= anim_ui(ui, &inp.label, &tip, &mut a[0], *min, *max, false, star),
+        (InputKind::Long { min, max, labels, .. }, ParamValue::Anim(a)) => {
+            if labels.is_empty() {
+                starred |= anim_ui(ui, &inp.label, &tip, &mut a[0], *min, *max, true, star)
+            } else {
+                // same layout as the sliders: name column, then the control
+                single_row(ui, |ui| {
+                    starred |= param_label(ui, &inp.label, &tip, star);
+                    let cur = a[0].value.round() as i32;
+                    let opts: Vec<(i32, String, String)> = labels.iter().map(|(v, l)| (*v, l.clone(), String::new())).collect();
+                    if let Some(v) = widgets::choice_row(ui, &cur, &opts) {
+                        a[0].value = v as f32;
+                    }
+                });
+            }
+        }
+        (InputKind::Point2D { min, max, .. }, ParamValue::Anim(a)) if a.len() == 2 => {
+            starred |= anim_ui(ui, &format!("{} x", inp.label), &tip, &mut a[0], min[0], max[0], false, star);
+            anim_ui(ui, &format!("{} y", inp.label), &tip, &mut a[1], min[1], max[1], false, None);
+        }
+        (InputKind::Bool { .. }, ParamValue::Bool(b)) => {
+            // same layout as the sliders: name column, then the control
+            single_row(ui, |ui| {
+                starred |= param_label(ui, &inp.label, &tip, star);
+                widgets::check(ui, b, ACCENT);
+            });
+        }
+        (InputKind::Event, ParamValue::Bool(b)) => {
+            if ui.button(&inp.label).on_hover_text(&tip).clicked() {
+                *b = true;
+            }
+        }
+        (InputKind::Color { .. }, ParamValue::Color(c)) => {
+            // same layout as the sliders: name column, then the control
+            single_row(ui, |ui| {
+                starred |= param_label(ui, &inp.label, &tip, star);
+                ui.color_edit_button_rgba_unmultiplied(c);
+            });
+        }
+        _ => {}
+    });
+    // right click on a parameter row (name or control): back to the default of the isf
+    // header, as freshly loaded (value, range limits, animation off)
+    if std::env::var_os("VIDEOPING_SELFTEST_RESET").is_some() {
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique(("selftest_param_row", &inp.name)), row.response.rect));
+    }
+    // (rect_contains_pointer: not when a popup or dragged item lies on top of the row)
+    // on press, not on click: a click is not counted when the mouse moves a little or the
+    // button is held a bit longer
+    let right_click = ui.input(|i| i.pointer.button_pressed(egui::PointerButton::Secondary))
+        && ui.rect_contains_pointer(row.response.rect);
+    if right_click && let Some(d) = isf::default_params(info).into_iter().find(|d| d.name == inp.name) {
+        p.value = d.value;
+    }
+    starred
 }
 
 /// Width of the parameter label column.
@@ -2956,27 +3028,59 @@ fn single_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerResp
     r
 }
 
-fn anim_ui(ui: &mut Ui, label: &str, tip: &str, a: &mut AnimParam, min: f32, max: f32, integer: bool) {
+/// A slider parameter; true = its star was clicked.
+fn anim_ui(ui: &mut Ui, label: &str, tip: &str, a: &mut AnimParam, min: f32, max: f32, integer: bool, star: Option<bool>) -> bool {
     // the label column spans both rows (slider + play buttons): a name that wraps onto a second
     // line sits next to the play buttons instead of pushing them down
     ui.horizontal_top(|ui| {
-        param_label(ui, label, tip);
+        let starred = param_label(ui, label, tip, star);
         ui.vertical(|ui| {
             widgets::range_slider(ui, a, min, max, integer);
             widgets::transport_row(ui, &mut a.mode, &mut a.loop_mode, &mut a.speed, "/s");
         });
-    });
+        starred
+    })
+    .inner
 }
 
+/// Width of the star in front of a parameter name.
+const STAR_W: f32 = 14.0;
+
 /// Parameter label: left aligned, normal text size, wraps onto a second line if too long.
-fn param_label(ui: &mut Ui, label: &str, tip: &str) {
-    ui.allocate_ui_with_layout(vec2(PARAM_LABEL_W, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+/// `star`: Some(favorite?) draws ☆ / ★ in front of the name; returns whether it was clicked.
+fn param_label(ui: &mut Ui, label: &str, tip: &str, star: Option<bool>) -> bool {
+    let mut clicked = false;
+    ui.allocate_ui_with_layout(vec2(PARAM_LABEL_W, 0.0), egui::Layout::left_to_right(egui::Align::Min), |ui| {
         ui.set_width(PARAM_LABEL_W);
-        ui.add(egui::Label::new(egui::RichText::new(label).size(widgets::BTN_TEXT)).wrap()).on_hover_ui(|ui| {
-            ui.set_max_width(360.0);
-            ui.label(tip);
+        ui.spacing_mut().item_spacing.x = 2.0;
+        // the star: a favorite's ★ always, the ☆ only while the name or the star is hovered (as in
+        // the finder); its space is always there, so the names do not move
+        let star_r = star.map(|on| {
+            let (r, resp) = ui.allocate_exact_size(vec2(STAR_W, widgets::BTN_TEXT + 4.0), Sense::click());
+            if std::env::var_os("VIDEOPING_SELFTEST_FAV").is_some() {
+                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique(("selftest_star", label)), r));
+            }
+            (on, r, resp)
         });
+        let w = ui.available_width();
+        let name = ui
+            .allocate_ui_with_layout(vec2(w, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+                ui.set_width(w);
+                ui.add(egui::Label::new(egui::RichText::new(label).size(widgets::BTN_TEXT)).wrap()).on_hover_ui(|ui| {
+                    ui.set_max_width(360.0);
+                    ui.label(tip);
+                })
+            })
+            .inner;
+        if let Some((on, r, resp)) = star_r {
+            if on || resp.hovered() || name.hovered() {
+                let c = if on { ACCENT } else if resp.hovered() { Color32::from_gray(200) } else { Color32::from_gray(90) };
+                ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, if on { "★" } else { "☆" }, egui::FontId::proportional(13.0), c);
+            }
+            clicked = resp.on_hover_text(if on { "remove from the favorites" } else { "favorite: on top, the other parameters fold away" }).clicked();
+        }
     });
+    clicked
 }
 
 /// "?" (opens the shader's .md) and a grey ⚠ when it has a warning; true = "?" clicked.
@@ -3245,6 +3349,10 @@ impl eframe::App for App {
         }
         if std::env::var("VIDEOPING_SELFTEST_RESET").is_ok() {
             self.selftest_param_reset(ctx, raw);
+            return;
+        }
+        if std::env::var("VIDEOPING_SELFTEST_FAV").is_ok() {
+            self.selftest_favorites(ctx, raw);
             return;
         }
         let _ = ctx;
@@ -3529,6 +3637,14 @@ fn selftest_session(t: &SelfTest) -> Session {
     let fx_path = std::env::var("VIDEOPING_SELFTEST_EFFECT")
         .map(PathBuf::from)
         .unwrap_or_else(|_| root.join("isf-pack/effects/color-adjust.fs"));
+    // the favorites test stars a copy in the self-test folder (never the pack)
+    let fx_path = if std::env::var_os("VIDEOPING_SELFTEST_FAV").is_some() {
+        let copy = t.dir.join("fav-pixelate.fs");
+        let _ = std::fs::copy(root.join("isf-pack/effects/pixelate.fs"), &copy);
+        copy
+    } else {
+        fx_path
+    };
     let clip = std::env::var("VIDEOPING_SELFTEST_CLIP").map(PathBuf::from).unwrap_or_else(|_| t.dir.join("testclip.mp4"));
     let gen_info = isf::parse_info(&gen_path).expect("generator").0;
     let fx_info = isf::parse_info(&fx_path).expect("effect").0;
@@ -3661,6 +3777,74 @@ impl App {
             _ => {}
         }
         t.drag_step += 1;
+    }
+
+    /// VIDEOPING_SELFTEST_FAV: real clicks on the stars of the clip effect (a copy of pixelate in
+    /// the self-test folder): star "Shape" (-> into the header, the others fold away, no
+    /// recompile), then make the file read-only and unstar it (-> the config, the header stays).
+    fn selftest_favorites(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        let Some(t) = self.selftest.as_mut() else { return };
+        if t.start.elapsed().as_secs_f32() < 2.0 || t.drag_step > 400 {
+            return;
+        }
+        let file = t.dir.join("fav-pixelate.fs");
+        let star: Option<Rect> = ctx.data(|d| d.get_temp(egui::Id::unique(("selftest_star", "Shape"))));
+        let size_id = egui::Id::unique(("selftest_star", "Pixel size (px)"));
+        let btn = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        let header_favs = || std::fs::read_to_string(&file).ok().and_then(|s| isf::header(&s).ok()).and_then(|h| crate::favorites::from_header(&h));
+        let reloads = self.r.as_ref().map(|r| r.hot_reloads).unwrap_or(0);
+        let since = t.start.elapsed().as_secs_f32();
+        // steps advance one per frame; the waits are in seconds (the renderer checks files once a second)
+        let at = |s: f32| since >= s;
+        let step = t.drag_step;
+        let mut next = true;
+        match (step, star) {
+            (0, _) => eprintln!("selftest favorites: before: header {:?}, Pixel size star shown = {}", header_favs(), ctx.data(|d| d.get_temp::<Rect>(size_id)).is_some()),
+            (1, Some(r)) => raw.events.push(egui::Event::PointerMoved(r.center())),
+            (2, Some(r)) => raw.events.push(btn(r.center(), true)),
+            (3, Some(r)) => raw.events.push(btn(r.center(), false)),
+            (4, _) => ctx.data_mut(|d| d.remove::<Rect>(size_id)),
+            (5, _) => next = at(5.0),
+            (6, _) => {
+                eprintln!(
+                    "selftest favorites: Shape starred: header {:?} (expected [\"shape\"]), Pixel size folded away = {} (expected true), hot reloads after 3 s = {reloads} (expected 0)",
+                    header_favs(),
+                    ctx.data(|d| d.get_temp::<Rect>(size_id)).is_none()
+                );
+                if let Ok(m) = std::fs::metadata(&file) {
+                    let mut p = m.permissions();
+                    p.set_readonly(true);
+                    let _ = std::fs::set_permissions(&file, p);
+                }
+            }
+            (7, Some(r)) => raw.events.push(egui::Event::PointerMoved(r.center())),
+            (8, Some(r)) => raw.events.push(btn(r.center(), true)),
+            (9, Some(r)) => raw.events.push(btn(r.center(), false)),
+            (12, _) => {
+                let cfg = std::fs::read_to_string(t.dir.join("favorites.json")).unwrap_or_default();
+                let n = self.favs.get(&file).len();
+                eprintln!(
+                    "selftest favorites: read-only, Shape unstarred: header {:?} (expected unchanged [\"shape\"]), config {} (expected the path with []), favorites now {n} (expected 0), status {:?}",
+                    header_favs(),
+                    cfg.split_whitespace().collect::<Vec<_>>().join(" "),
+                    self.status
+                );
+                // writable again (as copied), then a real change of the code: that one recompiles
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let _ = std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644));
+                }
+                if let Ok(src) = std::fs::read_to_string(&file) {
+                    let _ = std::fs::write(&file, format!("{src}\n// changed by the self-test\n"));
+                }
+            }
+            (13, _) => next = at(9.0),
+            (14, _) => eprintln!("selftest favorites: after a change of the code: hot reloads = {reloads} (expected 1)"),
+            _ => {}
+        }
+        if next {
+            t.drag_step += 1;
+        }
     }
 
     /// VIDEOPING_SELFTEST_RESET: change the first parameter of the first clip effect, then

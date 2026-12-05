@@ -67,8 +67,12 @@ How videoping shows it (a suggestion, not part of the proposal):
 ## Host-specific data
 
 Data only one host understands goes under one key named after the host, so the generic keys stay
-clean. videoping reserves `VIDEOPING` for its own things (not used yet; ideas: favorite parameters,
-the animation state of a bookmarked look).
+clean. videoping reserves `VIDEOPING` for its own things:
+
+- `"VIDEOPING": { "favorites": ["pixelSize", "shape"] }`: the inputs (by NAME) the user starred; videoping
+  shows them first and folds the others away. Written by videoping when the user clicks a star (only this
+  key changes; the rest of the file stays as it is).
+- later (idea): the animation state of a bookmarked look.
 
 ## Compatibility
 

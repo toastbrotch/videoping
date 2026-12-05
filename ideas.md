@@ -33,23 +33,9 @@ Collected here so nothing discussed gets lost. When one is picked up, it moves i
 - discussed alternative: a parameter set per shader (preset file, small, gets the shader's fixes, works only in
   videoping); the maker prefers the copy: a liked look should stay exactly as it is
 
-## favorite parameters
-- fast access to the parameters one plays often
-- a star on a parameter row; starred ones in a block at the top of the effect / generator, the rest below,
-  foldable ("all parameters ▸"), so a shader with 15 sliders shows the 3 that are played
-- the folding and "all parameters" appear only when at least one parameter is a favorite; without favorites
-  everything stays as it is now
-- stored in the shader's header, so it travels with the file (shareable between videopings): the same
-  `"VIDEOPING"` key as a bookmarked look (see "bookmark a look"), e.g. `"VIDEOPING": { "favorites": ["pixelSize",
-  "gap"] }`, by input NAME; other ISF hosts ignore the key, nothing breaks there
-- open question: starring writes into the shader file: the user's own ISF files stay unchanged unless the user
-  does it (starring is such an action, like saving in the editor); a file that is not writable (the installed
-  pack in /usr/share) -> the star asks to save a copy, or is kept in the config for that path
-- reordering: not important (the order in the file stays; reordering inputs would break saved settings and midi
-  mappings anyway)
-- later: the favorites of what is live shown compactly in the mixer under each layer (play without leaving the
-  output column)
-- only the view changes: control addresses, midi and the ai stay as they are
+## favorite parameters in the mixer
+- the favorites (built, features.md "favorite parameters") of what is live, shown compactly in the mixer under
+  each layer: play without leaving the output column
 
 ## finder
 - "in use" marker (files in the grid / live), clip thumbnails, recently used (see "finder")
