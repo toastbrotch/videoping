@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "A smooth gaussian blur, from a soft focus to a picture dissolved into color fields; or a directional blur that smears everything along one angle.",
+  "FOOTPRINT": "medium",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "blur"],

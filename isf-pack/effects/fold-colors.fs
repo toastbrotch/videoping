@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Folds the brightness of every channel back on itself (a solarizer with many folds), cuts it into steps and spins the hue: from a light tint to psychedelic color chaos.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0", "ISFVSN": "2", "CATEGORIES": ["effect", "color"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },

@@ -1,6 +1,6 @@
 /*{
   "DESCRIPTION": "Stars rushing towards you. At low speed calm points, at high speed long warp streaks; or the stars become spinning wire forms: crosses, rings, squares, triangles, hexagons, sparkles, or all of them mixed.",
-  "WARNING": "About 6-10 ms per frame at 1080p on an Intel Iris Xe (fine on a dedicated GPU).",
+  "FOOTPRINT": "medium",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["generator", "3d", "space"],

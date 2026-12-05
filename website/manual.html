@@ -295,7 +295,9 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
       add it to the selected instance), <b>drag</b> = drop onto a slot (a new instance, or replaces one
       that is not live) or, for effects, onto a slot or an effect stack.</li>
     <li>A shader with <a href="#shaderdocs">documentation</a> shows its description when you hover
-      over it; a grey <b>⚠</b> after the name means the documentation has a warning (e.g. flashing).</li>
+      over it. The three small grey bars after the name are its footprint: light, medium or heavy, what
+      the shader expects to take of a frame (the same steps as the resource meter, which then shows what
+      it really takes).</li>
   </ul>
   <figure><img src="img/finder.png" width="195" alt="finder: the open category clips with its folders, the other category headers at the bottom"></figure>
 </div>
@@ -515,10 +517,10 @@ finder of every new session. In an older session add it under <b>folders</b> in 
     through: lines over a clip, a wireframe blob over another generator. The 3D shapes stay solid, light
     patterns cover the layer below in proportion to their brightness.</li>
   <li><b>Black</b>: every dark background is pure black by default (projectors show it as off).</li>
-  <li><b>GPU</b>: on a laptop GPU (Intel Iris Xe, 1080p) the flat 2D ones (moire, dot matrix, hex pulse,
-    kaleido flower) need 1–4 ms per frame; the 3D ones, Lissajous and the starfield
-    up to 10–15 ms, synthwave and CRT TV 16–20 ms, depending on the GPU clock (the heaviest show a ⚠ in their documentation). On a
-    dedicated GPU all of them are light. Watch the meters.</li>
+  <li><b>GPU</b>: on a laptop GPU (Intel Iris Xe, 1080p) the flat 2D ones (moire, dot matrix, hex pulse)
+    need under 1.5 ms per frame, most others 3–6 ms; scanline terrain, endless corridor, Lissajous, CRT TV
+    and synthwave 7–14 ms (footprint heavy: three grey bars in the finder). On a dedicated GPU all of them
+    are light. Watch the meters.</li>
   <li>License: CC BY-NC-SA 4.0 (<code>LICENSE-shaders.md</code>): free to use and change, not for sale.</li>
 </ul>
 
@@ -595,13 +597,13 @@ are bigger looks: color tools, analog video, feedback, motion and machine vision
 </table>
 <ul>
   <li><b>Strobe on the beat</b>: set <i>Flashes per second</i> to 0 and animate <i>Phase</i> 0 → 1 over one
-    beat with the bpm (loop). ⚠ Fast strobes can trigger seizures in people with photosensitive epilepsy.</li>
+    beat with the bpm (loop). Fast strobes can trigger seizures in people with photosensitive epilepsy.</li>
   <li><b>Trails</b> run at the same speed at any frame rate; map <i>Clear</i> to a pad.</li>
   <li><b>Motion</b>: frame difference, motion history, the tracking HUD, blob detection and YOLO detect react to movement or shapes, so they show
     most on clips and cameras with a still background; on a generator that moves everywhere there is little to see.</li>
-  <li><b>GPU</b>: most effects need 1–3 ms per frame at 1080p on a laptop GPU (Intel Iris Xe); halftone chaos and
-    LiDAR scan about 15 ms, composite video glitch, the optical feedback keyer, the tracking HUD, blob detection and YOLO detect about 8–10 ms (⚠ in
-    their documentation).</li>
+  <li><b>GPU</b>: most effects need under 2 ms per frame at 1080p on a laptop GPU (Intel Iris Xe); halftone chaos
+    about 19 ms, LiDAR scan, blob detection, YOLO detect and composite video glitch 10–12 ms (footprint heavy),
+    the tracking HUD and blur about 6 ms.</li>
   <li>License: CC BY-NC-SA 4.0 (<code>LICENSE-shaders.md</code>).</li>
 </ul>
 
@@ -612,17 +614,17 @@ videoping reads it (it never changes it) and shows it in four places:</p>
   <li><b>Finder</b>: hover over the shader for its description.</li>
   <li><b>Parameters</b>: hover over a parameter name for what it does, with range and default.</li>
   <li><span class="b">?</span> on the effect (or next to "generator" in the prepare detail): the whole
-    documentation in its own window: the description, the warning, a table of all sliders, then tips.
+    documentation in its own window: the description, the footprint, a table of all sliders, then tips.
     It stays open while you play; move and resize it, close with × or by clicking ? again.</li>
-  <li>A grey <b>⚠</b> in the finder and next to <span class="b">?</span> when the shader has a
-    warning (for example: heavy on the GPU); hover to read it.</li>
+  <li>The <b>footprint</b> in the finder: grey bars after the name (light, medium, heavy), like the
+    resource meter's.</li>
 </ul>
 <p>To document your own shader, add these keys to its header. Other ISF programs ignore them, so
 the shader still works everywhere (why and all details: <a href="isf-extensions.html">ISF, a step
 further</a>):</p>
 <pre><code>/*{
   "DESCRIPTION": "What the shader does, one paragraph (shown in the finder).",
-  "WARNING": "About 12 ms per frame at 1080p.",
+  "FOOTPRINT": "medium",
   "INPUTS": [
     { "NAME": "mixAmount", "LABEL": "Feedback mix", "TYPE": "float",
       "DEFAULT": 0.85, "MIN": 0.0, "MAX": 1.0,
@@ -634,7 +636,9 @@ further</a>):</p>
     "- Markdown, one string per line."
   ]
 }*/</code></pre>
-<p>Only <code>DESCRIPTION</code> is standard ISF; the others are optional. Range and default come
+<p>Only <code>DESCRIPTION</code> is standard ISF; the others are optional. <code>FOOTPRINT</code> is
+<code>light</code>, <code>medium</code> or <code>heavy</code>: what the shader takes of a frame with its
+defaults on a laptop GPU. Range and default come
 from the input itself. Changes show up within a second. A Markdown file next to the shader
 (<code>chaos-feedback.fs</code> + <code>chaos-feedback.md</code>) still works for shaders without these
 keys.</p>

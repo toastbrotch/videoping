@@ -624,15 +624,15 @@ earlier idea, decided 2026-11-21:
   one file to share, the .md got lost; no double bookkeeping of the slider table): isf-extensions.md, a proposal
   for a generic ISF extension, so generic information does not live in a host-specific key
   - `DESCRIPTION` (standard ISF): one paragraph; the finder's hover text
-  - `WARNING` (own key, not a ⚠ line inside DOC, so any host finds it without parsing markdown): heavy / flashing
+  - `FOOTPRINT` (since 2026-12-05, see "footprint" below): light / medium / heavy
   - `DOC`: markdown as a list of strings, one per line (readable and diffable in the file; one string with \n is
     accepted too); without the title (file name), the license (CREDIT), ranges / defaults (built from the inputs)
   - `DESCRIPTION` in each input (not a top-level PARAMETERS map: everything about an input in one place, no names
     written twice; as ISF already keeps LABEL / LABELS / IDENTITY in the input): plain text, what the slider does
   - host-specific data later under one key named after the host: `VIDEOPING` (favorites, a look saved with "save as")
-- the "?" window: the intro of DOC (up to its first heading, else DESCRIPTION), the warning, the slider table built
+- the "?" window: the intro of DOC (up to its first heading, else DESCRIPTION), the footprint, the slider table built
   from the inputs (label, range, default, description), the rest of DOC; title = the file name ("optical feedback
-  keyer"); tooltips and ⚠ as before; any downloaded ISF with a DESCRIPTION gets the hover text and the "?" too
+  keyer"); tooltips as before; any downloaded ISF with a DESCRIPTION gets the hover text and the "?" too
 - the .md is still read for shaders whose header has none of the new keys (the user's own shaders);
   scripts/md-to-header.py moves an .md into the header (used once for the whole pack: 51 shaders; the header
   text is edited in place, checked = old header + exactly the new keys; an intro that says more than DESCRIPTION
@@ -640,20 +640,45 @@ earlier idea, decided 2026-11-21:
   glitch) lose their grouping)
 - the ais: the shader text carries the documentation; the editor's prompt names the keys and asks to keep them
   true and to give new inputs a DESCRIPTION; MCP shader_info lists each parameter with its description, then
-  WARNING and DOC; the new-shader templates have input DESCRIPTIONs
+  FOOTPRINT and DOC; the new-shader templates have input DESCRIPTIONs
 - unit test: every pack shader has a DESCRIPTION, every input one, DOC is a list of strings, no .md in the pack
 - other hosts: only videoping's parser is tested so far (the ISF spec calls the format open-ended; hosts are
   expected to skip unknown keys)
 
+## footprint — decided + built 2026-12-05
+- the maker: only a footprint, "in a simple taxonomy", replaces the free-text key of 0.0.4 (removed everywhere,
+  2026-12-05); flashing is "a good thing for vjing", not something to be cautioned about; no milliseconds in the
+  spec ("this depends on the gpu")
+- `"FOOTPRINT": "light" | "medium" | "heavy"`: three steps, the same as the resource meter (the maker: "3 steps for
+  both"; 5 were discussed): the footprint says what to expect before the shader runs, the meter what it takes on
+  this machine; the meaning in words (light: hardly counts, many together; medium: noticeable, a few at once;
+  heavy: a large part of a frame on a laptop GPU)
+- rated like the meter (meter::gpu_level): the shader's own GPU time with its defaults on an integrated laptop GPU
+  at 1080p, < 15 % of a 60 fps frame light, < 40 % medium, else heavy; measured with
+  VIDEOPING_SELFTEST_FOOTPRINT (2026-12-05, Intel Iris Xe, RPL-P, Mesa): 25 light, 16 medium, 10 heavy:
+  heavy: blob detection 12.1 ms, composite video glitch 9.6, halftone chaos 19.0, lidar scan 12.1, YOLO detect 11.3,
+  CRT TV 10.9, endless corridor 8.4, lissajous 8.9, scanline terrain 6.9, synthwave 14.1; medium: blur 5.8, color
+  reduce 2.9, frame diff 3.8, motion history 2.5, the three optical feedbacks 2.5-4.1, rutt-etra 3.2, tracking HUD
+  6.5, contour map 4.2, halftone sphere 3.5, kaleido flower 2.8, melting blobs 5.7, shape morph 5.8, starfield
+  warp 5.6, voronoi cells 4.4; the rest light (0.5-1.9 ms)
+- finder: the meter's three bars, greyed (lit grey 175 / unlit 55, the live meter 225 / 75), after the name; hover: the meaning;
+  the "?" window: "Footprint: <meaning>" after the intro
+- what the free-text key held: the speed numbers are gone (the footprint replaces them); lidar scan's advice (a low flight
+  through a dense cloud costs much more; lower Point density / raise Depth fog) became a "Speed" section in DOC;
+  the three flashing texts (strobe, optical feedback, three tubes) a "Flashing" section in DOC: information
+- no ⚠ for shaders any more (also not from an .md: its "> ⚠" lines are plain text in the window);
+  scripts/md-to-header.py turns them into a "Notes" section in DOC (a footprint has to be measured)
+- unit test: every pack shader has a FOOTPRINT
+
 ## shader documentation (.md next to the .fs) — decided + built 2026-11-22 (since 2026-12-05 only for shaders without the header keys)
 - many isf shaders have a markdown file with the same name (`chaos-feedback.fs` + `chaos-feedback.md`) that explains the shader
-- structure used: `# title`, the first paragraph = short description, a slider table `| **Label** | range | default | description |` (bold first cell = the isf LABEL, else NAME; last cell = description, the cells between with their column names), `> ⚠ ...` lines = warnings; everything else is free
+- structure used: `# title`, the first paragraph = short description, a slider table `| **Label** | range | default | description |` (bold first cell = the isf LABEL, else NAME; last cell = description, the cells between with their column names), `> ⚠ ...` lines were shown as a ⚠ marker (since 2026-12-05 plain text); everything else is free
 - all four ideas built:
   1. parameter tooltip: hover over a parameter name = its label + description (range, default) from the slider table
   2. "?" button on the effect header and on a "generator" line above the generator parameters (only when an .md exists): the whole document rendered (egui_commonmark 0.26) in its own window; several can be open, they stay open while playing (also in the midi tab), ? again or × closes
      - tables with a cell longer than 50 characters are shown as lists (`- **Label** · range · default x — text`): egui_commonmark table cells do not wrap; short tables stay tables
   3. finder: hover over a shader file = the first paragraph (+ the path); clips: path only
-  4. ⚠ marker: a grey ⚠ after the name in the finder and next to the "?" when the .md has a warning line, the warning on hover
+  4. ⚠ marker after the name in the finder and next to the "?" (removed 2026-12-05: the footprint instead)
 - read-only: the .md and .fs files are never changed; re-read when the .md changes (stat at most once a second per shader)
 - MCP `shader_info` returns the .md text too (context for the ai tab later)
 - self-test: VIDEOPING_SELFTEST_DOC=<effect .fs> puts that effect first on the clip and opens its doc window (screenshot)
@@ -671,7 +696,7 @@ earlier idea, decided 2026-11-21:
 ## documentation
 - README.md = the front page of the repo (GitHub, 2026-11-23): logo, early alpha + vibecoded with Claude, screenshot, the features in short, build from source, links to videoping.net and the docs, community, license
 - website/install.html = the install guide as a page of the website, generated from install.md (the one source) by scripts/pages.py (was install-html.py); website and manual link to it (2026-11-23)
-- website/isf-extensions.html "ISF, a step further" (2026-12-05, the maker: "a standalone page that explains our extension and why"): generated from isf-extensions.md by scripts/pages.py; why (what ISF lacks: slider meaning, warnings, docs, program state), the keys, an example, why they look like this, how videoping uses them, the VIDEOPING key, for shader authors, for other programs, compatibility; in the site bar ("isf extensions"), linked from the start page's ISF explainer, the manual's shader documentation and the README
+- website/isf-extensions.html "ISF, a step further" (2026-12-05, the maker: "a standalone page that explains our extension and why"): generated from isf-extensions.md by scripts/pages.py; why (what ISF lacks: slider meaning, how heavy it is, docs, program state), the keys, an example, why they look like this, how videoping uses them, the VIDEOPING key, for shader authors, for other programs, compatibility; in the site bar ("isf extensions"), linked from the start page's ISF explainer, the manual's shader documentation and the README
 - website: section "what it plays" (2026-11-23): sources clips / ISF generators / NDI / videopong.net, "every effect is an ISF shader", a short ISF explainer (open standard from VIDVOX: GLSL + JSON header; example header -> the controls videoping builds; generator vs effect by inputImage; input types -> controls; multi-pass / persistent / custom vertex / hot reload / .md docs; editor.isf.video library, most run as they are; write your own in the editor or with the ai; files stay unchanged unless saved)
 - website/index.html = the sales page for videoping (2026-11-23): one static HTML file in the repo, published at https://videoping.net (the website/ folder); links to the source on GitHub (https://github.com/toastbrotch/videoping) in the hero, the get-it section, the footer and the install page's top bar, images in website/img/ and website/logo/ (moved there 2026-11-23, with the manual: website/manual.html); the pitch is linux, shaders, ai (headline "Linux. Shaders. AI.", decided 2026-11-23; replaces "play video like an instrument"); unique selling points (in this order: shaders live, ai in the booth, made for your hands, prepare, mapping, videopong.net): made for your hands (any midi controller via learn, leds follow the state, the built-in Bhoreal / Twister profiles only as examples; decided 2026-11-23), an ai in the booth, shaders live (editor + ai), prepare then go live (render priority), map any surface, videopong.net built in; the community story (from the maker of videopong.net and linux4vjs.net; the maker's own why, in the community section and the README: loves Resolume and VDMX, hundreds of gigs with them, loves Linux, waited a decade for a Linux release, now builds the tool with AI; 2026-11-24); show-safe details, "one program instead of five", specs, build from source; only real facts and numbers (videopong.net: 27,000+ clips, Creative Commons, non-profit, ad-free; linux4vjs.net archived since 2020); it says clearly (hero badges, section "made with Claude", footer) that videoping is an early alpha and completely vibecoded with Claude (Claude Code): ~14,000 lines of Rust, 0 typed by hand, first line 17.11.2026, one week; ~16,000 lines since 2026-12-04 (counted: src/*.rs); a block "Why Rust" under the specs (2026-12-04): no garbage collector (steady frame times), the compiler rules out memory and thread crashes (said honestly: except the few unsafe lines for the GPU and NDI), native speed and one binary, the strict compiler as a second reviewer for code written by an AI; what early alpha means (rough edges, few tested machines, build from source, formats may change)
 - site bar on every page of the website (2026-12-03): the same thin bar at the very top of index.html, manual.html, install.html and isf-extensions.html, under the line in the three layer colors: home, manual, install, isf extensions (since 2026-12-05), changes, github, right-aligned in a thin darker strip with smaller text and no logo, so it does not look like the page's own menu below it (on index.html the section menu has the logo); the current page is underlined in plum; "changes" links to the GitHub releases (the release notes, from CHANGELOG.md); the start page's download button names the current version ("download 0.0.3", data-version, checked by the release workflow against Cargo.toml) with a "release notes" link under the buttons (2026-12-03); it wraps on narrow screens instead of hiding links; the pages' own navigation (the sections on index.html, the table of contents in the manual) stays below / beside it, all existing links stay; install.html and isf-extensions.html get it from scripts/pages.py
@@ -723,7 +748,7 @@ earlier idea, decided 2026-11-21:
   kaleido flower, melting blobs, endless corridor, halftone sphere, starfield warp, hex pulse, dot matrix, shape morph
 - added by the user 2026-11-25: synthwave, crt tv (15 in all); fractal terrain was added too and removed again the same
   day (based on Shadertoy "Md23RK", so not ours to license); brought in line with the pack: English labels (the NAMEs
-  stay), pack-style .md docs (⚠ line: 16-20 ms at 1080p on the Iris Xe, the heaviest in the pack), the transparent
+  stay), pack-style .md docs (a line with 16-20 ms at 1080p on the Iris Xe, the heaviest in the pack; since 2026-12-05 FOOTPRINT heavy), the transparent
   background (crt tv: the cabinet; synthwave: plain sky and floor, the lines, grid, sun and solid ridges stay)
 - pack CREDIT line (2026-11-25): "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net -
   CC BY-NC-SA 4.0" on every generator and effect
@@ -858,7 +883,7 @@ earlier idea, decided 2026-11-21:
 
 ## shader pack — effects built 2026-11-25
 - folder `isf-pack/effects/`: 15 ISF effects written by Claude, CC BY-NC-SA 4.0, each with a .md doc (texts in
-  a docs script: slider table, tips; strobe has a ⚠ photosensitivity line): color adjust, invert, posterize,
+  a docs script: slider table, tips; strobe has a photosensitivity note): color adjust, invert, posterize,
   threshold, blur, sharpen, edges, mirror, kaleido, transform, pixelate, trails, strobe, rgb split, vignette
 - the user's rule: at the defaults every effect looks natural / as expected (color adjust, sharpen at defaults
   change little or nothing), but every slider goes into the extreme (blur 400 px, pixelate 600 px, contrast /
@@ -882,10 +907,10 @@ earlier idea, decided 2026-11-21:
   colors, gradient map, hue rotate, rgb gain (the mini-* ones without "mini-"), motion history, optical feedback
   (was v2), optical feedback 3 tubes, optical feedback keyer, rutt-etra (was rutt-etra-2d), tracking hud; English
   labels (NAMEs unchanged), descriptions without host notes / "v2" / German slider names, docs in pack form (host
-  requirements, Resolume input limits and v1/v2 comparisons taken out; ⚠ GPU line for halftone chaos, lidar scan,
+  requirements, Resolume input limits and v1/v2 comparisons taken out; a GPU-time line for halftone chaos, lidar scan,
   composite video glitch, optical feedback keyer, tracking hud), CC BY-NC-SA 4.0 with the pack credit (were CC0);
   the shader code is unchanged; the originals in ivo-isf-effects/ stay as they are; then yolo detect and blob
-  detection the same way (⚠ about 8 ms); 35 effects in all
+  detection the same way (about 8 ms); 35 effects in all
 - color reduce (from mini-color-reduce, 2026-11-25): rewritten to work like the ColorReduce ffgl plugin (the N most
   common colors of the frame on a 6x6x6 grid, nearest color per pixel, palette rotate); mini-color-reduce only cut
   each channel into fixed levels, and the user's colorreduce.fs port kept counts and ranks in FLOAT buffers, which

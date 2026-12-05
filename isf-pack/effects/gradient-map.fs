@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Re-colors the picture's brightness through a palette: thermal, synthwave, sepia, neon, ice, rainbow, toxic, blood. Repeat turns the palette into false-color bands, which can keep flowing.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0", "ISFVSN": "2", "CATEGORIES": ["effect", "color"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },

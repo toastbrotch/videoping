@@ -1,6 +1,6 @@
 /*{
   "DESCRIPTION": "The picture becomes a 3D point cloud of shaded spheres: brightness is height. Orbit around it, fly over it, dive through it or stand inside it; a scan plane sweeps through, with ground grid, axes and telemetry.",
-  "WARNING": "About 15 ms per frame at 1080p on an Intel Iris Xe with the defaults; a low flight over an endless, dense cloud of tiny spheres without fog can take 40 ms. Lower Point density or raise Depth fog if the frame rate drops.",
+  "FOOTPRINT": "heavy",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "hud", "3d", "analysis"],
@@ -67,6 +67,10 @@
     "- **Real spheres.** Every measured point is a 3D sphere sitting on the relief, with diffuse light, a specular highlight and a rim. Up close, the spheres are as big as they really are and hide what is behind them.",
     "- **Four cameras:** an orbit around the cloud, a flight across it, a dive into it and through it, and a fixed tripod inside it. The cloud can also repeat endlessly, so a flight never runs out of points.",
     "- **Overlay:** a scan plane sweeps through, with a ground grid, axes and telemetry (also the camera altitude and mode).",
+    "",
+    "## Speed",
+    "",
+    "A low flight over an endless, dense cloud of tiny spheres without fog costs much more than the defaults. Lower Point density or raise Depth fog if the frame rate drops.",
     "",
     "## Sliders",
     "",

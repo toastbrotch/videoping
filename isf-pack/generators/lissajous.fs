@@ -1,6 +1,6 @@
 /*{
   "DESCRIPTION": "Glowing oscilloscope curves with afterglow. The phase drifts, so the figure turns slowly in space; the trail buffer keeps the phosphor glow.",
-  "WARNING": "Heavy on laptop GPUs: about 10 ms per frame at 1080p on an Intel Iris Xe (fine on a dedicated GPU).",
+  "FOOTPRINT": "heavy",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["generator", "lines", "retro", "feedback"],

@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Shadows in one hue, highlights in another, with a contrast push from a soft print look to a hard two-color poster.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0", "ISFVSN": "2", "CATEGORIES": ["effect", "color"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },

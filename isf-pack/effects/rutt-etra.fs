@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "The Rutt-Etra scan-processor look of the 1970s: the picture is read as scanlines (and optionally vertical lines for a mesh), each pushed sideways by the brightness, so the picture turns into a glowing line terrain with a pseudo-3D tilt and depth fog.",
+  "FOOTPRINT": "medium",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "stylize", "retro", "glitch"],

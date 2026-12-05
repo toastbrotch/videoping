@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Reduces the picture to a few color steps, like a screen print or an old game. Dither breaks the steps into a fine pattern of dots.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "color", "retro"],

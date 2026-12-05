@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Darkens the edges of the picture like an old lens, from a gentle frame to a small spotlight in the dark. The color can be anything, and the shape round or following the frame.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "color"],

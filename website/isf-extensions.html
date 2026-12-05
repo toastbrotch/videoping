@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ISF, a step further: videoping&#x27;s ISF extensions</title>
-<meta name="description" content="videoping&#x27;s extension of the ISF shader format: documentation, warnings, favorites and saved looks inside the shader file, readable by any program.">
+<meta name="description" content="videoping&#x27;s extension of the ISF shader format: documentation, footprint, favorites and saved looks inside the shader file, readable by any program.">
 <link rel="icon" href="logo/videoping-v2-icon.svg">
 <!-- generated from isf-extensions.md by scripts/pages.py: edit isf-extensions.md, then run the script -->
 <style>
@@ -58,7 +58,7 @@ th { background:var(--card); }
 <ul><li>
 <b>What does this slider do?</b> The header has a name, a label, a range and a default per input, but nowhere to say what the input does or what happens at its extremes. Shader packs put that in a separate text file or on a web page, which gets lost as soon as the shader is passed on.
 </li><li>
-<b>Is it heavy?</b> A shader that takes 15 ms per frame on a laptop GPU, or that flashes hard, should say so before it is on the projector.
+<b>How heavy is it?</b> Three layers and their effects share one frame. A shader that takes a large part of it on a laptop GPU should say so before it is on the projector.
 </li><li>
 <b>How do I use it?</b> Tips, the background of a look, which settings give what: there is a single <code>DESCRIPTION</code> line for all of it.
 </li><li>
@@ -68,16 +68,25 @@ th { background:var(--card); }
 <h2 id="the-keys">the keys</h2>
 <table><tr><th>key</th><th>where</th><th>type</th><th>what it holds</th></tr>
 <tr><td><code>DESCRIPTION</code></td><td>top level</td><td>string</td><td><b>standard ISF</b>, unchanged: one paragraph, what the shader is. Programs show it in lists and on hover.</td></tr>
-<tr><td><code>WARNING</code></td><td>top level</td><td>string</td><td><b>new</b>: what to know before using it, e.g. "About 15 ms per frame at 1080p on an Intel Iris Xe" or "Flashes hard". Plain text. Absent when there is nothing to warn about.</td></tr>
+<tr><td><code>FOOTPRINT</code></td><td>top level</td><td>string</td><td><b>new</b>: how much of a frame the shader takes: <code>&quot;light&quot;</code>, <code>&quot;medium&quot;</code> or <code>&quot;heavy&quot;</code> (below).</td></tr>
 <tr><td><code>DOC</code></td><td>top level</td><td>list of strings</td><td><b>new</b>: the documentation in Markdown, one string per line. How to use it, tips, background.</td></tr>
 <tr><td><code>DESCRIPTION</code></td><td>in an input</td><td>string</td><td><b>new</b>: what this input does, in one or two plain sentences ("Size of the pixels: 12 = retro grain, 600 = a few giant blocks.").</td></tr>
 <tr><td><code>VIDEOPING</code></td><td>top level</td><td>object</td><td><b>videoping only</b>: favorites and saved looks (below). Other programs ignore it.</td></tr>
 </table>
 <p>Not repeated anywhere: the title (the file name), ranges and defaults (<code>MIN</code>, <code>MAX</code>, <code>DEFAULT</code>, <code>LABELS</code>) and the license (<code>CREDIT</code>). A program builds those from what is already in the header.</p>
+<h3 id="footprint">FOOTPRINT</h3>
+<p>Three steps, on purpose without milliseconds (those depend on the GPU):</p>
+<table><tr><th>value</th><th>means</th></tr>
+<tr><td><code>light</code></td><td>hardly counts: many can run together</td></tr>
+<tr><td><code>medium</code></td><td>noticeable: a few at once</td></tr>
+<tr><td><code>heavy</code></td><td>takes a large part of a frame on a laptop GPU (integrated graphics, 1080p)</td></tr>
+</table>
+<p>They are the same three steps as videoping's resource meter, which measures what a shader really takes on the machine it runs on: the footprint says what to expect before it runs, the meter what it is. Rate a shader by what it takes with its defaults on a laptop GPU; a setting that makes it much heavier is a tip for <code>DOC</code>.</p>
+<p>Everything else a VJ might want to know (it flashes, it needs a moving input) is information for <code>DOC</code>: flashing is part of VJing.</p>
 <h3 id="an-example">an example</h3>
 <pre><code>/*{
   &quot;DESCRIPTION&quot;: &quot;Turns the picture into big pixels: squares, round dots like an LED wall, or bars.&quot;,
-  &quot;WARNING&quot;: &quot;Average and brightest sampling cost about 3 ms more GPU time at 1080p.&quot;,
+  &quot;FOOTPRINT&quot;: &quot;light&quot;,
   &quot;CREDIT&quot;: &quot;videoping shader pack - CC BY-NC-SA 4.0&quot;,
   &quot;ISFVSN&quot;: &quot;2&quot;,
   &quot;CATEGORIES&quot;: [&quot;effect&quot;, &quot;stylize&quot;],
@@ -99,23 +108,23 @@ th { background:var(--card); }
 <ul><li>
 <b>In the header, not next to it.</b> A Markdown file next to the shader was videoping's first approach; it got lost when shaders were shared, and its slider table had to be kept in step with the header by hand.
 </li><li>
-**A <code>DESCRIPTION</code> inside each input**, not a separate list of parameters: everything about an input stays in one place, no names are written twice (a renamed input can't leave its text behind), and it is how ISF already works: everything about an input (<code>LABEL</code>, <code>LABELS</code>, <code>IDENTITY</code>, …) sits in the input itself.
+<b>A <code>DESCRIPTION</code> inside each input</b>, not a separate list of parameters: everything about an input stays in one place, no names are written twice (a renamed input can't leave its text behind), and it is how ISF already works: everything about an input (<code>LABEL</code>, <code>LABELS</code>, <code>IDENTITY</code>, …) sits in the input itself.
 </li><li>
-**<code>DOC</code> as a list of lines:** JSON strings can't contain line breaks, and one long string with <code>\n</code> is unreadable in the file. One string per line stays readable and gives clean diffs. A single string is accepted too.
+<b><code>DOC</code> as a list of lines:</b> JSON strings can't contain line breaks, and one long string with <code>\n</code> is unreadable in the file. One string per line stays readable and gives clean diffs. A single string is accepted too.
 </li><li>
-**<code>WARNING</code> as its own key**, not a line inside <code>DOC</code>: a program can show a ⚠ next to the name without parsing Markdown.
+<b><code>FOOTPRINT</code> with three fixed values</b>, not a text and not milliseconds: a program can show it as a mark or compare it, the steps mean the same on every GPU, and they match a live meter. What a shader does (flashing, strobing) is information for <code>DOC</code>, not a key of its own.
 </li><li>
-<b>Plain text where programs show it small</b> (<code>DESCRIPTION</code>, <code>WARNING</code>, the inputs' text), Markdown only in <code>DOC</code>, which is shown as a document.
+<b>Plain text where programs show it small</b> (<code>DESCRIPTION</code>, the inputs' text), Markdown only in <code>DOC</code>, which is shown as a document.
 </li><li>
 <b>One key for one program's own data</b>, named after the program (<code>VIDEOPING</code>). Others can do the same with their name, and nothing collides with future ISF keys.
 </li></ul>
 <h2 id="how-videoping-uses-them">how videoping uses them</h2>
 <ul><li>
-the finder shows <code>DESCRIPTION</code> on hover, a grey ⚠ next to the name when there is a <code>WARNING</code>
+the finder shows <code>DESCRIPTION</code> on hover, and the <code>FOOTPRINT</code> as the resource meter's three bars, greyed (expected); once the shader runs, its effect shows the real meter
 </li><li>
 a parameter's name shows its <code>DESCRIPTION</code> on hover, with range and default
 </li><li>
-<b>?</b> opens the documentation: the intro of <code>DOC</code> (up to its first heading; without <code>DOC</code>, the <code>DESCRIPTION</code>), the warning, a table of all sliders built from the inputs, then the rest of <code>DOC</code>
+<b>?</b> opens the documentation: the intro of <code>DOC</code> (up to its first heading; without <code>DOC</code>, the <code>DESCRIPTION</code>), the footprint, a table of all sliders built from the inputs, then the rest of <code>DOC</code>
 </li><li>
 any ISF shader with a <code>DESCRIPTION</code> gets the hover text and the window, also shaders from elsewhere
 </li><li>
@@ -133,7 +142,7 @@ written by <b>save as</b> (a copy of a shader with the current values as its <co
 <ul><li>
 <code>DESCRIPTION</code>: one paragraph, no Markdown.
 </li><li>
-<code>WARNING</code>: only when needed; with a measured number when it is about speed.
+<code>FOOTPRINT</code>: <code>light</code>, <code>medium</code> or <code>heavy</code>, with the defaults on a laptop GPU (videoping measures it with its resource meter: under 15 % of a 60 fps frame is light, under 40 % medium).
 </li><li>
 <code>DOC</code>: Markdown, short, headings with <code>##</code>, one string per line.
 </li><li>
@@ -143,7 +152,7 @@ every input a user sees gets a <code>DESCRIPTION</code>: what it does, and what 
 <ul><li>
 read the keys you can use, ignore the rest; nothing is required
 </li><li>
-show <code>WARNING</code> before the shader goes live (a mark next to its name is enough)
+show <code>FOOTPRINT</code> before the shader goes live (a mark next to its name is enough)
 </li><li>
 put your own data under one key named after your program, not into the generic keys
 </li><li>

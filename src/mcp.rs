@@ -268,7 +268,7 @@ pub fn tools() -> Value {
         },
         {
             "name": "shader_info",
-            "description": "The parameters of an ISF shader file in the order videoping numbers them (param/1, param/2 ...): name, label, type, range, default; whether it is an effect or a generator; and its documentation when there is one: a description per parameter and the text (from the ISF header's DESCRIPTION in each input, WARNING and DOC, or a .md file next to the shader).",
+            "description": "The parameters of an ISF shader file in the order videoping numbers them (param/1, param/2 ...): name, label, type, range, default; whether it is an effect or a generator; and its documentation when there is one: a description per parameter and the text (from the ISF header's DESCRIPTION in each input, FOOTPRINT and DOC, or a .md file next to the shader).",
             "inputSchema": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"] }
         }
     ])

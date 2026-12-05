@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Brightness, contrast, saturation, hue, gamma and a color gain in one place. At the defaults the picture is unchanged; pushed to the ends it burns out, crushes, turns neon or goes gray.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "color"],

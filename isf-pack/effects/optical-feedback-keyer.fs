@@ -1,6 +1,6 @@
 /*{
   "DESCRIPTION": "Keyed optical feedback after Dan Sandin's Image Processor: a camera-at-the-monitor feedback loop that only runs where a keyer lets it. The key comes from the input's brightness, from the loop itself or from motion; outside the key the live input shows (or black).",
-  "WARNING": "About 10 ms per frame at 1080p on an Intel Iris Xe (fine on a dedicated GPU).",
+  "FOOTPRINT": "medium",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "feedback", "keying", "analog"],

@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Shows what changed: moving parts light up, still areas go black. Exact mode compares with the frame 1 to 3 frames ago; memory mode compares with a slowly updating average, so motion glows and things that leave leave ghosts.",
+  "FOOTPRINT": "medium",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "stylize", "motion"],

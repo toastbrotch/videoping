@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Turns all colors around the color wheel, or keeps them cycling; saturation goes from black and white to wildly over-saturated.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0", "ISFVSN": "2", "CATEGORIES": ["effect", "color"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },

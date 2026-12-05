@@ -6,7 +6,8 @@
 Without --write it only reports. What goes where (isf-extensions.md):
 - the first paragraph of the .md (without "`x.fs` is an ISF ... from the videoping shader pack.") stays
   only when it says more than the header's DESCRIPTION; then it opens DOC
-- "> ⚠ ..." -> WARNING (plain text)
+- "> ⚠ ..." lines -> a "## Notes" section in DOC (a FOOTPRINT is not derived: measure it, see
+  VIDEOPING_SELFTEST_FOOTPRINT in dev.md)
 - slider table rows (| **Label** | range | default | what it does |) -> a DESCRIPTION in the input whose
   LABEL (or NAME) is the label (plain text); range and default are dropped (they are in the header)
 - everything else (sections, tips, other tables) -> DOC, a list of markdown lines, at the end of the header
@@ -68,7 +69,7 @@ def convert(fs: Path):
     a, b = header_span(src)
     hjson = src[a:b]
     head = json.loads(hjson)
-    if any(k in head for k in ("DOC", "WARNING")):
+    if any(k in head for k in ("DOC", "FOOTPRINT")):
         return None, ["already converted"]
     inputs = head.get("INPUTS", [])
     by_label = {}
@@ -90,7 +91,7 @@ def convert(fs: Path):
         i += 1
     lines = lines[i:]
 
-    warnings, descs, doc = [], {}, []
+    notes, descs, doc = [], {}, []
     first_para_done = False
     intro = []
     k = 0
@@ -106,7 +107,7 @@ def convert(fs: Path):
             while k < len(lines) and lines[k].strip().startswith(">"):
                 w.append(lines[k].strip().lstrip("> ").strip())
                 k += 1
-            warnings.append(plain(" ".join(w)))
+            notes.append(plain(" ".join(w)))
             continue
         if t.startswith("|"):
             # a table: slider rows go to the inputs, the rest stays
@@ -197,11 +198,13 @@ def convert(fs: Path):
         while h[s0 - 1] == " ":
             s0 -= 1
         h = h[:s0] + txt + h[e:]
-    # WARNING after DESCRIPTION
-    if warnings:
-        m = re.search(r'"DESCRIPTION"\s*:\s*"(?:[^"\\]|\\.)*"', h)
-        w = json.dumps("\n\n".join(warnings), ensure_ascii=False)
-        h = h[: m.end()] + f',\n  "WARNING": {w}' + h[m.end():]
+    # the "> ⚠" lines: a "Notes" section in DOC, before its first heading
+    if notes:
+        k = next((i for i, l in enumerate(doc) if l.startswith("## ")), len(doc))
+        notes_sec = ["## Notes", ""] + notes + [""]
+        doc = doc[:k] + notes_sec + doc[k:]
+        while doc and not doc[-1].strip():
+            doc.pop()
     # DOC at the end
     if doc:
         end = h.rstrip().rfind("}")
@@ -211,8 +214,6 @@ def convert(fs: Path):
     new_head = json.loads(h)
     # check: old + exactly the new keys
     chk = json.loads(hjson)
-    if warnings:
-        chk["WARNING"] = "\n\n".join(warnings)
     if doc:
         chk["DOC"] = doc
     for inp in chk.get("INPUTS", []):

@@ -104,6 +104,8 @@ Useful env vars:
 | `VIDEOPING_SELFTEST_EDIT=<.fs>` | open it in the shader editor (with `VIDEOPING_SELFTEST_TAB=shader` for the screenshot); at 1.5 s an error is typed in, at 2.5 s the mapped error line is printed (and that the file on disk is unchanged), then fixed. With `VIDEOPING_SELFTEST_AI=<url>` the editor's ai runs against a mock instead (`scripts/ai-mock-shader.py <port> <log>`: get_shader, a broken set_shader, a fixed one + look) |
 | `VIDEOPING_SELFTEST_DOC=<effect .fs>` | that effect first on the clip (slot 9), its documentation window ("?") open (screenshot of the shader docs) |
 | `VIDEOPING_SELFTEST_SHADERS=<folder>` | compile every `.fs` in that folder on the GPU, print ok (with the compile time) / FAIL per file, quit |
+| `VIDEOPING_SELFTEST_FINDER_CAT=effects\|generators` | that finder category open instead of clips (screenshot of the shaders with their footprint) |
+| `VIDEOPING_SELFTEST_FOOTPRINT=<dir>[:<dir>]` | every `.fs` there for 3 s, as the resource meter sees it: a generator live in L1, an effect alone on the clip in L2; prints its GPU ms, % of a 60 fps frame and the meter's step (= its `FOOTPRINT`), then quits. Run on an integrated laptop GPU (the reference), with `VIDEOPING_SELFTEST_STAY` ≥ 2 + 3 × the number of shaders |
 | `VIDEOPING_SELFTEST_SAVEAS=1` | the clip effect is a copy of pixelate in the self-test folder; it gets an animated size (20..60 bounce), shape 1 and an Add mix at 70 %; real click on "save as…", Enter; prints the copy's DEFAULTs and VIDEOPING data, that the effect uses the copy, and the copy added again (same animation and mix, compiles); use `VIDEOPING_SELFTEST_STAY=9`; `=hold` keeps the dialog open until 6 s (in the screenshot) |
 | `VIDEOPING_SELFTEST_FPS=25` | self-test with this output frame rate; prints the measured video and ui fps (from second 2 on) |
 | `VIDEOPING_SELFTEST_FX=1` | instead of the default input script: drags the first clip effect by its "≡" handle onto the output effects and prints the effect counts before / after |
@@ -155,7 +157,7 @@ the icons, the docs and licenses; the tar.gz is the same tree under `bin/` and `
 | `ideas.md` | ideas that are not built yet; one that is picked up moves into features.md |
 | `AGENTS.md` | notes for coding agents (rules, commands, shader conventions, traps); `CLAUDE.md` includes it |
 | `website/manual.html` | end users: how to play with videoping; one self-contained HTML page (styles inline), screenshots in `website/img/`; open it in a browser |
-| `isf-extensions.md` | videoping's ISF extensions (DESCRIPTION, WARNING, DOC, input DESCRIPTION, the VIDEOPING key): why, the keys, a proposal for other hosts; the source of `website/isf-extensions.html` (`python3 scripts/pages.py`); `scripts/md-to-header.py` moves an old `.md` doc into the header |
+| `isf-extensions.md` | videoping's ISF extensions (DESCRIPTION, FOOTPRINT, DOC, input DESCRIPTION, the VIDEOPING key): why, the keys, a proposal for other hosts; the source of `website/isf-extensions.html` (`python3 scripts/pages.py`); `scripts/md-to-header.py` moves an old `.md` doc into the header |
 | `install.md` | installation only; the source of `website/install.html` (`python3 scripts/pages.py`) |
 | `website/logo/` | the logo (v1 calm, v2 glitch = official): SVG, PNG sizes, editable `videoping-logo.vectorcraft` (VectorCraft) |
 | `packaging/videoping.desktop` | launcher entry; icons and install commands in install.md |
@@ -209,7 +211,7 @@ src/
   mapping.rs   projection mapping: slices, masks, presets (config folder), corner-pin homography
   mapping_tab.rs the tab "mapping": preset bar, slice / mask list, input + output views with handles
   shader_editor.rs the tab "shader editor": work copy + live preview, error line mapping, highlighting, the ai tools
-  shader_doc.rs a shader's documentation (ISF header keys, or an .md next to it): summary, parameter descriptions, warnings, view text
+  shader_doc.rs a shader's documentation (ISF header keys, or an .md next to it): summary, parameter descriptions, footprint, view text
   favorites.rs  favorite parameters: in the header (VIDEOPING.favorites, edited in place) or the config for read-only files; with_videoping (edit the VIDEOPING key in place)
   look.rs       "save as": the copy of a shader with the current values as DEFAULTs and the animations / mix under VIDEOPING (header edited in place, checked)
   meter.rs     resource meters (GPU timer queries, VRAM bookkeeping, process CPU / RAM)

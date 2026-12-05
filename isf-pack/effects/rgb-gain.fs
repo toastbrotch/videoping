@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "One gain per color channel: 1 leaves it, 0 removes it, above 1 boosts it, below 0 inverts it.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0", "ISFVSN": "2", "CATEGORIES": ["effect", "color"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },

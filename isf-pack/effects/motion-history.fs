@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Every pixel remembers how long ago it last moved, shown as a color gradient: fresh motion hot, older motion cooling through the palette, then black. Movement leaves colored time trails and, with time rings, contour rings like growth rings in time.",
+  "FOOTPRINT": "medium",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "motion", "analysis", "stylize"],

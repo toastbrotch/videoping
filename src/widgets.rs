@@ -432,13 +432,25 @@ pub const METER_SIZE: Vec2 = vec2(13.0, 11.0);
 /// Resource meter: 3 grey bars like a signal meter, `level` 1..3 of them lit
 /// (grey only: colors are reserved for the layers).
 pub fn paint_meter(p: &egui::Painter, rect: Rect, level: u8) {
+    paint_meter_in(p, rect, level, Color32::from_gray(225), Color32::from_gray(75));
+}
+
+/// A shader's FOOTPRINT (light / medium / heavy, from its header): the meter's three bars, lit in
+/// grey, as what to expect before it runs.
+pub fn footprint(ui: &mut Ui, level: u8, tip: &str) -> egui::Response {
+    let (rect, r) = ui.allocate_exact_size(METER_SIZE, Sense::hover());
+    paint_meter_in(ui.painter(), rect, level, Color32::from_gray(175), Color32::from_gray(55));
+    r.on_hover_text(tip)
+}
+
+fn paint_meter_in(p: &egui::Painter, rect: Rect, level: u8, lit: Color32, unlit: Color32) {
     let bw = 3.0;
     let gap = (rect.width() - 3.0 * bw) / 2.0;
     for i in 0..3u8 {
         let h = rect.height() * (0.45 + 0.275 * i as f32);
         let x = rect.left() + i as f32 * (bw + gap);
         let bar = Rect::from_min_max(pos2(x, rect.bottom() - h), pos2(x + bw, rect.bottom()));
-        let c = if i < level { Color32::from_gray(225) } else { Color32::from_gray(75) };
+        let c = if i < level { lit } else { unlit };
         p.rect_filled(bar, 0.0, c);
     }
 }

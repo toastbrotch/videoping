@@ -4,14 +4,15 @@
 //!
 //! The header (videoping's ISF extensions, usable by any host):
 //! - `DESCRIPTION` (standard ISF): one paragraph; hover text in the finder
-//! - `WARNING`: e.g. a heavy shader; a grey ⚠ next to the shader name, the warning on hover
+//! - `FOOTPRINT`: light / medium / heavy, how much of a frame it takes (the same three steps as
+//!   the resource meter); the meter's bars, greyed, next to the shader name in the finder
 //! - `DESCRIPTION` in an input: what the slider does; hover text of the parameter
 //! - `DOC`: markdown, a list of lines (or one string): the text of the "?" window, with the slider
 //!   table built from the inputs after its intro
 //!
-//! From an .md (when the header has none of DOC, WARNING, input DESCRIPTIONs; features.md "shader
+//! From an .md (when the header has none of DOC, FOOTPRINT, input DESCRIPTIONs; features.md "shader
 //! documentation"): the first paragraph after the `# title`, the slider table
-//! `| **Label** | range | default | what it does |`, a `> ⚠ ...` line, the whole text.
+//! `| **Label** | range | default | what it does |`, the whole text.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -28,16 +29,13 @@ pub struct Doc {
     pub view: String,
     /// parameter label -> description (plain text, with range / default)
     pub params: HashMap<String, String>,
-    /// the warnings (plain text)
-    pub warnings: Vec<String>,
+    /// FOOTPRINT as the meter's level: 1 light, 2 medium, 3 heavy
+    pub footprint: Option<u8>,
 }
 
 impl Doc {
     pub fn param(&self, label: &str, name: &str) -> Option<&str> {
         self.params.get(label).or_else(|| self.params.get(name)).map(|s| s.as_str())
-    }
-    pub fn warning(&self) -> Option<String> {
-        (!self.warnings.is_empty()).then(|| self.warnings.join("\n\n"))
     }
 }
 
@@ -159,10 +157,7 @@ pub fn parse(md: &Path, text: &str) -> Doc {
                 para.push(t.to_string());
             }
         }
-        if let Some(q) = t.strip_prefix('>') {
-            if q.contains('⚠') {
-                d.warnings.push(plain(q.replace("⚠️", "").replace('⚠', "").trim()));
-            }
+        if t.starts_with('>') {
             continue;
         }
         if t.starts_with('|') {
@@ -200,7 +195,7 @@ pub fn parse(md: &Path, text: &str) -> Doc {
     d
 }
 
-/// The documentation of a shader: from its header when it has any (DESCRIPTION, WARNING, DOC, an
+/// The documentation of a shader: from its header when it has any (DESCRIPTION, FOOTPRINT, DOC, an
 /// input DESCRIPTION), else from the .md next to it; None when there is none.
 pub fn load(shader: &Path) -> Option<Doc> {
     let src = std::fs::read_to_string(shader).ok();
@@ -216,7 +211,7 @@ pub fn load(shader: &Path) -> Option<Doc> {
     (!hd.description.is_empty()).then(|| from_header(shader, &hd))
 }
 
-/// For the ai and MCP: the documentation as text (WARNING and DOC from the header, or the .md),
+/// For the ai and MCP: the documentation as text (FOOTPRINT and DOC from the header, or the .md),
 /// and each input's description by NAME. The header itself comes with the shader text.
 pub fn for_ai(shader: &Path) -> (Option<String>, HashMap<String, String>) {
     let src = std::fs::read_to_string(shader).ok();
@@ -224,8 +219,8 @@ pub fn for_ai(shader: &Path) -> (Option<String>, HashMap<String, String>) {
     let descs: HashMap<String, String> = hd.inputs.iter().filter(|i| !i.description.is_empty()).map(|i| (i.name.clone(), i.description.clone())).collect();
     if hd.has_extensions() {
         let mut t = vec![];
-        if !hd.warning.is_empty() {
-            t.push(format!("WARNING: {}", hd.warning));
+        if let Some(f) = hd.footprint {
+            t.push(format!("FOOTPRINT: {}", FOOTPRINTS[f as usize - 1]));
         }
         if !hd.doc.is_empty() {
             t.push(hd.doc.join("\n"));
@@ -239,7 +234,8 @@ pub fn for_ai(shader: &Path) -> (Option<String>, HashMap<String, String>) {
 #[derive(Default, Debug)]
 pub struct HeaderDoc {
     pub description: String,
-    pub warning: String,
+    /// 1 light, 2 medium, 3 heavy
+    pub footprint: Option<u8>,
     pub doc: Vec<String>,
     pub inputs: Vec<InputDoc>,
 }
@@ -280,12 +276,12 @@ impl HeaderDoc {
                     .collect()
             })
             .unwrap_or_default();
-        HeaderDoc { description: s(h.get("DESCRIPTION")), warning: s(h.get("WARNING")), doc, inputs }
+        HeaderDoc { description: s(h.get("DESCRIPTION")), footprint: footprint_level(&s(h.get("FOOTPRINT"))), doc, inputs }
     }
 
     /// Any of videoping's documentation keys (beyond the standard DESCRIPTION).
     pub fn has_extensions(&self) -> bool {
-        !self.warning.is_empty() || !self.doc.is_empty() || self.inputs.iter().any(|i| !i.description.is_empty())
+        self.footprint.is_some() || !self.doc.is_empty() || self.inputs.iter().any(|i| !i.description.is_empty())
     }
 }
 
@@ -343,7 +339,22 @@ fn title_of(shader: &Path) -> String {
     c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }
 
-/// The doc from a header: the intro (DOC up to its first heading, else DESCRIPTION), the warning,
+/// The values of FOOTPRINT, the meter's steps (isf-extensions.md).
+pub const FOOTPRINTS: [&str; 3] = ["light", "medium", "heavy"];
+
+/// What a step means, for the hover text.
+pub const FOOTPRINT_MEANING: [&str; 3] = [
+    "light: hardly counts, many can run together",
+    "medium: noticeable, a few at once",
+    "heavy: takes a large part of a frame on a laptop GPU",
+];
+
+/// "heavy" -> 3 (any case); None for anything else.
+pub fn footprint_level(s: &str) -> Option<u8> {
+    FOOTPRINTS.iter().position(|f| f.eq_ignore_ascii_case(s.trim())).map(|i| i as u8 + 1)
+}
+
+/// The doc from a header: the intro (DOC up to its first heading, else DESCRIPTION), the footprint,
 /// the slider table from the inputs, the rest of DOC.
 pub fn from_header(shader: &Path, h: &HeaderDoc) -> Doc {
     let split = h.doc.iter().position(|l| l.trim_start().starts_with('#')).unwrap_or(h.doc.len());
@@ -351,8 +362,8 @@ pub fn from_header(shader: &Path, h: &HeaderDoc) -> Doc {
     let rest = h.doc[split..].join("\n");
     let mut text = vec![];
     text.push(if intro.trim().is_empty() { h.description.clone() } else { intro.trim().to_string() });
-    if !h.warning.is_empty() {
-        text.push(format!("> ⚠ {}", h.warning.replace('\n', " ")));
+    if let Some(f) = h.footprint {
+        text.push(format!("**Footprint:** {}", FOOTPRINT_MEANING[f as usize - 1]));
     }
     if !h.inputs.is_empty() {
         let cell = |t: &str| t.replace('|', "\\|").replace('\n', " ");
@@ -380,7 +391,7 @@ pub fn from_header(shader: &Path, h: &HeaderDoc) -> Doc {
         summary: plain(&h.description),
         view,
         params,
-        warnings: if h.warning.is_empty() { vec![] } else { vec![h.warning.clone()] },
+        footprint: h.footprint,
     }
 }
 
@@ -432,7 +443,6 @@ mod tests {
         assert_eq!(d.param("Feedback-Gain (<0 = invers)", "x"), Some("Gain of the loop.\n(range: -2 – 2, default: -1.05)"));
         assert_eq!(d.param("nope", "Reset"), Some("Empties it.\n(range: on/off, default: off)"));
         assert_eq!(d.params.len(), 2);
-        assert_eq!(d.warning().as_deref(), Some("Flashing: with Haerte high it flips."));
         // the slider table (long cells) as a list, the short table stays
         let v = view_text("| Slider | Range | Default | What it does |\n|---|---|---|---|\n| **Gain** | -2 – 2 | -1.05 | Gain of the loop, negative inverts every generation. |\n\n| Value | Name |\n|---|---|\n| 1 | Mono |");
         assert_eq!(v, "- **Gain** · -2 – 2 · default -1.05 — Gain of the loop, negative inverts every generation.\n\n| Value | Name |\n|---|---|\n| 1 | Mono |");
@@ -442,7 +452,7 @@ mod tests {
     fn doc_from_header() {
         let h: serde_json::Value = serde_json::from_str(r###"{
           "DESCRIPTION": "Big **pixels**.",
-          "WARNING": "About 9 ms.",
+          "FOOTPRINT": "Heavy",
           "INPUTS": [
             { "NAME": "inputImage", "TYPE": "image" },
             { "NAME": "size", "LABEL": "Pixel size (px)", "TYPE": "float", "DEFAULT": 12.0, "MIN": 1.0, "MAX": 600.0,
@@ -464,10 +474,10 @@ mod tests {
         let d = from_header(Path::new("x/optical-feedback.fs"), &hd);
         assert_eq!(d.title, "Optical feedback");
         assert_eq!(d.summary, "Big pixels.");
-        assert_eq!(d.warning().as_deref(), Some("About 9 ms."));
+        assert_eq!(d.footprint, Some(3));
         assert_eq!(d.param("Pixel size (px)", "size"), Some("Size of the pixels.\n(range: 1 – 600, default: 12)"));
-        // the intro, the warning, the slider table, then the rest of DOC
-        let (i, w, t, r) = (d.view.find("Intro line.").unwrap(), d.view.find("> ⚠ About 9 ms.").unwrap(), d.view.find("## Sliders").unwrap(), d.view.find("## Tips").unwrap());
+        // the intro, the footprint, the slider table, then the rest of DOC
+        let (i, w, t, r) = (d.view.find("Intro line.").unwrap(), d.view.find("**Footprint:** heavy").unwrap(), d.view.find("## Sliders").unwrap(), d.view.find("## Tips").unwrap());
         assert!(i < w && w < t && t < r, "{}", d.view);
         assert!(d.view.contains("| **Shape** | choice | dots | squares \\| dots |"), "{}", d.view);
         // DOC as one string; no DOC: the DESCRIPTION is the intro
@@ -494,6 +504,7 @@ mod tests {
                 let h = crate::isf::header(&std::fs::read_to_string(&p).unwrap()).unwrap();
                 let hd = HeaderDoc::from_json(&h);
                 assert!(!hd.description.is_empty(), "{}: no DESCRIPTION", p.display());
+                assert!(hd.footprint.is_some(), "{}: no FOOTPRINT (light / medium / heavy)", p.display());
                 for i in &hd.inputs {
                     assert!(!i.description.is_empty(), "{}: input {} has no DESCRIPTION", p.display(), i.name);
                 }

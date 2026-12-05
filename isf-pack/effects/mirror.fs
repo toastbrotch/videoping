@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Mirrors one half of the picture onto the other: left-right, top-bottom or all four quarters. The mirror line can move and turn, so faces and buildings fold into symmetric creatures.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "geometry"],

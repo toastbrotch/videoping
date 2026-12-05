@@ -1,6 +1,6 @@
 /*{
   "DESCRIPTION": "Flashes the picture: to black, to white, inverted, to a color, or freezes it. Free running in flashes per second, or exactly on the beat by animating Phase with the bpm.",
-  "WARNING": "Fast flashing can trigger seizures in people with photosensitive epilepsy. Keep fast, high-contrast strobes short.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "time"],
@@ -26,6 +26,10 @@
     { }
   ],
   "DOC": [
+    "## Flashing",
+    "",
+    "Fast flashing can trigger seizures in people with photosensitive epilepsy. Keep fast, high-contrast strobes short.",
+    "",
     "## Tips",
     "",
     "- Freeze + rate 4 + flash length 0.5 = a stutter effect."

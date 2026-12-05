@@ -1,6 +1,6 @@
 /*{
   "DESCRIPTION": "Composite video with the faults of tired analog gear: a real NTSC / PAL encode and decode (dot crawl, rainbows, smeared color) plus random events: line jitter and tape wobble, sync tears, vertical roll, the color carrier losing lock, level errors, dropouts, head-switching noise and interference bursts.",
-  "WARNING": "About 9 ms per frame at 1080p on an Intel Iris Xe (fine on a dedicated GPU).",
+  "FOOTPRINT": "heavy",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "analog", "glitch", "stylize"],

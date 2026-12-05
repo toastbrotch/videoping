@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Video feedback: every frame is laid over the last ones, so movement leaves trails. With zoom, turn and drift the trails become tunnels, spirals and smoke; hue drift colors each echo.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "feedback", "time"],

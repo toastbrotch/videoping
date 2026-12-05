@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Classic video feedback: the last output is zoomed, turned and shifted and mixed back over the picture. Low feedback gives echoes, high feedback lets the loop take over into tunnels, spirals and streams.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0", "ISFVSN": "2", "CATEGORIES": ["effect", "feedback"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },

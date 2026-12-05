@@ -17,8 +17,8 @@ what makes ISF so easy to share. But some things a VJ needs are not in the forma
 - **What does this slider do?** The header has a name, a label, a range and a default per input,
   but nowhere to say what the input does or what happens at its extremes. Shader packs put that in
   a separate text file or on a web page, which gets lost as soon as the shader is passed on.
-- **Is it heavy?** A shader that takes 15 ms per frame on a laptop GPU, or that flashes hard,
-  should say so before it is on the projector.
+- **How heavy is it?** Three layers and their effects share one frame. A shader that takes a large
+  part of it on a laptop GPU should say so before it is on the projector.
 - **How do I use it?** Tips, the background of a look, which settings give what: there is a single
   `DESCRIPTION` line for all of it.
 - **Program state:** VJ software keeps things about a shader (the parameters you play most, how
@@ -34,7 +34,7 @@ named after it, so the generic part stays clean.
 | key | where | type | what it holds |
 |---|---|---|---|
 | `DESCRIPTION` | top level | string | **standard ISF**, unchanged: one paragraph, what the shader is. Programs show it in lists and on hover. |
-| `WARNING` | top level | string | **new**: what to know before using it, e.g. "About 15 ms per frame at 1080p on an Intel Iris Xe" or "Flashes hard". Plain text. Absent when there is nothing to warn about. |
+| `FOOTPRINT` | top level | string | **new**: how much of a frame the shader takes: `"light"`, `"medium"` or `"heavy"` (below). |
 | `DOC` | top level | list of strings | **new**: the documentation in Markdown, one string per line. How to use it, tips, background. |
 | `DESCRIPTION` | in an input | string | **new**: what this input does, in one or two plain sentences ("Size of the pixels: 12 = retro grain, 600 = a few giant blocks."). |
 | `VIDEOPING` | top level | object | **videoping only**: favorites and saved looks (below). Other programs ignore it. |
@@ -42,12 +42,30 @@ named after it, so the generic part stays clean.
 Not repeated anywhere: the title (the file name), ranges and defaults (`MIN`, `MAX`, `DEFAULT`,
 `LABELS`) and the license (`CREDIT`). A program builds those from what is already in the header.
 
+## FOOTPRINT
+
+Three steps, on purpose without milliseconds (those depend on the GPU):
+
+| value | means |
+|---|---|
+| `light` | hardly counts: many can run together |
+| `medium` | noticeable: a few at once |
+| `heavy` | takes a large part of a frame on a laptop GPU (integrated graphics, 1080p) |
+
+They are the same three steps as videoping's resource meter, which measures what a shader really
+takes on the machine it runs on: the footprint says what to expect before it runs, the meter what
+it is. Rate a shader by what it takes with its defaults on a laptop GPU; a setting that makes it
+much heavier is a tip for `DOC`.
+
+Everything else a VJ might want to know (it flashes, it needs a moving input) is information for
+`DOC`: flashing is part of VJing.
+
 ## an example
 
 ```json
 /*{
   "DESCRIPTION": "Turns the picture into big pixels: squares, round dots like an LED wall, or bars.",
-  "WARNING": "Average and brightest sampling cost about 3 ms more GPU time at 1080p.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "stylize"],
@@ -79,19 +97,21 @@ Not repeated anywhere: the title (the file name), ranges and defaults (`MIN`, `M
 - **`DOC` as a list of lines:** JSON strings can't contain line breaks, and one long string with
   `\n` is unreadable in the file. One string per line stays readable and gives clean diffs. A single
   string is accepted too.
-- **`WARNING` as its own key**, not a line inside `DOC`: a program can show a ⚠ next to the name
-  without parsing Markdown.
-- **Plain text where programs show it small** (`DESCRIPTION`, `WARNING`, the inputs' text), Markdown
+- **`FOOTPRINT` with three fixed values**, not a text and not milliseconds: a program can show it
+  as a mark or compare it, the steps mean the same on every GPU, and they match a live meter. What a
+  shader does (flashing, strobing) is information for `DOC`, not a key of its own.
+- **Plain text where programs show it small** (`DESCRIPTION`, the inputs' text), Markdown
   only in `DOC`, which is shown as a document.
 - **One key for one program's own data**, named after the program (`VIDEOPING`). Others can do the
   same with their name, and nothing collides with future ISF keys.
 
 # how videoping uses them
 
-- the finder shows `DESCRIPTION` on hover, a grey ⚠ next to the name when there is a `WARNING`
+- the finder shows `DESCRIPTION` on hover, and the `FOOTPRINT` as the resource meter's three bars,
+  greyed (expected); once the shader runs, its effect shows the real meter
 - a parameter's name shows its `DESCRIPTION` on hover, with range and default
 - **?** opens the documentation: the intro of `DOC` (up to its first heading; without `DOC`, the
-  `DESCRIPTION`), the warning, a table of all sliders built from the inputs, then the rest of `DOC`
+  `DESCRIPTION`), the footprint, a table of all sliders built from the inputs, then the rest of `DOC`
 - any ISF shader with a `DESCRIPTION` gets the hover text and the window, also shaders from
   elsewhere
 - the ai of the shader editor keeps the documentation true when it changes a shader, and gives new
@@ -115,7 +135,8 @@ All 51 shaders of videoping's shader pack are documented this way.
 # for shader authors
 
 - `DESCRIPTION`: one paragraph, no Markdown.
-- `WARNING`: only when needed; with a measured number when it is about speed.
+- `FOOTPRINT`: `light`, `medium` or `heavy`, with the defaults on a laptop GPU (videoping measures
+  it with its resource meter: under 15 % of a 60 fps frame is light, under 40 % medium).
 - `DOC`: Markdown, short, headings with `##`, one string per line.
 - every input a user sees gets a `DESCRIPTION`: what it does, and what its extremes look like when
   that is not obvious.
@@ -123,7 +144,7 @@ All 51 shaders of videoping's shader pack are documented this way.
 # for other programs
 
 - read the keys you can use, ignore the rest; nothing is required
-- show `WARNING` before the shader goes live (a mark next to its name is enough)
+- show `FOOTPRINT` before the shader goes live (a mark next to its name is enough)
 - put your own data under one key named after your program, not into the generic keys
 - please keep the keys when you save a shader
 

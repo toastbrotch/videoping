@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "A kaleidoscope: the picture is cut into mirrored wedges around a center and turned. From a calm six-fold mandala to a hundred flickering slivers.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "geometry", "kaleidoscope"],

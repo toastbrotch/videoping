@@ -22,7 +22,7 @@ PAGES = [
     ("install.md", "install.html", "install videoping",
      "How to install videoping on Linux: requirements, NDI, build, launcher, NVIDIA on hybrid laptops.", "install", True),
     ("isf-extensions.md", "isf-extensions.html", "ISF, a step further: videoping's ISF extensions",
-     "videoping's extension of the ISF shader format: documentation, warnings, favorites and saved looks inside the shader file, readable by any program.", "isf", False),
+     "videoping's extension of the ISF shader format: documentation, footprint, favorites and saved looks inside the shader file, readable by any program.", "isf", False),
 ]
 
 # the site bar: the same on every page (index.html and manual.html have it written in)
@@ -40,20 +40,21 @@ def fix_path(url: str) -> str:
 
 
 def inline(t: str) -> str:
-    # code spans first (their content is not formatted)
-    parts = re.split(r"(`[^`]+`)", t)
-    out = []
-    for p in parts:
-        if p.startswith("`") and p.endswith("`") and len(p) > 1:
-            out.append("<code>" + html.escape(p[1:-1]) + "</code>")
-            continue
-        p = html.escape(p, quote=False)
-        p = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", lambda m: f'<a href="{html.escape(fix_path(m.group(2)))}">{m.group(1)}</a>', p)
-        p = re.sub(r"(?<![\"=>])(https?://[^\s<)]+)", r'<a href="\1">\1</a>', p)
-        p = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", p)
-        p = re.sub(r"(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])", r"<i>\1</i>", p)
-        out.append(p)
-    return "".join(out)
+    # code spans become placeholders first (their content is not formatted), so bold / italic and
+    # links may contain code: **`FOOTPRINT` with three fixed values**
+    codes = []
+
+    def keep(m):
+        codes.append("<code>" + html.escape(m.group(1)) + "</code>")
+        return f"\x00{len(codes) - 1}\x00"
+
+    p = re.sub(r"`([^`]+)`", keep, t)
+    p = html.escape(p, quote=False)
+    p = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", lambda m: f'<a href="{html.escape(fix_path(m.group(2)))}">{m.group(1)}</a>', p)
+    p = re.sub(r"(?<![\"=>])(https?://[^\s<)]+)", r'<a href="\1">\1</a>', p)
+    p = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", p)
+    p = re.sub(r"(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])", r"<i>\1</i>", p)
+    return re.sub(r"\x00(\d+)\x00", lambda m: codes[int(m.group(1))], p)
 
 
 def slug(t: str) -> str:

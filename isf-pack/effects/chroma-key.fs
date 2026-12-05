@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Makes one color transparent, like a green screen: in the mixer (mix type A) the layer below shows there. Spill removal takes the green (or blue) cast off the edges; the edge can shrink or grow; the matte view shows what is kept.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "key", "color"],

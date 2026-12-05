@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Zoom, turn, stretch and move the picture, with a continuous spin and drift; outside the picture it stretches the border, tiles, mirrors or turns transparent.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "geometry"],

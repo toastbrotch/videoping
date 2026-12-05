@@ -71,7 +71,7 @@ fix them until it compiles; then look at the result with look (the editor previe
 inputs the user already has unless asked (renaming an input loses the user's setting and MIDI mappings); add new inputs at \
 the end; give them a LABEL, MIN, MAX and DEFAULT, so they work as sliders and on a MIDI controller. \
 The header also documents the shader (videoping's ISF extensions, other hosts ignore them): DESCRIPTION (one \
-paragraph: what it is), WARNING (only when it is heavy or flashes hard), DOC (markdown as a list of strings, one per \
+paragraph: what it is), FOOTPRINT (light / medium / heavy: how much of a frame it takes on a laptop GPU), DOC (markdown as a list of strings, one per \
 line: how to use it, tips) and a DESCRIPTION in each input (what the slider does, one or two plain sentences); give \
 new inputs a DESCRIPTION and keep all of it true when you change what the shader does. \
 videoping conventions: the defaults look natural, the ranges reach far into the extreme; output straight (not \
@@ -91,7 +91,7 @@ pub fn ai_tools() -> serde_json::Value {
         { "name": "edit_shader", "description": "Change the editor text by replacing exact pieces of it (fast: only the changed parts are sent). Each old text must occur exactly once in the current text (include enough surrounding text to make it unique); the edits are applied in order. It is compiled at once; the answer says whether it compiles, else the errors with file line numbers.", "inputSchema": { "type": "object", "properties": { "edits": { "type": "array", "items": { "type": "object", "properties": { "old": { "type": "string", "description": "exact text in the shader now" }, "new": { "type": "string", "description": "its replacement (empty = delete)" } }, "required": ["old", "new"] } }, "note": { "type": "string", "description": "a few words on what changed (shown to the user)" } }, "required": ["edits"] } },
         { "name": "look", "description": "The editor preview as PNG (a generator alone, an effect on the selected clip). Optional width (default 480).", "inputSchema": { "type": "object", "properties": { "width": { "type": "integer" } } } },
         { "name": "list_shaders", "description": "The shader files in the finder (generators and effects), optionally filtered by a substring of the name.", "inputSchema": { "type": "object", "properties": { "filter": { "type": "string" } } } },
-        { "name": "read_shader", "description": "Read another shader file from the finder (path as list_shaders shows it), e.g. to learn from it or reuse parts. Its documentation is in its header (DESCRIPTION, WARNING, DOC, a DESCRIPTION per input); an .md next to it comes along when there is one.", "inputSchema": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"] } }
+        { "name": "read_shader", "description": "Read another shader file from the finder (path as list_shaders shows it), e.g. to learn from it or reuse parts. Its documentation is in its header (DESCRIPTION, FOOTPRINT, DOC, a DESCRIPTION per input); an .md next to it comes along when there is one.", "inputSchema": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"] } }
     ])
 }
 

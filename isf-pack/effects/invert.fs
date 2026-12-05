@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Inverts the picture: the colors as a negative, only the brightness (colors stay), only the hue, or single channels. Amount fades through gray in between, which is a look of its own.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "color"],

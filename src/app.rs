@@ -426,7 +426,12 @@ impl App {
             finder_search: std::env::var("VIDEOPING_SELFTEST_FINDER").ok().filter(|_| std::env::var_os("VIDEOPING_SELFTEST").is_some()).unwrap_or_default(),
             finder_sel: None,
             finder_new_root: String::new(),
-            finder_cat: Some(FileKind::Clip),
+            // VIDEOPING_SELFTEST_FINDER_CAT=effects|generators: that category open (screenshot)
+            finder_cat: Some(match std::env::var("VIDEOPING_SELFTEST_FINDER_CAT").ok().filter(|_| std::env::var_os("VIDEOPING_SELFTEST").is_some()).as_deref() {
+                Some("effects") => FileKind::Effect,
+                Some("generators") => FileKind::Generator,
+                _ => FileKind::Clip,
+            }),
             vp: Default::default(),
             vp_tex: HashMap::new(),
             finder_open: HashMap::new(),
@@ -1641,16 +1646,17 @@ impl App {
     fn finder_row(&mut self, ui: &mut Ui, e: &FinderEntry, action: &mut Option<(PathBuf, FileKind, bool)>, fav_toggle: &mut Option<PathBuf>) {
         let fav = self.s.finder_favs.contains(&e.path);
         let selected = self.finder_sel.as_ref().is_some_and(|s| s.0 == e.path);
-        // shaders: the first paragraph of their .md on hover, ⚠ for a warning
+        // shaders: their description on hover
         let doc = if e.kind == FileKind::Clip { None } else { self.docs.get(&e.path) };
-        let warn = doc.as_ref().and_then(|d| d.warning());
-        let text = if warn.is_some() { format!("{}  ⚠", e.name) } else { e.name.clone() };
+        let text = e.name.clone();
         let tip = match &doc {
             Some(d) if !d.summary.is_empty() => format!("{}\n\n{}", d.summary, e.path.display()),
             _ => e.path.display().to_string(),
         };
-        let tip = match &warn {
-            Some(w) => format!("⚠ {w}\n\n{tip}"),
+        // FOOTPRINT: the meter's bars, greyed (expected, not measured)
+        let footprint = doc.as_ref().and_then(|d| d.footprint);
+        let tip = match footprint {
+            Some(f) => format!("{tip}\n\nfootprint {}", crate::shader_doc::FOOTPRINT_MEANING[f as usize - 1]),
             None => tip,
         };
         ui.horizontal(|ui| {
@@ -1670,6 +1676,9 @@ impl App {
             }
             if star_r.on_hover_text(if fav { "remove from favorites" } else { "favorite: pinned on top" }).clicked() {
                 *fav_toggle = Some(e.path.clone());
+            }
+            if let Some(f) = footprint {
+                widgets::footprint(ui, f, &format!("footprint (expected, from the shader): {}\nthe meter on an effect shows what it really takes", crate::shader_doc::FOOTPRINT_MEANING[f as usize - 1]));
             }
             r.dnd_set_drag_payload(Drag::File(e.path.clone(), e.kind.clone()));
             if r.double_clicked() {
@@ -3287,19 +3296,13 @@ fn param_label(ui: &mut Ui, label: &str, tip: &str, star: Option<bool>) -> bool 
     clicked
 }
 
-/// "?" (opens the shader's .md) and a grey ⚠ when it has a warning; true = "?" clicked.
+/// "?" (opens the shader's documentation); true = clicked.
 fn doc_buttons(ui: &mut Ui, d: &crate::shader_doc::Doc) -> bool {
     let tip = if d.summary.is_empty() { "documentation".to_string() } else { format!("{}\n\n(click: the whole documentation)", d.summary) };
     let clicked = widgets::btn(ui, "?").on_hover_ui(|ui| {
         ui.set_max_width(360.0);
         ui.label(tip);
     }).clicked();
-    if let Some(w) = d.warning() {
-        ui.label(egui::RichText::new("⚠").weak()).on_hover_ui(|ui| {
-            ui.set_max_width(360.0);
-            ui.label(w);
-        });
-    }
     clicked
 }
 
@@ -3580,6 +3583,10 @@ impl eframe::App for App {
         }
         if std::env::var("VIDEOPING_SELFTEST_SAVEAS").is_ok() {
             self.selftest_save_as(ctx, raw);
+            return;
+        }
+        if std::env::var("VIDEOPING_SELFTEST_FOOTPRINT").is_ok() {
+            self.selftest_footprint(ctx);
             return;
         }
         let _ = ctx;
@@ -4004,6 +4011,78 @@ impl App {
             _ => {}
         }
         t.drag_step += 1;
+    }
+
+    /// VIDEOPING_SELFTEST_FOOTPRINT=<dir>[:<dir>...]: the GPU time of every shader there, as the
+    /// resource meter sees it: a generator live in L1 (its own time), an effect as the only effect
+    /// on the clip in L2 (the effect's time); 3 s each, then the meter's step at the 60 fps budget
+    /// (features.md "footprint"). Prints one line per shader, then quits.
+    fn selftest_footprint(&mut self, ctx: &egui::Context) {
+        let Some(t) = self.selftest.as_mut() else { return };
+        let secs = t.start.elapsed().as_secs_f32();
+        if secs < 2.0 {
+            return;
+        }
+        let files: Vec<PathBuf> = {
+            let mut v: Vec<PathBuf> = std::env::var("VIDEOPING_SELFTEST_FOOTPRINT")
+                .unwrap_or_default()
+                .split(':')
+                .flat_map(|d| std::fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.path()))
+                .filter(|p| p.extension().is_some_and(|e| e == "fs"))
+                .collect();
+            v.sort();
+            v
+        };
+        // step k: shader k is set up at 2 + 3k s, read at 2 + 3k + 2.8 s
+        let k = ((secs - 2.0) / 3.0) as usize;
+        let step = t.drag_step as usize;
+        let (gen_id, clip_id) = (self.s.layers[0].instance, self.s.layers[1].instance);
+        if k >= files.len() {
+            if step == 2 * files.len() {
+                eprintln!("selftest footprint: done");
+                t.drag_step += 1;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            return;
+        }
+        let f = &files[k];
+        let into = (secs - 2.0) - 3.0 * k as f32;
+        if step == 2 * k {
+            // set up
+            t.drag_step += 1;
+            let Ok((info, _)) = isf::parse_info(f) else { return };
+            if info.is_effect {
+                if let Some(fx) = self.new_effect(f) {
+                    if let Some(c) = clip_id.and_then(|id| self.s.find_mut(id)) {
+                        c.effects = vec![fx];
+                    }
+                }
+            } else if let Some(g) = gen_id.and_then(|id| self.s.find_mut(id)) {
+                g.source = SourceKind::Generator { path: f.clone(), params: isf::default_params(&info) };
+                if let Some(c) = clip_id.and_then(|id| self.s.find_mut(id)) {
+                    c.effects.clear();
+                }
+            }
+        } else if step == 2 * k + 1 && into > 2.8 {
+            t.drag_step += 1;
+            let Some(r) = self.r.as_ref() else { return };
+            let effect = isf::classify(f) == Some(FileKind::Effect);
+            let ms = if effect {
+                clip_id.and_then(|id| self.s.find(id)).and_then(|c| c.effects.first()).and_then(|fx| r.meter.ms(meter::Key::Fx(fx.uid)))
+            } else {
+                gen_id.and_then(|id| r.meter.ms(meter::Key::Src(id)))
+            };
+            let budget = 1000.0 / 60.0;
+            match ms {
+                Some(ms) => eprintln!(
+                    "selftest footprint {}: {ms:.2} ms ({:.0} % of a 60 fps frame) -> {}",
+                    f.display(),
+                    ms / budget * 100.0,
+                    ["", "light", "medium", "heavy"][meter::gpu_level(ms, budget) as usize]
+                ),
+                None => eprintln!("selftest footprint {}: no reading", f.display()),
+            }
+        }
     }
 
     /// VIDEOPING_SELFTEST_SAVEAS: the clip effect (a copy of pixelate in the self-test folder) gets

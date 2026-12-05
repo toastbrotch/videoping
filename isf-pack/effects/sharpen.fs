@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Sharpens the picture (unsharp mask): a little crisps up a soft clip, a lot gives hard halos and a crunchy, over-processed look.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "blur"],

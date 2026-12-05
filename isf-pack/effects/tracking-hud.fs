@@ -1,6 +1,6 @@
 /*{
   "DESCRIPTION": "A machine-vision overlay that finds and tracks things in the picture: detector cells look for motion, brightness or one color and frame every active cell as a numbered box; a main tracker follows the center of all activity with crosshair, LOCK / SEARCH status and coordinates.",
-  "WARNING": "About 9 ms per frame at 1080p on an Intel Iris Xe (fine on a dedicated GPU).",
+  "FOOTPRINT": "medium",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "hud", "analysis", "overlay"],

@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Pulls the red, green and blue parts of the picture apart: a slight lens fringe, a 3D-glasses look, or three ghost copies flying apart. Sideways, zooming out from the center, or turning.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "color", "glitch"],

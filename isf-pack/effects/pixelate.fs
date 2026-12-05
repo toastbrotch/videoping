@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Turns the picture into big pixels: squares, round dots like an LED wall, or bars. From a slight retro grain to a few giant blocks.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "retro", "geometry"],

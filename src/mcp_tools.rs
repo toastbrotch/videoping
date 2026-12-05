@@ -247,7 +247,7 @@ impl App {
                         if !images.is_empty() {
                             lines.push(format!("image inputs: {}", images.join(", ")));
                         }
-                        // the documentation (the header's WARNING and DOC, or the .md next to it)
+                        // the documentation (the header's FOOTPRINT and DOC, or the .md next to it)
                         if let Some(d) = doc {
                             lines.push(format!("\ndocumentation:\n{d}"));
                         }

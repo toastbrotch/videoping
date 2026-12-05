@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Keeps one color and drains the rest to gray (the 'Sin City' look), or with Rest saturation above 1 cranks the rest into over-saturation instead.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0", "ISFVSN": "2", "CATEGORIES": ["effect", "color"],
   "INPUTS": [
     { "NAME": "inputImage", "TYPE": "image" },

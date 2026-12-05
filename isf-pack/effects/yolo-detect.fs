@@ -1,6 +1,6 @@
 /*{
   "DESCRIPTION": "The look of an AI object detector (YOLO style), built on blob detection: every connected region (bright, dark, moving or of one color) gets a class-colored box with a label bar naming its class and a confidence, like PERSON 0.93, plus an optional segmentation mask and outline. No neural network inside.",
-  "WARNING": "About 8 ms per frame at 1080p on an Intel Iris Xe (fine on a dedicated GPU).",
+  "FOOTPRINT": "heavy",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "hud", "analysis", "overlay"],

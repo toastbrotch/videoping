@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Finds the edges in the picture: glowing lines on black like a neon drawing, lines laid over the picture, or dark ink outlines for a comic look.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "stylize"],

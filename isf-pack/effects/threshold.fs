@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Splits the picture into two colors at a brightness threshold: hard black and white, a soft two-tone print, or per color channel for a pop-art look.",
+  "FOOTPRINT": "light",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "color"],

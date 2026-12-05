@@ -1,5 +1,6 @@
 /*{
   "DESCRIPTION": "Reduces the picture to its N most common colors, like the ColorReduce FreeFrame plugin: the colors of the frame are counted on a coarse 6 x 6 x 6 grid, the N most frequent become the palette, and every pixel takes the nearest of them. The palette comes from the picture itself and changes with it. Palette rotate swaps the colors while the shapes stay.",
+  "FOOTPRINT": "medium",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "color", "retro"],

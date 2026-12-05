@@ -1,6 +1,6 @@
 /*{
   "DESCRIPTION": "A wild halftone print: the picture re-printed as up to four rotated dot screens, one per ink. Huge dots, seven dot shapes that morph into each other, eight color schemes, ink offsets that spin, smeared colors, a warped screen, pulsing waves and a Chaos control.",
-  "WARNING": "About 15 ms per frame at 1080p on an Intel Iris Xe (fine on a dedicated GPU).",
+  "FOOTPRINT": "heavy",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "stylize", "glitch", "color-effect"],

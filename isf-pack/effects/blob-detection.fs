@@ -1,6 +1,6 @@
 /*{
   "DESCRIPTION": "Finds connected regions in the picture (bright, dark, moving or of one color) and outlines them like a machine-vision system: smooth contour lines along each blob's real edge, a color per blob, bounding boxes with IDs and sizes, centroid crosses and optional links between the blobs.",
-  "WARNING": "About 8 ms per frame at 1080p on an Intel Iris Xe (fine on a dedicated GPU).",
+  "FOOTPRINT": "heavy",
   "CREDIT": "videoping shader pack, written by Claude, guided by VJ mr.shintla of videopong.net - CC BY-NC-SA 4.0",
   "ISFVSN": "2",
   "CATEGORIES": ["effect", "hud", "analysis", "overlay"],
