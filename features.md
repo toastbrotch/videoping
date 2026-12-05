@@ -557,6 +557,14 @@ earlier idea, decided 2026-11-21:
 - MCP frame source "editor" (Claude Code can look at the editor preview too)
 - self-test: VIDEOPING_SELFTEST_EDIT=<.fs> (error typed in → mapped line, fixed, file untouched); + VIDEOPING_SELFTEST_AI=<mock> = the editor's ai against a mock (get, broken set, fixed set, look)
 
+## dialogs and windows over the ui — decided + built 2026-12-05
+- they stand out (the maker: "popups better seen"): a plum outline (1.5 px), a darker fill and a deep shadow
+- dialogs that wait for an answer (quit, new, save as) dim the rest of the ui: black at 70 % (egui's default is
+  40 %; the maker: "dimm even more", and "save as" became such a dialog too); Escape or a click outside cancels
+- the documentation windows ("?") get the outline but no dimming: they stay open while playing, the ui behind
+  them must stay usable
+- tooltips and menus keep egui's frame (plum on every hover text would be too much; they sit at what opened them)
+
 ## save as (a look as its own shader) — decided + built 2026-12-05
 - "save as…" on every effect (header, after ✎) and next to "generator" in the prepare detail: a copy of the shader
   with the current state; named "save as" (the maker: "it simply is more a save as", the same words as the editor),

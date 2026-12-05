@@ -1123,7 +1123,7 @@ impl App {
         let editor = self.shed.dirty();
         let mut quit = false;
         let mut cancel = false;
-        let resp = egui::Modal::new(egui::Id::unique("confirm_quit")).show(ctx, |ui| {
+        let resp = dialog(ctx, "confirm_quit").show(ctx, |ui| {
             ui.set_width(340.0);
             ui.label(egui::RichText::new("quit videoping?").strong());
             ui.add_space(4.0);
@@ -1162,7 +1162,7 @@ impl App {
         }
         let mut clear = false;
         let mut cancel = false;
-        let resp = egui::Modal::new(egui::Id::unique("confirm_new")).show(ctx, |ui| {
+        let resp = dialog(ctx, "confirm_new").show(ctx, |ui| {
             ui.set_width(320.0);
             ui.label(egui::RichText::new("start a new session?").strong());
             ui.add_space(4.0);
@@ -2439,46 +2439,44 @@ impl App {
 
     fn save_as_window(&mut self, ctx: &egui::Context) {
         let Some(sa) = self.save_as.as_mut() else { return };
-        let mut open = true;
         let mut save = false;
         let mut cancel = false;
-        egui::Window::new("save as")
-            .id(egui::Id::unique("save as"))
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .default_pos(ctx.pointer_latest_pos().unwrap_or_default())
-            .show(ctx, |ui| {
-                ui.label(egui::RichText::new("a copy of the shader with the current values, animations and mix as its defaults; this effect / generator then uses the copy").weak());
-                ui.horizontal(|ui| {
-                    ui.label("name");
-                    let r = ui.add(egui::TextEdit::singleline(&mut sa.name).desired_width(240.0));
-                    if sa.focus {
-                        r.request_focus();
-                        sa.focus = false;
-                    }
-                    if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                        save = true;
-                    }
-                    ui.label(".fs");
-                });
-                ui.horizontal(|ui| {
-                    ui.label("folder");
-                    ui.add(egui::TextEdit::singleline(&mut sa.dir).desired_width(320.0));
-                });
-                if !sa.error.is_empty() {
-                    ui.colored_label(Color32::RED, &sa.error);
+        let resp = dialog(ctx, "save as").show(ctx, |ui| {
+            ui.label(egui::RichText::new("save as").strong());
+            ui.add_space(2.0);
+            ui.label(egui::RichText::new("a copy of the shader with the current values, animations and mix as its defaults; this effect / generator then uses the copy").weak());
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.label("name");
+                let r = ui.add(egui::TextEdit::singleline(&mut sa.name).desired_width(240.0));
+                if sa.focus {
+                    r.request_focus();
+                    sa.focus = false;
                 }
-                ui.horizontal(|ui| {
-                    if widgets::btn(ui, "save").clicked() {
-                        save = true;
-                    }
-                    if widgets::btn(ui, "cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                        cancel = true;
-                    }
-                });
+                if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    save = true;
+                }
+                ui.label(".fs");
             });
-        if !open || cancel {
+            ui.horizontal(|ui| {
+                ui.label("folder");
+                ui.add(egui::TextEdit::singleline(&mut sa.dir).desired_width(320.0));
+            });
+            if !sa.error.is_empty() {
+                ui.colored_label(Color32::RED, &sa.error);
+            }
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                if widgets::btn(ui, "save").clicked() {
+                    save = true;
+                }
+                if widgets::btn(ui, "cancel").clicked() {
+                    cancel = true;
+                }
+            });
+        });
+        // Escape or a click outside: cancel
+        if cancel || (resp.should_close() && !save) {
             self.save_as = None;
             return;
         }
@@ -2578,7 +2576,8 @@ impl App {
             };
             let mut open = true;
             let title = if doc.title.is_empty() { isf::display_name(shader) } else { doc.title.clone() };
-            egui::Window::new(title)
+            egui::Window::new(egui::RichText::new(title).strong())
+                .frame(dialog_frame(ctx, false))
                 .id(egui::Id::unique(("doc", shader)))
                 .open(&mut open)
                 .default_size(vec2(720.0, 640.0))
@@ -3384,6 +3383,24 @@ fn load_symbol_fonts(ctx: &egui::Context) {
     ctx.set_fonts(fonts);
 }
 
+/// The frame of dialogs and windows over the ui (save as, documentation, the quit / new
+/// questions): a plum outline and a deep shadow, so they stand out from the panels behind them.
+/// Tooltips and menus keep egui's own frame (they sit at what opened them). `modal`: with inner
+/// margin (a Modal has no title bar).
+fn dialog_frame(ctx: &egui::Context, modal: bool) -> egui::Frame {
+    let style = ctx.global_style();
+    let f = if modal { egui::Frame::popup(&style).inner_margin(14) } else { egui::Frame::window(&style) };
+    f.stroke(egui::Stroke::new(1.5, ACCENT))
+        .fill(Color32::from_gray(24))
+        .shadow(egui::Shadow { offset: [0, 8], blur: 28, spread: 2, color: Color32::from_black_alpha(200) })
+}
+
+/// A dialog that waits for an answer (quit, new, save as): the rest of the ui dimmed well below
+/// it (egui's default backdrop is black at 40 %, this one 70 %), and the plum frame.
+fn dialog(ctx: &egui::Context, id: &str) -> egui::Modal {
+    egui::Modal::new(egui::Id::unique(id)).frame(dialog_frame(ctx, true)).backdrop_color(Color32::from_black_alpha(180))
+}
+
 fn style(ctx: &egui::Context) {
     load_symbol_fonts(ctx);
     ctx.set_visuals(egui::Visuals::dark());
@@ -3999,7 +4016,14 @@ impl App {
         }
         let dir = t.dir.clone();
         let step = t.drag_step;
-        t.drag_step += 1;
+        // "hold": the dialog stays open until 6 s (the screenshot at 4.5 s shows it)
+        let hold = std::env::var("VIDEOPING_SELFTEST_SAVEAS").is_ok_and(|v| v == "hold") && t.start.elapsed().as_secs_f32() < 6.0;
+        if !(step == 8 && hold) {
+            t.drag_step += 1;
+        }
+        if step == 8 && hold {
+            return;
+        }
         let btn: Option<Rect> = ctx.data(|d| d.get_temp(egui::Id::unique("selftest_save_as")));
         let click = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
         let Some(id) = self.s.selected_instance else { return };
