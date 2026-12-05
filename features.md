@@ -449,6 +449,7 @@ earlier idea, decided 2026-11-21:
 - bool inputs are shown as the big checkbox (accent color), not as a 0..1 slider; same layout as the sliders: name in the left label column, checkbox where the slider starts
   - bool inputs are declared as `uniform bool`; if a shader then does not compile (it compares them like floats, e.g. `if (uInvert > 0.5)`), it is compiled again with them declared as `float` (0.0 / 1.0), so such shaders still run unchanged
 - color inputs and choices (long inputs with VALUES/LABELS): same layout, name in the left label column, control where the slider starts
+- one-line parameters (choices, checkboxes, colors) get 5 px more space above and below (2026-12-05, the maker: "too narrow vertically"): a slider takes two lines (bar + play buttons), so the one-line rows sat too close to their neighbours
 - choices of generators and effects are a row of buttons (wrapping onto more lines), the active one in plum: one click
   to any option, no dropdown, no scrolling (decided 2026-11-27; only there: the other dropdowns of the ui, e.g.
   resolution, midi profile and mode, mapping preset, ai model, stay)

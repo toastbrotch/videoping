@@ -2890,7 +2890,7 @@ fn params_ui(ui: &mut Ui, info: &IsfInfo, params: &mut [Param], doc: Option<&cra
                     anim_ui(ui, &inp.label, &tip, &mut a[0], *min, *max, true)
                 } else {
                     // same layout as the sliders: name column, then the control
-                    ui.horizontal_top(|ui| {
+                    single_row(ui, |ui| {
                         param_label(ui, &inp.label, &tip);
                         let cur = a[0].value.round() as i32;
                         let opts: Vec<(i32, String, String)> = labels.iter().map(|(v, l)| (*v, l.clone(), String::new())).collect();
@@ -2906,7 +2906,7 @@ fn params_ui(ui: &mut Ui, info: &IsfInfo, params: &mut [Param], doc: Option<&cra
             }
             (InputKind::Bool { .. }, ParamValue::Bool(b)) => {
                 // same layout as the sliders: name column, then the control
-                ui.horizontal_top(|ui| {
+                single_row(ui, |ui| {
                     param_label(ui, &inp.label, &tip);
                     widgets::check(ui, b, ACCENT);
                 });
@@ -2918,7 +2918,7 @@ fn params_ui(ui: &mut Ui, info: &IsfInfo, params: &mut [Param], doc: Option<&cra
             }
             (InputKind::Color { .. }, ParamValue::Color(c)) => {
                 // same layout as the sliders: name column, then the control
-                ui.horizontal_top(|ui| {
+                single_row(ui, |ui| {
                     param_label(ui, &inp.label, &tip);
                     ui.color_edit_button_rgba_unmultiplied(c);
                 });
@@ -2943,6 +2943,18 @@ fn params_ui(ui: &mut Ui, info: &IsfInfo, params: &mut [Param], doc: Option<&cra
 
 /// Width of the parameter label column.
 const PARAM_LABEL_W: f32 = 120.0;
+
+/// Extra space above and below a one-line parameter (choice, checkbox, color): a slider takes two
+/// lines (bar + play buttons), so without it the one-line rows sit too close to their neighbours.
+const SINGLE_ROW_GAP: f32 = 5.0;
+
+/// A one-line parameter row (name column, then the control), with SINGLE_ROW_GAP around it.
+fn single_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<R> {
+    ui.add_space(SINGLE_ROW_GAP);
+    let r = ui.horizontal_top(add);
+    ui.add_space(SINGLE_ROW_GAP);
+    r
+}
 
 fn anim_ui(ui: &mut Ui, label: &str, tip: &str, a: &mut AnimParam, min: f32, max: f32, integer: bool) {
     // the label column spans both rows (slider + play buttons): a name that wraps onto a second
