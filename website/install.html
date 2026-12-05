@@ -6,7 +6,7 @@
 <title>install videoping</title>
 <meta name="description" content="How to install videoping on Linux: requirements, NDI, build, launcher, NVIDIA on hybrid laptops.">
 <link rel="icon" href="logo/videoping-v2-icon.svg">
-<!-- generated from install.md by scripts/install-html.py: edit install.md, then run the script -->
+<!-- generated from install.md by scripts/pages.py: edit install.md, then run the script -->
 <style>
 :root { --bg:#141414; --card:#1e1e23; --line:#2a2a31; --text:#e9e7ec; --muted:#9b98a3; --accent:#8b4a87; --accent2:#c999c5;
   --l1:#1b6898; --l2:#388e3c; --l3:#c8640a; }
@@ -44,12 +44,13 @@ th { background:var(--card); }
 <body>
 <div class="stripes"><i></i><i></i><i></i></div>
 <header class="site"><div class="in">
-  <a href="index.html">home</a><a href="manual.html">manual</a><a href="install.html" aria-current="page">install</a><a href="https://github.com/toastbrotch/videoping/releases">changes</a><a href="https://github.com/toastbrotch/videoping">github</a>
+  <a href="index.html">home</a><a href="manual.html">manual</a><a href="install.html" aria-current="page">install</a><a href="isf-extensions.html">isf extensions</a><a href="https://github.com/toastbrotch/videoping/releases">changes</a><a href="https://github.com/toastbrotch/videoping">github</a>
 </div></header>
 <main>
 <img class="logo" src="logo/videoping-v2-logo.png" alt="videoping">
 <h1>install videoping</h1>
 <p>videoping is a personal live vjing tool for Linux. Each release has a <b>.deb</b> (Ubuntu / Debian / Pop!_OS 22.04 or newer) and a <b>tar.gz</b> (other distributions) on <a href="https://github.com/toastbrotch/videoping/releases">GitHub Releases</a>; or build it from source (see step 3; details in <code>dev.md</code>).</p>
+<p><b>Without installing anything:</b> <a href="https://github.com/ratte/videoping-live">videoping live</a> is a bootable live Linux image (Debian 13, USB stick or DVD) that starts videoping full screen by itself: write it to a stick, boot from it, play. Nothing is installed on the machine's disk. It brings the GPU drivers (also the proprietary NVIDIA driver as a boot menu entry, for hybrid laptops too), hardware decoding, MIDI, audio and network; the NDI runtime can be added from its menu. Nothing is saved between boots unless you set up persistence. How to write the stick and boot it: its <a href="https://github.com/ratte/videoping-live#readme">README</a>, the images on its <a href="https://github.com/ratte/videoping-live/releases">releases</a>.</p>
 <p>Tested on Pop!_OS 24.04 (Ubuntu 24.04 base), Intel Iris Xe, Wayland.</p>
 <p>This guide is also a page of the website: <code>website/install.html</code> (generated from this file).</p>
 <p>License: videoping is free software under the GPL 3.0 or later (<code>LICENSE</code>); the shaders that come with it are CC BY-NC-SA 4.0 (<code>LICENSE-shaders.md</code>).</p>

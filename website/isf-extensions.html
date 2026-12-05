@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISF, a step further: videoping&#x27;s ISF extensions</title>
+<meta name="description" content="videoping&#x27;s extension of the ISF shader format: documentation, warnings, favorites and saved looks inside the shader file, readable by any program.">
+<link rel="icon" href="logo/videoping-v2-icon.svg">
+<!-- generated from isf-extensions.md by scripts/pages.py: edit isf-extensions.md, then run the script -->
+<style>
+:root { --bg:#141414; --card:#1e1e23; --line:#2a2a31; --text:#e9e7ec; --muted:#9b98a3; --accent:#8b4a87; --accent2:#c999c5;
+  --l1:#1b6898; --l2:#388e3c; --l3:#c8640a; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16.5px/1.65 system-ui,-apple-system,"Segoe UI",Ubuntu,Cantarell,"DejaVu Sans",sans-serif; }
+a { color:var(--accent2); }
+.stripes { display:flex; height:4px; } .stripes i { flex:1; }
+.stripes i:nth-child(1) { background:var(--l1); } .stripes i:nth-child(2) { background:var(--l2); } .stripes i:nth-child(3) { background:var(--l3); }
+/* site bar: the same on every page of the website; a thin dark strip, so it does not look like the page's own menu */
+header.site { background:#0b0b0c; border-bottom:1px solid #222227; font:13px/1.2 system-ui,-apple-system,"Segoe UI",Ubuntu,Cantarell,"DejaVu Sans",sans-serif; }
+header.site .in { max-width:1180px; margin:0 auto; padding:0 24px; display:flex; flex-wrap:wrap; justify-content:flex-end; column-gap:18px; }
+header.site a { display:block; padding:6px 0 4px; border-bottom:2px solid transparent; color:#8a8792; text-decoration:none; }
+header.site a:hover { color:#e9e7ec; text-decoration:none; }
+header.site a[aria-current] { color:#e9e7ec; border-bottom-color:#8b4a87; }
+@media (max-width:480px) { header.site .in { padding:0 16px; column-gap:14px; } }
+main { max-width:900px; margin:0 auto; padding:30px 20px 80px; }
+img.logo { width:min(420px,80%); display:block; margin:10px 0 20px; }
+h1 { font-size:38px; margin:0 0 10px; letter-spacing:-.5px; }
+h2 { font-size:26px; margin:46px 0 10px; padding-top:18px; border-top:1px solid var(--line); }
+h3 { font-size:19px; margin:28px 0 8px; }
+.toc { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 20px; margin:20px 0; }
+.toc b { color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:1px; }
+.toc ol { margin:6px 0 0; }
+code { font-family:ui-monospace,"DejaVu Sans Mono",Menlo,monospace; font-size:.92em; background:#25252b; padding:1px 5px; border-radius:4px; }
+pre { background:#0b0b0c; border:1px solid var(--line); border-radius:8px; padding:14px 16px; overflow-x:auto; scrollbar-color:#3a3a40 #0b0b0c; }
+pre code { background:none; padding:0; font-size:14px; color:#d6d3da; }
+li { margin:5px 0; }
+table { border-collapse:collapse; margin:14px 0; }
+th, td { border:1px solid var(--line); padding:7px 12px; text-align:left; }
+th { background:var(--card); }
+.alpha { border:1px solid rgba(240,195,106,.4); background:rgba(240,195,106,.06); color:#f0c36a; border-radius:8px; padding:10px 14px; font-size:15px; }
+@media (max-width:560px) { h1 { font-size:30px; } }
+</style>
+</head>
+<body>
+<div class="stripes"><i></i><i></i><i></i></div>
+<header class="site"><div class="in">
+  <a href="index.html">home</a><a href="manual.html">manual</a><a href="install.html">install</a><a href="isf-extensions.html" aria-current="page">isf extensions</a><a href="https://github.com/toastbrotch/videoping/releases">changes</a><a href="https://github.com/toastbrotch/videoping">github</a>
+</div></header>
+<main>
+<h1>ISF, a step further</h1>
+<p>videoping runs <a href="https://docs.isf.video">ISF</a> shaders as they are, and adds a few keys to the ISF header so a shader can carry more inside its own file: its documentation, the parameters you play most, and a look you saved. Other ISF programs still load these shaders: they skip keys they don't know.</p>
+<p>This page explains what the keys are, why they look the way they do, and how other programs can use them. It is a proposal: videoping and its shader pack use it since version 0.0.4, and comments and other hosts are welcome (issues on <a href="https://github.com/toastbrotch/videoping/issues">GitHub</a>).</p>
+
+
+<div class="toc"><b>contents</b><ol><li><a href="#why">why</a></li><li><a href="#the-keys">the keys</a></li><li><a href="#why-it-looks-like-this">why it looks like this</a></li><li><a href="#how-videoping-uses-them">how videoping uses them</a></li><li><a href="#for-shader-authors">for shader authors</a></li><li><a href="#for-other-programs">for other programs</a></li><li><a href="#compatibility">compatibility</a></li></ol></div>
+<h2 id="why">why</h2>
+<p>An ISF shader is one file: a JSON header that describes its inputs, then the GLSL code. That is what makes ISF so easy to share. But some things a VJ needs are not in the format:</p>
+<ul><li>
+<b>What does this slider do?</b> The header has a name, a label, a range and a default per input, but nowhere to say what the input does or what happens at its extremes. Shader packs put that in a separate text file or on a web page, which gets lost as soon as the shader is passed on.
+</li><li>
+<b>Is it heavy?</b> A shader that takes 15 ms per frame on a laptop GPU, or that flashes hard, should say so before it is on the projector.
+</li><li>
+<b>How do I use it?</b> Tips, the background of a look, which settings give what: there is a single <code>DESCRIPTION</code> line for all of it.
+</li><li>
+<b>Program state:</b> VJ software keeps things about a shader (the parameters you play most, how they were animated when you liked the look). Without a place in the file, this stays locked in one program's settings.
+</li></ul>
+<p>videoping's answer: put it into the header, where it travels with the file. Generic information gets generic keys that any program can read; what only videoping understands goes under one key named after it, so the generic part stays clean.</p>
+<h2 id="the-keys">the keys</h2>
+<table><tr><th>key</th><th>where</th><th>type</th><th>what it holds</th></tr>
+<tr><td><code>DESCRIPTION</code></td><td>top level</td><td>string</td><td><b>standard ISF</b>, unchanged: one paragraph, what the shader is. Programs show it in lists and on hover.</td></tr>
+<tr><td><code>WARNING</code></td><td>top level</td><td>string</td><td><b>new</b>: what to know before using it, e.g. "About 15 ms per frame at 1080p on an Intel Iris Xe" or "Flashes hard". Plain text. Absent when there is nothing to warn about.</td></tr>
+<tr><td><code>DOC</code></td><td>top level</td><td>list of strings</td><td><b>new</b>: the documentation in Markdown, one string per line. How to use it, tips, background.</td></tr>
+<tr><td><code>DESCRIPTION</code></td><td>in an input</td><td>string</td><td><b>new</b>: what this input does, in one or two plain sentences ("Size of the pixels: 12 = retro grain, 600 = a few giant blocks.").</td></tr>
+<tr><td><code>VIDEOPING</code></td><td>top level</td><td>object</td><td><b>videoping only</b>: favorites and saved looks (below). Other programs ignore it.</td></tr>
+</table>
+<p>Not repeated anywhere: the title (the file name), ranges and defaults (<code>MIN</code>, <code>MAX</code>, <code>DEFAULT</code>, <code>LABELS</code>) and the license (<code>CREDIT</code>). A program builds those from what is already in the header.</p>
+<h3 id="an-example">an example</h3>
+<pre><code>/*{
+  &quot;DESCRIPTION&quot;: &quot;Turns the picture into big pixels: squares, round dots like an LED wall, or bars.&quot;,
+  &quot;WARNING&quot;: &quot;Average and brightest sampling cost about 3 ms more GPU time at 1080p.&quot;,
+  &quot;CREDIT&quot;: &quot;videoping shader pack - CC BY-NC-SA 4.0&quot;,
+  &quot;ISFVSN&quot;: &quot;2&quot;,
+  &quot;CATEGORIES&quot;: [&quot;effect&quot;, &quot;stylize&quot;],
+  &quot;INPUTS&quot;: [
+    { &quot;NAME&quot;: &quot;inputImage&quot;, &quot;TYPE&quot;: &quot;image&quot; },
+    { &quot;NAME&quot;: &quot;size&quot;, &quot;LABEL&quot;: &quot;Pixel size (px)&quot;, &quot;TYPE&quot;: &quot;float&quot;, &quot;DEFAULT&quot;: 12.0, &quot;MIN&quot;: 1.0, &quot;MAX&quot;: 600.0,
+      &quot;DESCRIPTION&quot;: &quot;Size of the pixels: 12 = retro grain, 600 = a few giant blocks.&quot; },
+    { &quot;NAME&quot;: &quot;shape&quot;, &quot;LABEL&quot;: &quot;Shape&quot;, &quot;TYPE&quot;: &quot;long&quot;, &quot;DEFAULT&quot;: 0, &quot;VALUES&quot;: [0, 1], &quot;LABELS&quot;: [&quot;squares&quot;, &quot;round dots&quot;],
+      &quot;DESCRIPTION&quot;: &quot;squares, or round dots (an LED wall).&quot; }
+  ],
+  &quot;DOC&quot;: [
+    &quot;## Tips&quot;,
+    &quot;&quot;,
+    &quot;- Round dots + gap 0.2 + size by brightness 1 = a halftone print.&quot;
+  ],
+  &quot;VIDEOPING&quot;: {&quot;favorites&quot;: [&quot;size&quot;]}
+}*/</code></pre>
+<h2 id="why-it-looks-like-this">why it looks like this</h2>
+<ul><li>
+<b>In the header, not next to it.</b> A Markdown file next to the shader was videoping's first approach; it got lost when shaders were shared, and its slider table had to be kept in step with the header by hand.
+</li><li>
+**A <code>DESCRIPTION</code> inside each input**, not a separate list of parameters: everything about an input stays in one place, no names are written twice (a renamed input can't leave its text behind), and it is how ISF already works: everything about an input (<code>LABEL</code>, <code>LABELS</code>, <code>IDENTITY</code>, …) sits in the input itself.
+</li><li>
+**<code>DOC</code> as a list of lines:** JSON strings can't contain line breaks, and one long string with <code>\n</code> is unreadable in the file. One string per line stays readable and gives clean diffs. A single string is accepted too.
+</li><li>
+**<code>WARNING</code> as its own key**, not a line inside <code>DOC</code>: a program can show a ⚠ next to the name without parsing Markdown.
+</li><li>
+<b>Plain text where programs show it small</b> (<code>DESCRIPTION</code>, <code>WARNING</code>, the inputs' text), Markdown only in <code>DOC</code>, which is shown as a document.
+</li><li>
+<b>One key for one program's own data</b>, named after the program (<code>VIDEOPING</code>). Others can do the same with their name, and nothing collides with future ISF keys.
+</li></ul>
+<h2 id="how-videoping-uses-them">how videoping uses them</h2>
+<ul><li>
+the finder shows <code>DESCRIPTION</code> on hover, a grey ⚠ next to the name when there is a <code>WARNING</code>
+</li><li>
+a parameter's name shows its <code>DESCRIPTION</code> on hover, with range and default
+</li><li>
+<b>?</b> opens the documentation: the intro of <code>DOC</code> (up to its first heading; without <code>DOC</code>, the <code>DESCRIPTION</code>), the warning, a table of all sliders built from the inputs, then the rest of <code>DOC</code>
+</li><li>
+any ISF shader with a <code>DESCRIPTION</code> gets the hover text and the window, also shaders from elsewhere
+</li><li>
+the ai of the shader editor keeps the documentation true when it changes a shader, and gives new inputs a <code>DESCRIPTION</code>
+</li></ul>
+<p>All 51 shaders of videoping's shader pack are documented this way.</p>
+<h3 id="videoping-s-own-key">videoping's own key</h3>
+<p><code>VIDEOPING</code> holds what only videoping understands:</p>
+<ul><li>
+<code>&quot;favorites&quot;: [&quot;size&quot;, &quot;shape&quot;]</code>: the inputs (by <code>NAME</code>) the user starred. videoping shows them first and folds the others away. Written when the user clicks a star; only this key changes, the rest of the file stays as it is.
+</li><li>
+written by <b>save as</b> (a copy of a shader with the current values as its <code>DEFAULT</code>s, which every program uses): <code>&quot;from&quot;</code> (the original's file name), <code>&quot;saved&quot;</code> (date and time), <code>&quot;bpm&quot;</code> (the tempo then; shown only), <code>&quot;anim&quot;</code> (input <code>NAME</code> → how it was animated: range, play mode, loop, speed), and for an effect <code>&quot;mix&quot;</code> / <code>&quot;mix_anim&quot;</code> (mix type, amount, R G B). videoping brings the look back when the shader is added again.
+</li></ul>
+<h2 id="for-shader-authors">for shader authors</h2>
+<ul><li>
+<code>DESCRIPTION</code>: one paragraph, no Markdown.
+</li><li>
+<code>WARNING</code>: only when needed; with a measured number when it is about speed.
+</li><li>
+<code>DOC</code>: Markdown, short, headings with <code>##</code>, one string per line.
+</li><li>
+every input a user sees gets a <code>DESCRIPTION</code>: what it does, and what its extremes look like when that is not obvious.
+</li></ul>
+<h2 id="for-other-programs">for other programs</h2>
+<ul><li>
+read the keys you can use, ignore the rest; nothing is required
+</li><li>
+show <code>WARNING</code> before the shader goes live (a mark next to its name is enough)
+</li><li>
+put your own data under one key named after your program, not into the generic keys
+</li><li>
+please keep the keys when you save a shader
+</li></ul>
+<h2 id="compatibility">compatibility</h2>
+<ul><li>
+programs that don't know the keys: tested with videoping's own parser so far; other ISF programs are expected to skip unknown keys (the ISF spec calls the format "very loose, open-ended"). Please report a program that refuses such a shader.
+</li><li>
+shaders documented with a Markdown file next to them (<code>x.fs</code> + <code>x.md</code>): videoping still reads those when the header has none of the new keys; <a href="https://github.com/toastbrotch/videoping/blob/main/scripts/md-to-header.py">scripts/md-to-header.py</a> moves such a file into the header.
+</li></ul>
+</main>
+</body>
+</html>

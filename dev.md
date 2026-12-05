@@ -155,8 +155,8 @@ the icons, the docs and licenses; the tar.gz is the same tree under `bin/` and `
 | `ideas.md` | ideas that are not built yet; one that is picked up moves into features.md |
 | `AGENTS.md` | notes for coding agents (rules, commands, shader conventions, traps); `CLAUDE.md` includes it |
 | `website/manual.html` | end users: how to play with videoping; one self-contained HTML page (styles inline), screenshots in `website/img/`; open it in a browser |
-| `isf-extensions.md` | the shader documentation keys in the ISF header (DESCRIPTION, WARNING, DOC, input DESCRIPTION): a proposal for other hosts; `scripts/md-to-header.py` moves an old `.md` doc into the header |
-| `install.md` | installation only; the source of `website/install.html` (`python3 scripts/install-html.py`) |
+| `isf-extensions.md` | videoping's ISF extensions (DESCRIPTION, WARNING, DOC, input DESCRIPTION, the VIDEOPING key): why, the keys, a proposal for other hosts; the source of `website/isf-extensions.html` (`python3 scripts/pages.py`); `scripts/md-to-header.py` moves an old `.md` doc into the header |
+| `install.md` | installation only; the source of `website/install.html` (`python3 scripts/pages.py`) |
 | `website/logo/` | the logo (v1 calm, v2 glitch = official): SVG, PNG sizes, editable `videoping-logo.vectorcraft` (VectorCraft) |
 | `packaging/videoping.desktop` | launcher entry; icons and install commands in install.md |
 | `dev.md` | this file |
@@ -183,7 +183,7 @@ screen size the script stops and says so.
 ```
 website/
   index.html   the sales page (static, opens from the repo; everything it shows is inside website/: img/, logo/, manual.html, install.html)
-  install.html generated from install.md: after changing install.md run `python3 scripts/install-html.py` (never edit install.html by hand)
+  install.html, isf-extensions.html generated from install.md / isf-extensions.md: after changing one run `python3 scripts/pages.py` (never edit them by hand)
 src/
   main.rs      eframe setup (glow / OpenGL renderer)
   app.rs       the "live" tab: 5 columns, drag & drop, autosave, output window, self-test

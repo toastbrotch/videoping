@@ -162,6 +162,8 @@ h3 { font-size: 20px; margin: 0 0 8px; }
 .types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 30px; }
 .types div { border-top: 2px solid var(--line); padding-top: 12px; }
 .types p { color: var(--muted); font-size: 15px; margin: 4px 0 0; }
+.isfplus { margin: 26px 0 0; padding: 14px 18px; border-left: 3px solid var(--accent); background: var(--card); border-radius: 0 var(--radius) var(--radius) 0; color: var(--muted); font-size: 15.5px; }
+.isfplus b { color: var(--text); }
 
 /* the controllers, drawn */
 .rig { display: grid; grid-template-columns: 1.25fr 1fr; gap: 26px; align-items: end; }
@@ -251,7 +253,7 @@ header.site a[aria-current] { color:#e9e7ec; border-bottom-color:#8b4a87; }
 <body>
 <div class="stripes"><i></i><i></i><i></i></div>
 <header class="site"><div class="in">
-  <a href="index.html" aria-current="page">home</a><a href="manual.html">manual</a><a href="install.html">install</a><a href="https://github.com/toastbrotch/videoping/releases">changes</a><a href="https://github.com/toastbrotch/videoping">github</a>
+  <a href="index.html" aria-current="page">home</a><a href="manual.html">manual</a><a href="install.html">install</a><a href="isf-extensions.html">isf extensions</a><a href="https://github.com/toastbrotch/videoping/releases">changes</a><a href="https://github.com/toastbrotch/videoping">github</a>
 </div></header>
 
 <nav class="top">
@@ -419,9 +421,13 @@ header.site a[aria-current] { color:#e9e7ec; border-bottom-color:#8b4a87; }
         are.</p></div>
       <div><h3>Write your own</h3><p>Right inside videoping, in the <a href="#shaders">shader editor</a> with
         live preview — or describe the look and let the AI write it.</p></div>
-      <div><h3>Yours stay yours</h3><p>Plain text files in your folders. videoping never changes them unless you
-        press save in the editor.</p></div>
+      <div><h3>Yours stay yours</h3><p>Plain text files in your folders. videoping changes one only when you
+        press save in the editor, or star a parameter (that adds one line to its header).</p></div>
     </div>
+    <p class="isfplus"><b>ISF, a step further.</b> In videoping a shader carries its own documentation,
+      warnings, favorite parameters and saved looks inside its header, so they travel with the file.
+      Other ISF programs still run it as it is. The keys are an open proposal for every ISF program:
+      <a href="isf-extensions.html">what they are and why →</a></p>
   </div>
 </section>
 
@@ -725,13 +731,16 @@ header.site a[aria-current] { color:#e9e7ec; border-bottom-color:#8b4a87; }
     <div class="kicker">get it</div>
     <h2>Ready to play?</h2>
     <p class="sub" style="margin:0 auto">videoping is an <b>early alpha</b> for Linux. Download the .deb
-      (Ubuntu / Debian / Pop!_OS 22.04 or newer) or the tar.gz (other distributions) from the latest release.</p>
+      (Ubuntu / Debian / Pop!_OS 22.04 or newer) or the tar.gz (other distributions) from the latest release.
+      Or don't install anything: <a href="https://github.com/ratte/videoping-live">videoping live</a> is a bootable USB image that
+      starts videoping full screen, with drivers, MIDI and audio set up.</p>
     <pre><span class="c"># Ubuntu / Debian / Pop!_OS: download videoping_…_amd64.deb, then</span>
 sudo apt install ./videoping_*_amd64.deb
 videoping --version
 <span class="c"># other distributions: unpack the tar.gz and run bin/videoping</span></pre>
     <div class="hero"><div class="ctas">
       <a class="btn" href="https://github.com/toastbrotch/videoping/releases/latest" data-version="0.0.4">download 0.0.4</a>
+      <a class="btn ghost" href="https://github.com/ratte/videoping-live">live USB image</a>
       <a class="btn ghost" href="install.html">installation guide</a>
       <a class="btn ghost" href="manual.html">manual</a>
       <a class="btn ghost" href="https://github.com/toastbrotch/videoping">GitHub</a>

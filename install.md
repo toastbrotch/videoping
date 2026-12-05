@@ -8,6 +8,14 @@ Pop!_OS 22.04 or newer) and a **tar.gz** (other distributions) on
 [GitHub Releases](https://github.com/toastbrotch/videoping/releases); or build it from source
 (see step 3; details in `dev.md`).
 
+**Without installing anything:** [videoping live](https://github.com/ratte/videoping-live) is a bootable live
+Linux image (Debian 13, USB stick or DVD) that starts videoping full screen by itself: write it to
+a stick, boot from it, play. Nothing is installed on the machine's disk. It brings the GPU drivers
+(also the proprietary NVIDIA driver as a boot menu entry, for hybrid laptops too), hardware
+decoding, MIDI, audio and network; the NDI runtime can be added from its menu. Nothing is saved
+between boots unless you set up persistence. How to write the stick and boot it: its
+[README](https://github.com/ratte/videoping-live#readme), the images on its [releases](https://github.com/ratte/videoping-live/releases).
+
 Tested on Pop!_OS 24.04 (Ubuntu 24.04 base), Intel Iris Xe, Wayland.
 
 This guide is also a page of the website: `website/install.html` (generated from this file).

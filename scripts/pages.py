@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""install.md -> website/install.html (the install guide as a page of the website).
+"""Markdown files of the repository -> pages of the website:
+  install.md        -> website/install.html          (the install guide)
+  isf-extensions.md -> website/isf-extensions.html   (videoping's ISF extensions)
 
-install.md stays the one source (readable in a terminal and in the repo); run this after every
-change to it:  python3 scripts/install-html.py
+The .md stays the one source (readable in a terminal and in the repo); run this after every change
+to one of them:  python3 scripts/pages.py
 
 Covers the markdown install.md uses: "#" / "===" headings, paragraphs, "-" and "1." lists
 (nested by indentation, with code blocks inside), fenced code, tables, **bold**, *italic*,
@@ -15,8 +17,18 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "install.md"
-DST = ROOT / "website" / "install.html"
+# (source, page, <title>, meta description, site-bar entry of this page, the alpha box)
+PAGES = [
+    ("install.md", "install.html", "install videoping",
+     "How to install videoping on Linux: requirements, NDI, build, launcher, NVIDIA on hybrid laptops.", "install", True),
+    ("isf-extensions.md", "isf-extensions.html", "ISF, a step further: videoping's ISF extensions",
+     "videoping's extension of the ISF shader format: documentation, warnings, favorites and saved looks inside the shader file, readable by any program.", "isf", False),
+]
+
+# the site bar: the same on every page (index.html and manual.html have it written in)
+NAV = [("index.html", "home", ""), ("manual.html", "manual", ""), ("install.html", "install", "install"),
+       ("isf-extensions.html", "isf extensions", "isf"), ("https://github.com/toastbrotch/videoping/releases", "changes", ""),
+       ("https://github.com/toastbrotch/videoping", "github", "")]
 
 
 def fix_path(url: str) -> str:
@@ -178,10 +190,10 @@ PAGE = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>install videoping</title>
-<meta name="description" content="How to install videoping on Linux: requirements, NDI, build, launcher, NVIDIA on hybrid laptops.">
+<title>{title}</title>
+<meta name="description" content="{description}">
 <link rel="icon" href="logo/videoping-v2-icon.svg">
-<!-- generated from install.md by scripts/install-html.py: edit install.md, then run the script -->
+<!-- generated from {source} by scripts/pages.py: edit {source}, then run the script -->
 <style>
 :root {{ --bg:#141414; --card:#1e1e23; --line:#2a2a31; --text:#e9e7ec; --muted:#9b98a3; --accent:#8b4a87; --accent2:#c999c5;
   --l1:#1b6898; --l2:#388e3c; --l3:#c8640a; }}
@@ -219,11 +231,11 @@ th {{ background:var(--card); }}
 <body>
 <div class="stripes"><i></i><i></i><i></i></div>
 <header class="site"><div class="in">
-  <a href="index.html">home</a><a href="manual.html">manual</a><a href="install.html" aria-current="page">install</a><a href="https://github.com/toastbrotch/videoping/releases">changes</a><a href="https://github.com/toastbrotch/videoping">github</a>
+  {nav}
 </div></header>
 <main>
 {body_top}
-<p class="alpha">videoping is an early alpha, vibecoded with Claude: expect rough edges.</p>
+{alpha}
 <div class="toc"><b>contents</b><ol>{toc}</ol></div>
 {body_rest}
 </main>
@@ -233,13 +245,18 @@ th {{ background:var(--card); }}
 
 
 def main():
-    title, toc, body = convert(SRC.read_text())
-    # the toc goes after the intro (before the first numbered section)
-    k = body.find("<h2")
-    top, rest = (body[:k], body[k:]) if k >= 0 else (body, "")
-    toc_html = "".join(f'<li><a href="#{sid}">{inline(re.sub(r"^[0-9]+\.\s*", "", t))}</a></li>' for sid, t in toc)
-    DST.write_text(PAGE.format(body_top=top, toc=toc_html, body_rest=rest))
-    print(f"wrote {DST.relative_to(ROOT)}")
+    for src, page, title, description, me, alpha in PAGES:
+        _, toc, body = convert((ROOT / src).read_text())
+        # the toc goes after the intro (before the first section)
+        k = body.find("<h2")
+        top, rest = (body[:k], body[k:]) if k >= 0 else (body, "")
+        toc_html = "".join(f'<li><a href="#{sid}">{inline(re.sub(r"^[0-9]+\.\s*", "", t))}</a></li>' for sid, t in toc)
+        nav = "".join(f'<a href="{h}"{" aria-current=\"page\"" if key and key == me else ""}>{t}</a>' for h, t, key in NAV)
+        box = '<p class="alpha">videoping is an early alpha, vibecoded with Claude: expect rough edges.</p>' if alpha else ""
+        dst = ROOT / "website" / page
+        dst.write_text(PAGE.format(title=html.escape(title), description=html.escape(description), source=src, nav=nav, alpha=box,
+                                   body_top=top, toc=toc_html, body_rest=rest))
+        print(f"wrote {dst.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

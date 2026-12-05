@@ -20,7 +20,7 @@ cargo test                                   # unit tests (no GPU needed)
 VIDEOPING_SELFTEST=/tmp/st target/release/videoping   # self-test in a real window, see dev.md
 scripts/render-shaders.py <outdir> <shader.fs>...     # render shaders, GPU time, compile errors
 scripts/mcp-test.sh <port> <outdir>                    # MCP checks against a running self-test
-python3 scripts/install-html.py                        # install.md -> website/install.html
+python3 scripts/pages.py                               # install.md, isf-extensions.md -> website/*.html
 scripts/screenshots.py                                 # all website / manual screenshots (website/img)
 ```
 

@@ -25,8 +25,11 @@ full of footage tabs, a MIDI bridge. videoping is one program, built for playing
   learn, touch a control, done; LEDs and rings show the real state, knobs can follow the effect
   you open, one profile per device; example profiles for a pad grid and an encoder box built in
 - **every effect is an ISF shader**: generators and effects are plain [ISF](https://isf.video)
-  files (GLSL with a JSON header); videoping builds the controls from the header, reloads on save
-  and shows an optional `.md` doc next to each shader
+  files (GLSL with a JSON header); videoping builds the controls from the header and reloads on save
+- **ISF, a step further**: shaders carry their own documentation, warnings, favorite parameters and
+  saved looks inside the header; other ISF programs still run them. The keys are an open proposal:
+  [isf-extensions.md](isf-extensions.md) (also on the web:
+  [videoping.net/isf-extensions.html](https://videoping.net/isf-extensions.html))
 - **shader pack**: 15 generators in `isf-pack/generators/` (contour map, synthwave, CRT TV,
   dot matrix, melting blobs, endless corridor, halftone sphere ...), the 3D ones switchable to
   wireframe, outline, dots or x-ray; 36 effects in `isf-pack/effects/` (color adjust, blur, edges,
@@ -62,6 +65,10 @@ on [GitHub Releases](https://github.com/toastbrotch/videoping/releases):
 sudo apt install ./videoping_*_amd64.deb
 ```
 
+**Without installing:** [videoping live](https://github.com/ratte/videoping-live) is a bootable USB image (Debian 13) that
+starts videoping full screen: write it to a stick, boot, play. It brings the drivers, audio and
+MIDI setup, the NVIDIA driver as a boot option, and leaves the machine's disk untouched.
+
 **From source:**
 
 ```sh
@@ -79,6 +86,7 @@ running on NVIDIA in hybrid laptops: see [install.md](install.md) (also on the w
 - [videoping.net](https://videoping.net): the website
 - [videoping.net/manual.html](https://videoping.net/manual.html): the end-user manual (source: `website/manual.html`)
 - [install.md](install.md): installation
+- [isf-extensions.md](isf-extensions.md): videoping's ISF extensions (documentation, favorites and saved looks in the shader header)
 - [dev.md](dev.md): building, modules, self-tests
 - [features.md](features.md): the spec, with every design decision
 - [CHANGELOG.md](CHANGELOG.md): what changed in each release
