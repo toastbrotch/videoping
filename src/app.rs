@@ -284,9 +284,7 @@ fn load_session(path: &Path) -> Result<Session, String> {
     for fx in &mut s.output_effects {
         fix(&fx.path, &mut fx.params);
     }
-    if s.slots.len() < SLOTS_PER_PAGE {
-        s.slots.resize(SLOTS_PER_PAGE, None);
-    }
+    s.fit_pages();
     Ok(s)
 }
 
@@ -396,6 +394,18 @@ impl App {
             midi_sim: None,
             prep0: 0,
         });
+        // the prepare grid size before any session is loaded (it pads the slots to whole pages);
+        // the self-test: VIDEOPING_SELFTEST_GRID=<cols>x<rows> (default 4 x 8, never the user's config)
+        let grid = if selftest.is_some() {
+            std::env::var("VIDEOPING_SELFTEST_GRID")
+                .ok()
+                .and_then(|g| g.split_once('x').and_then(|(c, r)| Some((c.trim().parse().ok()?, r.trim().parse().ok()?))))
+                .unwrap_or((GRID_COLS, GRID_ROWS))
+        } else {
+            let c = load_config();
+            (c.grid_cols, c.grid_rows)
+        };
+        set_grid(grid.0, grid.1);
         let (s, status) = if let Some(t) = &selftest {
             // VIDEOPING_SELFTEST_SESSION=<file>: that session instead of the built-in one (screenshots)
             match std::env::var("VIDEOPING_SELFTEST_SESSION").ok().map(|p| load_session(Path::new(&p))) {
@@ -460,6 +470,8 @@ impl App {
                     // VIDEOPING_SELFTEST_AI=<url>: the ai tab talks to a local mock server
                     ai_url_anthropic: std::env::var("VIDEOPING_SELFTEST_AI").unwrap_or_default(),
                     ai_key_anthropic: if std::env::var_os("VIDEOPING_SELFTEST_AI").is_some() { "selftest".into() } else { String::new() },
+                    grid_cols: grid.0,
+                    grid_rows: grid.1,
                     ..Default::default()
                 }
             } else {
@@ -635,7 +647,7 @@ impl App {
             let id = inst.id;
             self.s.slots[slot] = Some(inst);
             self.s.selected_instance = Some(id);
-            self.s.page = slot / SLOTS_PER_PAGE;
+            self.s.page = slot / slots_per_page();
         }
     }
 
@@ -1879,7 +1891,7 @@ impl App {
             ui.label("prepare");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if widgets::btn(ui, "+").on_hover_text("add page").clicked() {
-                    self.s.slots.extend(std::iter::repeat_n(None, SLOTS_PER_PAGE));
+                    self.s.slots.extend(std::iter::repeat_n(None, slots_per_page()));
                     self.s.page = self.s.pages() - 1;
                 }
                 if widgets::btn(ui, "▶").clicked() && self.s.page + 1 < pages {
@@ -1891,22 +1903,23 @@ impl App {
                 }
             });
         });
+        let (cols, rows) = crate::state::grid();
         let gap = 4.0;
-        let cell_w = ((ui.available_width() - gap * (GRID_COLS as f32 - 1.0)) / GRID_COLS as f32).max(40.0);
+        let cell_w = ((ui.available_width() - gap * (cols as f32 - 1.0)) / cols as f32).max(24.0);
         let thumb_h = cell_w * 9.0 / 16.0;
         let cell_h = thumb_h + 14.0;
         let origin = ui.cursor().min;
-        let (_, _) = ui.allocate_exact_size(vec2(ui.available_width(), (cell_h + gap) * GRID_ROWS as f32), Sense::hover());
-        let base = self.s.page * SLOTS_PER_PAGE;
+        let (_, _) = ui.allocate_exact_size(vec2(ui.available_width(), (cell_h + gap) * rows as f32), Sense::hover());
+        let base = self.s.page * slots_per_page();
         let mut ev_drop: Option<(usize, Drag)> = None;
         let mut ev_click = None;
         let mut ev_click_empty = false;
         let mut ev_dbl = None;
         let mut ev_delete = None;
-        for row in 0..GRID_ROWS {
-            for col in 0..GRID_COLS {
+        for row in 0..rows {
+            for col in 0..cols {
                 // index runs top-down per column, like the bhoreal columns 2-5
-                let slot = base + col * GRID_ROWS + row;
+                let slot = base + col * rows + row;
                 let rect = Rect::from_min_size(origin + vec2(col as f32 * (cell_w + gap), row as f32 * (cell_h + gap)), vec2(cell_w, cell_h));
                 let resp = ui.interact(rect, ui.scope_id().with(("slot", slot)), Sense::click_and_drag());
                 let inst = self.s.slots.get(slot).and_then(|s| s.as_ref());
@@ -1984,7 +1997,8 @@ impl App {
                     if resp.clicked() {
                         ev_click_empty = true;
                     }
-                    if slot == 24 {
+                    // the self-test clicks the last slot of the page (empty with every grid size)
+                    if slot == base + slots_per_page() - 1 {
                         if let Some(t) = self.selftest.as_mut() {
                             t.empty_slot = Some(rect.center());
                         }
@@ -2114,7 +2128,7 @@ impl App {
             if let Some(slot) = self.s.slot_of(id) {
                 if let Some(ns) = self.s.duplicate_slot(slot, &mut self.rng) {
                     self.s.selected_instance = self.s.slots[ns].as_ref().map(|i| i.id);
-                    self.s.page = ns / SLOTS_PER_PAGE;
+                    self.s.page = ns / slots_per_page();
                 }
             }
             return None;
@@ -2699,7 +2713,7 @@ impl App {
                 // slot), so the "selected" controls (Twister) have nothing to point at
                 self.s.selected_instance = self.s.layers[li].instance;
                 if let Some(slot) = self.s.layers[li].instance.and_then(|id| self.s.slot_of(id)) {
-                    self.s.page = slot / SLOTS_PER_PAGE;
+                    self.s.page = slot / slots_per_page();
                 }
             }
             // drop a slot onto a layer = load it there
@@ -2973,7 +2987,19 @@ impl App {
                     ui.checkbox(&mut self.cfg.meters, "resource meters")
                         .on_hover_text("GPU time, VRAM and clip decoding per slot / effect, totals in the top bar");
                 });
+                // the prepare grid: columns x rows (e.g. 8 x 8 for a Launchpad / APC mini)
+                widgets::config_row(ui, "prepare grid", |ui| {
+                    let tip = "columns x rows of the prepare grid, 1-8 each (default 4 x 8, the Bhoreal's columns 2-5; \
+                        8 x 8 fits a Launchpad or an APC mini). Clips keep their slot number and move to other pages";
+                    ui.add(egui::DragValue::new(&mut self.cfg.grid_cols).range(1..=GRID_MAX).speed(0.05)).on_hover_text(tip);
+                    ui.label("x");
+                    ui.add(egui::DragValue::new(&mut self.cfg.grid_rows).range(1..=GRID_MAX).speed(0.05)).on_hover_text(tip);
+                });
             });
+            if (self.cfg.grid_cols, self.cfg.grid_rows) != grid() {
+                set_grid(self.cfg.grid_cols, self.cfg.grid_rows);
+                self.s.fit_pages();
+            }
             let mut add_to_finder = false;
             widgets::config_group(ui, "recording", |ui| {
                 widgets::config_row(ui, "folder", |ui| {

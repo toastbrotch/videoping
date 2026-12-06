@@ -42,7 +42,7 @@
 //! toggle, point2D -> /x and /y ranges.
 
 use crate::isf::{InputKind, IsfInfo};
-use crate::state::{EffectInst, MixType, Param, ParamValue, Session, SourceKind, NUM_LAYERS, SLOTS_PER_PAGE};
+use crate::state::{slots_per_page, EffectInst, MixType, Param, ParamValue, Session, SourceKind, NUM_LAYERS};
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
@@ -166,7 +166,7 @@ pub fn list(s: &Session, infos: &Infos) -> Vec<Desc> {
             list_instance(&mut v, &format!("/slot/{n}"), &format!("slot {n} ({})", inst.name), inst, infos);
         }
     }
-    for n in 1..=SLOTS_PER_PAGE {
+    for n in 1..=slots_per_page() {
         v.push(d(format!("/page/slot/{n}/load"), &format!("load slot {n} of the page"), Kind::Trigger));
         v.push(d(format!("/page/slot/{n}/select"), &format!("select slot {n} of the page"), Kind::Trigger));
         let mut st = d(format!("/page/slot/{n}/state"), &format!("slot {n} of the page"), choice(&["empty", "loaded", "L1", "L2", "L3"]));
@@ -195,12 +195,13 @@ pub fn list(s: &Session, infos: &Infos) -> Vec<Desc> {
     v
 }
 
-/// "/page/slot/N/x" -> "/slot/<page * 32 + N>/x"
+/// "/page/slot/N/x" -> "/slot/<page * slots per page + N>/x"
 pub fn page_alias(s: &Session, addr: &str) -> Option<String> {
     match parts(addr).as_slice() {
         ["page", "slot", n, rest @ ..] if !rest.is_empty() => {
-            let n = n.parse::<usize>().ok().filter(|n| (1..=SLOTS_PER_PAGE).contains(n))?;
-            Some(format!("/slot/{}/{}", s.page * SLOTS_PER_PAGE + n, rest.join("/")))
+            let per = slots_per_page();
+            let n = n.parse::<usize>().ok().filter(|n| (1..=per).contains(n))?;
+            Some(format!("/slot/{}/{}", s.page * per + n, rest.join("/")))
         }
         _ => None,
     }
@@ -448,7 +449,7 @@ pub fn set(s: &mut Session, infos: &Infos, addr: &str, value: &Value) -> Result<
                     s.selected_layer = li;
                     s.selected_instance = s.layers[li].instance;
                     if let Some(slot) = s.layers[li].instance.and_then(|id| s.slot_of(id)) {
-                        s.page = slot / SLOTS_PER_PAGE;
+                        s.page = slot / slots_per_page();
                     }
                 }
                 "active" => s.layers[li].active = want_bool()?,
@@ -643,7 +644,7 @@ mod tests {
         let _ = clip;
         // page alias: slot 1 of page 1 is slot 1; on page 2 it is slot 33 (empty)
         assert_eq!(get(&s, &infos, Ext::default(), "/page/slot/1/state"), Some(Value::Text("L2".into())));
-        s.slots.extend(std::iter::repeat_n(None, SLOTS_PER_PAGE));
+        s.slots.extend(std::iter::repeat_n(None, slots_per_page()));
         set(&mut s, &infos, "/page", &Value::Num(2.0)).unwrap();
         assert_eq!(get(&s, &infos, Ext::default(), "/page/slot/1/state"), Some(Value::Text("empty".into())));
         set(&mut s, &infos, "/page", &Value::Num(1.0)).unwrap();

@@ -129,19 +129,6 @@ visuals:
   skips today
 - against the decision "no audio" (section "audio" above): picking this up means reopening it
 
-## prepare grid size
-- today fixed in src/state.rs: GRID_COLS 4 x GRID_ROWS 8 = SLOTS_PER_PAGE 32 (the Bhoreal's columns 2-5); a
-  setting would help 8x8 controllers (Launchpad, APC mini, Push: 64 slots a page) and small 4x4 pad boxes
-- a GLOBAL setting in the ui (decided by the user: global settings, not the output options and not the session):
-  "prepare grid: columns x rows", 1..8 each, default 4 x 8; saved in config.json (it belongs to the controller
-  setup, like the MIDI profiles); needs a global settings place in the ui (e.g. a "settings" button in the top bar
-  that opens a settings window), which could also collect the other global options (meters, NDI library folder,
-  MCP, render on NVIDIA, ...)
-- changing it re-flows the flat slot list into the new pages: no clip is lost, /slot/N keeps pointing at the same
-  clip, /page/slot/N follows the new page size (pads past the end: "not there now"; extra slots: no pad); the
-  built-in Bhoreal profile stays 4 x 8
-- about half a day with tests and the manual (27 places use the constants)
-
 ## more for the ai tab
 - a cheaper model for quick questions ("what is on layer 2?", "set the bpm to 128"): the big model only when it
   has to think (writing shaders, planning a set); chosen automatically or by a switch next to the input

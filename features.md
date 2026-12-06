@@ -53,7 +53,7 @@ everything below belongs to the tab "live".
 | column | content |
 |---|---|
 | 1 finder | finder preview, finder |
-| 2 prepare grid | 4x8 slot grid, below it: master (blackout, freeze, brightness), global bpm tapper, record, output options, general config |
+| 2 prepare grid | slot grid (default 4x8, see "prepare grid size"), below it: master (blackout, freeze, brightness), global bpm tapper, record, output options, general config |
 | 3 prepare detail | prepare preview pinned on top, below it (scrolls): clip interface, effect stack; default width ~30% of the window |
 | 4 mixer + output | main output preview pinned on top, below it (scrolls): mixer (3 layers), output effects; takes the remaining width |
 
@@ -134,7 +134,7 @@ here are the clips/generators in a 4x8 grid prepared and get enhanced with effec
 
 the prepare area uses two columns (see "layout of the tab live"):
 
-- column 2: 4x8 slot grid (4 wide, 8 high) = mirrors bhoreal columns 2-5 1:1
+- column 2: 4x8 slot grid (4 wide, 8 high) = mirrors bhoreal columns 2-5 1:1 (the default; other sizes since 2026-12-06, see "prepare grid size")
   - each slot: thumbnail + name, empty slots are drop targets for the finder
     - the name is one line cut with "…" to the slot width minus the room of the × (bottom right), so a long name never hides the × (2026-11-22)
   - type badge top left on the thumbnail (neutral grey on dark, colors belong to the layers):
@@ -556,6 +556,23 @@ earlier idea, decided 2026-11-21:
   - it only changes the editor text, never the file; every set_shader has undo (also one that does not compile)
 - MCP frame source "editor" (Claude Code can look at the editor preview too)
 - self-test: VIDEOPING_SELFTEST_EDIT=<.fs> (error typed in → mapped line, fixed, file untouched); + VIDEOPING_SELFTEST_AI=<mock> = the editor's ai against a mock (get, broken set, fixed set, look)
+
+## prepare grid size — decided + built 2026-12-06
+- a global setting (decided by the maker: global, not the output options and not the session): "prepare grid"
+  columns x rows in "general config" (display), 1..8 each, default 4 x 8 (the bhoreal's columns 2-5); 8 x 8 for
+  Launchpad, APC mini, Push, smaller for small pad boxes; saved in config.json (it belongs to the controller
+  setup); no new settings window (the maker chose "general config")
+- the slots fit the column as before (the maker's choice): 8 columns = narrower slots (min 24 px), the column can
+  be widened by dragging its edge
+- slots stay one flat list numbered top-down per column within a page; a new size only changes the page size
+  (Session::fit_pages pads the list to whole pages, never drops a slot, clamps the page): no clip is lost, /slot/N
+  keeps its clip, /page/slot/N follows the new page size; a loaded session is fitted the same way
+- the built-in bhoreal profile stays 4 x 8 (/page/slot/1..32): with another size its pads follow the slot numbers
+  of the page, pads past the last slot do nothing
+- the size is set before the session is loaded (state::set_grid, a global read by Session::pages, the grid
+  drawing, the control registry); unit tests never change it (they run in parallel) and test the re-flow with
+  an explicit page size; self-test: VIDEOPING_SELFTEST_GRID=<cols>x<rows> (the self-test never reads the user's
+  config), its empty-slot click uses the last slot of the page
 
 ## dialogs and windows over the ui — decided + built 2026-12-05
 - they stand out (the maker: "popups better seen"): a plum outline (1.5 px), a darker fill and a deep shadow

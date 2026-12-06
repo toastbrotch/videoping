@@ -305,9 +305,11 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
 <h3 id="prepare">Column 2: prepare grid, master, bpm, record, settings</h3>
 <div class="side">
   <ul>
-    <li><b>prepare grid</b>: 4 × 8 slots (the size of the Bhoreal's columns 2–5). More than 32
-      instances: <span class="b">+</span> adds a page, <span class="b">◀</span>
-      <span class="b">▶</span> switch pages.
+    <li><b>prepare grid</b>: 4 × 8 slots (the size of the Bhoreal's columns 2–5); another size, up to
+      8 × 8 for a Launchpad or an APC mini, in <b>general config → prepare grid</b>. More slots than fit:
+      <span class="b">+</span> adds a page, <span class="b">◀</span> <span class="b">▶</span> switch pages.
+      A new size keeps every clip and its slot number; clips just fall onto other pages.
+      Slots are counted top-down per column.
       <ul>
         <li>badge top left: ▶ clip, ∿ generator, NDI; top right the layer it is live in (L1–L3)</li>
         <li>border: layer color = live, white = selected, grey = idle</li>
@@ -321,7 +323,8 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
       <span class="b">½x</span> <span class="b">2x</span>.</li>
     <li><b>record</b>: <span class="b">REC</span>.</li>
     <li><b>output options</b> (fold open): resolution, frame rate, screen, output window, NDI, GPU.</li>
-    <li><b>general config</b> (fold open): resource meters, recording folder, MCP server.</li>
+    <li><b>general config</b> (fold open): resource meters, the size of the prepare grid (columns × rows,
+      1–8 each), recording folder, MCP server.</li>
   </ul>
   <figure><img src="img/prepare.png" width="337" alt="prepare grid with master, bpm and record"></figure>
 </div>
@@ -744,7 +747,9 @@ remembered.</p>
 <ul>
   <li><b>Column 1</b>: select layer 1 / 2 / 3 · layer 1 / 2 / 3 on / off · blackout · record (REC).</li>
   <li><b>Columns 2–5</b>: the 32 slots of the prepare page that is shown, top-down per column like
-    the grid. Press = load into the selected layer. Turn the page in the ui and the pads follow.</li>
+    the grid. Press = load into the selected layer. Turn the page in the ui and the pads follow. Made
+    for the 4 × 8 grid: with another size the pads follow the slot numbers of the page, and pads past
+    its last slot do nothing.</li>
   <li><b>Columns 6–8, top 4 rows</b>: effects 1–4 of what plays in layer 1 / 2 / 3: press = on / off.
     They follow the layer: load another clip and the pads control its effects.</li>
   <li><b>Column 6, bottom 4 rows</b>: output effects 1–4 on / off.</li>

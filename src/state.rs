@@ -3,9 +3,32 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-pub const SLOTS_PER_PAGE: usize = 32; // 4 x 8 grid, mirrors bhoreal columns 2-5
+/// The prepare grid's default size: 4 x 8 (mirrors the bhoreal's columns 2-5). The size in use is
+/// a global setting (config.json, "general config"): grid() / slots_per_page().
 pub const GRID_COLS: usize = 4;
 pub const GRID_ROWS: usize = 8;
+/// the largest grid: 8 x 8 (Launchpad, APC mini, Push)
+pub const GRID_MAX: usize = 8;
+
+static GRID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(((GRID_COLS as u32) << 8) | GRID_ROWS as u32);
+
+/// The prepare grid in use: (columns, rows).
+pub fn grid() -> (usize, usize) {
+    let g = GRID.load(std::sync::atomic::Ordering::Relaxed);
+    ((g >> 8) as usize, (g & 0xff) as usize)
+}
+
+/// Set the prepare grid (each 1..=GRID_MAX).
+pub fn set_grid(cols: usize, rows: usize) {
+    let (c, r) = (cols.clamp(1, GRID_MAX) as u32, rows.clamp(1, GRID_MAX) as u32);
+    GRID.store((c << 8) | r, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Slots on one page of the prepare grid.
+pub fn slots_per_page() -> usize {
+    let (c, r) = grid();
+    c * r
+}
 pub const NUM_LAYERS: usize = 3;
 /// effects per instance and on the output (fits the bhoreal: 4 pads per layer + 4 for the output)
 /// effects per instance and on the output: a safety cap (an ai or MCP client adding effects in a
@@ -502,6 +525,18 @@ pub struct Config {
     /// send output frames to the model as images (some local models cannot take images)
     #[serde(default = "yes")]
     pub ai_images: bool,
+    /// the prepare grid: columns x rows, 1..=8 each (default 4 x 8, the bhoreal's columns 2-5)
+    #[serde(default = "grid_cols")]
+    pub grid_cols: usize,
+    #[serde(default = "grid_rows")]
+    pub grid_rows: usize,
+}
+
+fn grid_cols() -> usize {
+    GRID_COLS
+}
+fn grid_rows() -> usize {
+    GRID_ROWS
 }
 
 fn ai_provider() -> String {
@@ -540,6 +575,8 @@ impl Default for Config {
             ai_effort_shader: ai_effort_shader(),
             ai_ask: false,
             ai_images: true,
+            grid_cols: GRID_COLS,
+            grid_rows: GRID_ROWS,
         }
     }
 }
@@ -623,7 +660,7 @@ impl Default for Session {
     fn default() -> Self {
         let roots = default_finder_roots();
         Session {
-            slots: vec![None; SLOTS_PER_PAGE],
+            slots: vec![None; slots_per_page()],
             page: 0,
             selected_instance: None,
             focus_fx: None,
@@ -648,7 +685,7 @@ impl Session {
     }
 
     pub fn pages(&self) -> usize {
-        self.slots.len().div_ceil(SLOTS_PER_PAGE).max(1)
+        self.slots.len().div_ceil(slots_per_page()).max(1)
     }
 
     pub fn find(&self, id: u64) -> Option<&Instance> {
@@ -674,8 +711,21 @@ impl Session {
             return i;
         }
         let i = self.slots.len();
-        self.slots.extend(std::iter::repeat_n(None, SLOTS_PER_PAGE));
+        self.slots.extend(std::iter::repeat_n(None, slots_per_page()));
         i
+    }
+
+    /// After the grid size changed (or a session was loaded): the flat slot list padded to whole
+    /// pages (at least one), the page in range. Slots keep their number, so /slot/N keeps its clip;
+    /// they just fall onto other pages.
+    pub fn fit_pages(&mut self) {
+        self.fit_pages_to(slots_per_page());
+    }
+
+    fn fit_pages_to(&mut self, per: usize) {
+        let n = self.slots.len().max(1).div_ceil(per) * per;
+        self.slots.resize(n, None);
+        self.page = self.page.min(n / per - 1);
     }
 
     /// load instance into the selected mixer-layer. Already live in another layer -> nothing happens.
@@ -857,12 +907,41 @@ mod tests {
     #[test]
     fn full_page_adds_page() {
         let mut s = Session::default();
-        for i in 0..SLOTS_PER_PAGE {
+        for i in 0..slots_per_page() {
             inst(&mut s, i);
         }
         let free = s.first_free_slot();
-        assert_eq!(free, SLOTS_PER_PAGE);
+        assert_eq!(free, slots_per_page());
         assert_eq!(s.pages(), 2);
+    }
+
+    /// A new grid size: the flat slot list re-flows into pages of the new size; no clip is lost,
+    /// each keeps its slot number (so /slot/N keeps its clip), the page stays in range.
+    #[test]
+    fn grid_size_reflows_pages() {
+        let mut s = Session::default();
+        s.slots.resize(40, None);
+        let a = inst(&mut s, 0);
+        let b = inst(&mut s, 33);
+        s.page = 1;
+        // 8 x 8: one page of 64
+        s.fit_pages_to(64);
+        assert_eq!((s.slots.len(), s.page), (64, 0));
+        // 4 x 4: pages of 16; the clip in slot 33 is on page 3 now
+        s.fit_pages_to(16);
+        assert_eq!(s.slots.len(), 64);
+        assert_eq!((s.slot_of(a), s.slot_of(b)), (Some(0), Some(33)));
+        assert_eq!(s.slots.len().div_ceil(16), 4);
+        s.page = 3;
+        // back to 4 x 8: never shorter (nothing is dropped), the page clamped
+        s.fit_pages_to(32);
+        assert_eq!((s.slots.len(), s.page), (64, 1));
+        assert_eq!(s.slot_of(b), Some(33));
+        // an empty list becomes one page
+        let mut e = Session::default();
+        e.slots.clear();
+        e.fit_pages_to(32);
+        assert_eq!(e.slots.len(), 32);
     }
 
     #[test]

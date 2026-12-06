@@ -141,7 +141,7 @@ impl App {
                 if let Some(si) = slot {
                     // a slot on a page that does not exist yet: add pages
                     while self.s.slots.len() <= si {
-                        self.s.slots.extend(std::iter::repeat_n(None, SLOTS_PER_PAGE));
+                        self.s.slots.extend(std::iter::repeat_n(None, crate::state::slots_per_page()));
                     }
                     if self.s.slot_is_live(si) {
                         return ToolResult::error(format!("slot {} plays in a layer: not replaced", si + 1));

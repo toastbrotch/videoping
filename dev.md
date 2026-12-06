@@ -105,6 +105,7 @@ Useful env vars:
 | `VIDEOPING_SELFTEST_DOC=<effect .fs>` | that effect first on the clip (slot 9), its documentation window ("?") open (screenshot of the shader docs) |
 | `VIDEOPING_SELFTEST_SHADERS=<folder>` | compile every `.fs` in that folder on the GPU, print ok (with the compile time) / FAIL per file, quit |
 | `VIDEOPING_SELFTEST_FINDER_CAT=effects\|generators` | that finder category open instead of clips (screenshot of the shaders with their footprint) |
+| `VIDEOPING_SELFTEST_GRID=<cols>x<rows>` | the prepare grid size for the self-test (default 4x8; the user's config is never read for it) |
 | `VIDEOPING_SELFTEST_FOOTPRINT=<dir>[:<dir>]` | every `.fs` there for 3 s, as the resource meter sees it: a generator live in L1, an effect alone on the clip in L2; prints its GPU ms, % of a 60 fps frame and the meter's step (= its `FOOTPRINT`), then quits. Run on an integrated laptop GPU (the reference), with `VIDEOPING_SELFTEST_STAY` ≥ 2 + 3 × the number of shaders |
 | `VIDEOPING_SELFTEST_SAVEAS=1` | the clip effect is a copy of pixelate in the self-test folder; it gets an animated size (20..60 bounce), shape 1 and an Add mix at 70 %; real click on "save as…", Enter; prints the copy's DEFAULTs and VIDEOPING data, that the effect uses the copy, and the copy added again (same animation and mix, compiles); use `VIDEOPING_SELFTEST_STAY=9`; `=hold` keeps the dialog open until 6 s (in the screenshot) |
 | `VIDEOPING_SELFTEST_FPS=25` | self-test with this output frame rate; prints the measured video and ui fps (from second 2 on) |
