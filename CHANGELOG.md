@@ -3,6 +3,19 @@
 What changed in each release. The release workflow puts the section of a version into its GitHub
 release (`.github/workflows/release.yml`); write it before tagging.
 
+## 0.0.5
+
+- **Prepare grid size:** columns × rows in general config, 1–8 each (default 4 × 8; 8 × 8 fits a
+  Launchpad or an APC mini). Clips keep their slot number and just move to other pages.
+- **Footprint instead of warnings:** every shader says how much of a frame it takes: light, medium
+  or heavy, the same three steps as the resource meter. The finder shows them as the meter's bars,
+  greyed, before a shader runs. Flashing is described in the documentation, not flagged.
+- **Documentation only inside the shader:** a Markdown file next to a shader is no longer read.
+- **"ISF, a step further":** a new page on the website explains videoping's additions to the ISF
+  format and why (videoping.net/isf-extensions.html).
+- Fix: two test copies of pixelate ("pixelate 2", "pixelate 3") that slipped into the 0.0.4 shader
+  pack are gone.
+
 ## 0.0.4
 
 - **Favorite parameters:** hover over a parameter name and click its ☆: favorites come first, the

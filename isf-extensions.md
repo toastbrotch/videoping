@@ -149,6 +149,7 @@ All 51 shaders of videoping's shader pack are documented this way.
 
 # compatibility
 
-- programs that don't know the keys: tested with videoping's own parser so far; other ISF programs
-  are expected to skip unknown keys (the ISF spec calls the format "very loose, open-ended"). Please
-  report a program that refuses such a shader.
+- programs that don't know the keys: VIDVOX's [editor.isf.video](https://editor.isf.video) runs a
+  shader with `FOOTPRINT`, `DOC` and input `DESCRIPTION`s (videoping's hex-pulse) as it is. Other ISF
+  programs are expected to skip unknown keys the same way (the ISF spec calls the format "very loose,
+  open-ended"). Please report a program that refuses such a shader.

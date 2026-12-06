@@ -659,8 +659,9 @@ earlier idea, decided 2026-11-21:
   true and to give new inputs a DESCRIPTION; MCP shader_info lists each parameter with its description, then
   FOOTPRINT and DOC; the new-shader templates have input DESCRIPTIONs
 - unit test: every pack shader has a DESCRIPTION, every input one, DOC is a list of strings, no .md in the pack
-- other hosts: only videoping's parser is tested so far (the ISF spec calls the format open-ended; hosts are
-  expected to skip unknown keys)
+- other hosts: editor.isf.video (VIDVOX) runs hex-pulse with FOOTPRINT, DOC and input DESCRIPTIONs (tested by the
+  maker 2026-12-06); a VIDEOPING key is not tested there yet; other hosts are expected to skip unknown keys too
+  (the ISF spec calls the format open-ended)
 
 ## footprint — decided + built 2026-12-05
 - the maker: only a footprint, "in a simple taxonomy", replaces the free-text key of 0.0.4 (removed everywhere,
