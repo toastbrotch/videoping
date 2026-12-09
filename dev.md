@@ -56,9 +56,13 @@ cargo clippy
 cargo audit               # known vulnerabilities in the dependencies (cargo install cargo-audit)
 ```
 
-Shaders: `scripts/render-shaders.py <outdir> <file.fs>... [--set P=value] [--wait s] [--width px]` loads
-shaders into a self-test videoping (via MCP), saves two frames of each as PNG, prints the GPU time of the
-frame and compile errors. The shader pack lives in `isf-pack/generators/` (committed, CC BY-NC-SA).
+Shaders: `scripts/render-shaders.py <outdir> <file.fs>... [--set P=value] [--base gen.fs] [--wait s] [--width px]
+[--footprint]` loads shaders into a self-test videoping (via MCP): each into its own slot, put on a layer (so it
+is really rendered; the self-test's click script cannot select another one), an effect on a generator (`--base`,
+default melting blobs); `--set` sets the shader's (or effect's) parameter P; saves two frames of each as PNG and
+prints compile errors. `--footprint` then measures each shader as the resource meter does
+(`VIDEOPING_SELFTEST_FOOTPRINT`, effects on an ffmpeg test clip) and prints its step = the `FOOTPRINT` value. The
+shader pack lives in `isf-pack/generators/` and `isf-pack/effects/` (committed, CC BY-NC-SA).
 
 `scripts/mcp-test.sh` also checks that browsers are kept out of the MCP server (look-alike Origin
 / Host, `Origin: null`, `text/plain` -> 403 / 415) and that files outside the finder are refused.

@@ -18,7 +18,7 @@ GStreamer, ALSA MIDI). Read this first, then the files it points to.
 cargo build --release
 cargo test                                   # unit tests (no GPU needed)
 VIDEOPING_SELFTEST=/tmp/st target/release/videoping   # self-test in a real window, see dev.md
-scripts/render-shaders.py <outdir> <shader.fs>...     # render shaders, GPU time, compile errors
+scripts/render-shaders.py <outdir> <shader.fs>... [--set P=v] [--base gen.fs] [--footprint]  # render, footprint
 scripts/mcp-test.sh <port> <outdir>                    # MCP checks against a running self-test
 python3 scripts/pages.py                               # install.md, isf-extensions.md -> website/*.html
 scripts/screenshots.py                                 # all website / manual screenshots (website/img)
@@ -60,7 +60,8 @@ Release: set `version` in Cargo.toml, write its section in CHANGELOG.md (the rel
   tips, background; not the title, license, ranges or defaults) and a plain-text `DESCRIPTION` in
   every input. No `.md` next to pack shaders (a unit test checks all of this).
 - Test them in a running videoping, not only by compiling, but keep it minimal for shader-only work: one
-  compile, one render with the defaults, one footprint run (`VIDEOPING_SELFTEST_FOOTPRINT`); renders of
+  render with the defaults and its footprint: `scripts/render-shaders.py <outdir> <file.fs> --footprint`
+  (it compiles it too; look at the PNG); renders of
   every mode or extreme only when asked or when something looks broken; no `cargo test` or screenshots
   while working, `cargo test pack_is_documented` once before the commit.
 
