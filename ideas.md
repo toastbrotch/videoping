@@ -31,6 +31,22 @@ Collected here so nothing discussed gets lost. When one is picked up, it moves i
      favorites or also its effects' (start: the source); a cap per layer (e.g. 3 rows, the rest under "more")
      so three layers fit; whether a clip's timeline can be "unstarred" too
 
+## more mix layers
+- more than the 3 layers of today (state::NUM_LAYERS); e.g. a setting like the prepare grid size, or simply 4-6
+- open: the layer color code (blue, green, orange are reserved for L1-L3; more layers need more colors that stay
+  apart from each other and from the plum accent); the mixer column's height (each layer has mix controls, a
+  clip's timeline and transport); the midi side: the bhoreal's column 1 and the Twister layout are made for 3
+  layers, /layer/N addresses grow with it; the L buttons in the prepare detail; GPU cost (each layer is one more
+  render and mix pass)
+
+## midi for the favorite parameters
+- control addresses for the favorites (features.md "favorite parameters"), so a controller's knobs reach exactly
+  the parameters one plays: in one row, the generator's favorites, then effect 1's, effect 2's, ...
+- e.g. /sel/fav/N (the N-th favorite of the selected instance: its source first, then its effects in their order)
+  and /layer/N/fav/K (the same for what plays in layer N); a Twister profile could put the first 16 on its encoders
+- open: what happens when a favorite is added or removed while mapped (the numbers shift; mapping by name instead
+  of position would be stable but less general); inactive effects (skipped or counted); point2D (two addresses)
+
 ## finder
 - "in use" marker (files in the grid / live), clip thumbnails, recently used (see "finder")
 

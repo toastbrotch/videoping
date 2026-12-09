@@ -30,9 +30,9 @@ full of footage tabs, a MIDI bridge. videoping is one program, built for playing
   saved looks inside the header; other ISF programs still run them. The keys are an open proposal:
   [isf-extensions.md](isf-extensions.md) (also on the web:
   [videoping.net/isf-extensions.html](https://videoping.net/isf-extensions.html))
-- **shader pack**: 15 generators in `isf-pack/generators/` (contour map, synthwave, CRT TV,
+- **shader pack**: 18 generators in `isf-pack/generators/` (contour map, synthwave, CRT TV, sliced object, ferro goo, graffiti shapes, graffiti flow, orbits, orbit sketch,
   dot matrix, melting blobs, endless corridor, halftone sphere ...), the 3D ones switchable to
-  wireframe, outline, dots or x-ray; 36 effects in `isf-pack/effects/` (color adjust, blur, edges,
+  wireframe, outline, dots or x-ray; 38 effects in `isf-pack/effects/` (color adjust, blur, edges, light curtain, copy machine,
   kaleido, pixelate, trails, strobe, halftone chaos, Rutt-Etra, optical feedback, motion history,
   tracking HUD, YOLO detect ...)
 - **plays** mp4 clips (GStreamer, hardware decoding), ISF generators, NDI sources and

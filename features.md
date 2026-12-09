@@ -750,6 +750,131 @@ earlier idea, decided 2026-11-21:
 - autosave: `~/.local/share/videoping/autosave.json`; blackout/freeze always start off
 - install / dev setup: see install.md and dev.md
 
+## orbit sketch — built 2026-12-08
+- asked by the maker: "new version, but more like pencil drawing and multiple solar systems that move also; change
+  the distance between planets or at least randomize so they are not well distributed"; a separate shader next to
+  orbits
+- pencil: every line goes through one function: a slow drift and a faster shake of the hand (Hand wobble), pressure
+  varying along the line (width and darkness), the graphite breaking up on the paper grain, drawn over 1-3 times
+  (Strokes); planets and moons as outlines with hatching on the side away from their star (cross-hatched above 1);
+  stars as a red-pencil circle with short rays (Red pencil); orbits as light construction lines; paper color with
+  grain, Paper (0 = transparent)
+- 1-6 solar systems on even slots across the picture, drifting on slow paths (System drift, Wander); planets at
+  irregular distances: cumulative random gaps (Spacing 0 = even, 1 = wild gaps and close pairs); Kepler ellipses as
+  in orbits; travelers switch orbits and, with Hops between systems, cross to another system in a curve
+- trails from the traveler's state now (an arc behind it on its orbit, the crossing curve during a transfer, the
+  systems' drift during the trail left out): sampling the path over time cost about 1500 trig calls per pixel
+  (every sample a full position with the drifting centers); 16 -> 10.8 ms on the Iris Xe; pencil lines return at
+  once away from the line; FOOTPRINT heavy; the shader compiles in about 0.5 s (noted in its DOC: load it before it
+  goes live)
+
+## orbits — built 2026-12-08
+- asked by the maker: "2d representation of planets with moons, objects in orbits, paint the orbits, let objects
+  switch orbits, highly dynamic physical representation, visually very reduced and graphic"
+- no simulation with state: the shader buffers have 8 bits per channel, too coarse for positions and velocities;
+  everything is computed from the time with orbital mechanics: planets on Kepler ellipses (Kepler's equation, 4
+  Newton steps; the star in a focus; mean motion ~ a^-1.5, so inner planets are faster and every planet races near
+  the star), moons on circles around their planets, travelers on circular Kepler orbits that switch: near the end of
+  each stay they swing over to the next orbit (radius and angle eased, the angle the short way round), their trails
+  paint the transfers; a tilt flattens the plane into ellipses
+- graphic: flat discs with a shaded side away from the star, rings (back half behind, front half over the planet),
+  the star with two pulsing light rings, thin orbit lines (optionally dashed), white travelers and trails
+- cost: about 10 ms on the Iris Xe with the defaults: FOOTPRINT heavy, a Speed section in DOC. Measured by
+  switching parts off (star alone 0.8 ms, 4 planets with orbits 4.6 ms, the rest travelers and moons); cheaper:
+  trails on one orbit are exact arcs (no sampling), trails skipped outside the ring of the orbits they used,
+  planets' moons and rings skipped far from the planet, no atan without dashes, r^-1.5 without pow; trails with a
+  transfer use 16 points (8 gave jagged polylines when orbits change fast)
+
+## graffiti flow — built 2026-12-08
+- asked by the maker: "a second graffiti generator, but more dynamic, the objects transform constantly, arrows,
+  contracting, growing, shape-shifting, flow"; the same way of drawing as graffiti shapes (3D block walked like a
+  ray, outline, fade, cut lines, outer outline under everything, glints, premultiplied), no drips (they do not fit
+  constant motion)
+- every shape is alive: its outline is a blend of two kinds (arrow, bolt, chevron, block) that keeps sliding to the
+  next (Shape-shifting); the kinds have animated proportions (arrow shaft longer / shorter, head swelling, bolt
+  flexing, chevron opening, block slot): Grow and shrink + Grow speed (for the bpm); bent along a curve (Bend: curved
+  arrows), squashed and stretched; drifting on its own curved path around an even home slot (Flow, Wander), turning
+  (Spin), the colors drifting around the wheel (Color drift)
+- the bend makes the distance an over-estimate: the block's walk takes smaller steps for it, the edges use the true
+  distance (scaling the distance for both blurred the edges)
+- FOOTPRINT heavy (Iris Xe: 9.4 ms with 7 shapes); a Speed section in DOC
+
+## graffiti shapes — built 2026-12-07
+- asked by the maker: "a generator with more reduced geometry but super clean and stylish, influenced of graffiti
+  style"; 2D, exact outlines (anti-aliased signed distance fields), so the edges are clean at any size
+- shapes arrows (notched tail) / angular blocks / bolts / chevrons / mix, 1-16, snapped to 45 degrees, in even slots
+  across the picture (random placement left half the picture empty); a new pose every step (Moves per second, for
+  the bpm), eased (Move time; 0 = hard cut)
+- each shape drawn like a graffiti letter, back to front so they interlock: the 3D block (the shape pulled back in
+  7 steps, darker to the back), the dark outline, the fill (fade color 1 -> 2, a little hue turn per shape, light
+  diagonal cut lines); a light outline around the whole piece (behind all shapes), glints, drips that grow and run
+  out of the shapes' lower edge (first version: detached drops under the shapes)
+- composed premultiplied in one loop and written as straight alpha: no dark fringes over Background 0
+- cost: the first version took 13.4 ms on the Iris Xe (every shape about 8 times for every pixel, a second loop for
+  the glints, a per-shape array read in a second pass, a sin-based hash); now one loop without the array, a cheap
+  circle test skips far pixels, drips only in their box below the shape, a hash without sin: 6.4 ms, FOOTPRINT
+  medium
+- the maker's own look ("use my copy of it as defaults", a save-as copy): Count 11, Size 0.23, Spread 0.79, Move
+  time 0.75, Outline 0.6, Outer outline 0.48, 3D block 3 (its old maximum: now up to 8), Fade 0.86, Cut lines 0.51,
+  Color variety 0.98, Glints 1.02, Drips 1, Layout 22 (rounded to 2 decimals); FOOTPRINT heavy with these (8.4 ms),
+  a Speed section in DOC
+- "Shape changes" (new, at the end; the maker: "an option to randomize the chars"): the chance that a shape turns
+  into another kind with each move, halfway through it; with any Shapes choice
+- the deep 3D block showed a staircase (7 copies of the shape, too far apart): now the shape is followed back like
+  a ray (step = its distance, at least 1/120 of the depth, at most 24 steps): exact, smooth edges and cheaper
+
+## copy machine — built 2026-12-07
+- asked by the maker: "an effect that generates a style like old fax or copy-machines used to create"; more than
+  threshold's photocopy noise: machines photocopy / fax / thermal fax; Darkness (the copier's dial), Softness
+  (default 0.03: a copier makes no smooth gray; 0.08 left gradients), Generations (a copy of a copy: the darkest
+  of a ring of 8 samples blended in, the gray pushed apart), toner speckle and pinholes, drum streaks, dark edges,
+  Halftone (4x4 Bayer); fax: rows, row slip, dropouts (white gap, black bar, the row above repeated), skew; Crawl
+  (changes per second); toner / paper colors, Paper (0 = transparent): only the toner over the layer below
+- FOOTPRINT light (Iris Xe: 1.2 ms, 2.0 ms at 10 generations); tested on melting blobs (mostly dark: nearly all
+  toner) and halftone sphere (on paper)
+- shader-only work is tested minimally (the maker: "reduce the test-suite when we just create shaders", then
+  "reduce the tests even more"): one compile, one render with the defaults, one footprint run; no renders of every
+  mode or extreme unless asked or something looks broken; the pack test once before a commit
+- ranges widened far into the extreme (the maker: "make all parameters max much much further", copy machine and
+  ferro goo): copy machine softness 2, generations 60, speckle / streaks 10, dark edges 6 (the shadow then reaches
+  further in), halftone 4, fax rows 2-2000, slip 10, dropouts 12, skew ±40, crawl 120 (Darkness, paper alpha and
+  colors already cover their whole range); ferro goo nesting 12 (compiles in ~150 ms instead of ~30), goo 4,
+  gooeyness 4, spikes 6, spike density 1-80, pulse 4, pulse speed 30, spin ±20, size 0.05-6, edge glow 10, gloss 3;
+  guards: the bounding sphere grows with goo and spikes, the march steps get smaller with them, and the camera
+  moves back as they reach out (with goo 4 it ended up inside the goo: one gray tone); checked at the extremes
+
+## ferro goo — built 2026-12-07
+- asked by the maker: "a generator that has objects with edges inside each other, ferro-fluid style, pulsating, goo"
+- hard objects nested inside each other (box frames / cubes / both in turn, 1-5, each 0.62 of the next, turning
+  against each other), their edges glow (also through thin goo: light collected near the edge lines along the ray)
+- the goo clings to them as an uneven coating (a slow 3D wave sets its thickness, bare where it is below zero, so
+  edges show) plus three drops on slow orbits inside, smoothly melted in (Gooeyness); ferrofluid spikes (sharp
+  peaks of a 3D wave), rising with the pulse; glossy black with a fake studio reflection and a colored rim
+- first version: one big spiky drop around the frames: it hid the nested frames (only the outer one showed);
+  rebuilt as the coating
+- pulse: a heartbeat (quick rise, slow fall), Pulse speed per second (animate it with the bpm); Background
+  (0 = transparent); FOOTPRINT heavy (Iris Xe: frames 10.6 ms, frames + cubes 9.9, cubes 5.8)
+
+## sliced object + light curtain — built 2026-12-07
+- asked by the maker with a photo of a VJ set (unsorted.love, uns-3.webp): "a generator that creates complex
+  geometric objects like in the picture, and an effect like in the same picture"; written new, in that spirit,
+  not a copy
+- generator sliced object: a raymarched, mirror-symmetric object (shapes saucers / rings / crystal / totem, up to
+  9 stacked layers with a lens outline, a central diamond), turning (spin, tilt, twist, flatness, size); cut into
+  terraces that are horizontal lines on the screen (the camera's up in object space, so flat tops are cut too;
+  first version cut by the object's height: flat tops went dark), terrace width and drift; gradient color top /
+  bottom, sparkle, glow (written as straight alpha over a transparent background), Background (0 = transparent)
+- FOOTPRINT heavy, measured on the Iris Xe: 6-12 ms depending on the shape (rings lightest, totem heaviest);
+  64 steps (was 80) and layers further away than the nearest part are skipped; a "Speed" section in DOC
+- effect light curtain: vertical light bars (count, width, drift) glowing where the input is dark; the picture in
+  front where it is keyed, by brightness ("Picture from") or by transparency (Key by: an object with Background 0
+  shows whole, also its dark terrace lines); "Bars over picture" (0.2: the picture nearly solid, as in the photo);
+  rows slip sideways in steps (line height, slip, speed); a top-to-bottom gradient (tint); sparkle; the gaps
+  transparent where there is no picture; FOOTPRINT light (0.8 ms)
+- tested in a running videoping over MCP (the generator on a layer, the effect on it, frames of the slot); the
+  "preview" frame source showed the self-test's own generator because its click script selects it again, so the
+  slot was put on a layer and its frame taken
+
 ## shader pack — generators built 2026-11-24
 - folder `isf-pack/generators/` (committed; the user's own shaders in ivo-isf-* stay private): 13 ISF
   generators written from scratch by Claude (18 written; removed 2026-11-24: truchet weave "boring", noise bars "too cheesy", ink in water, flow field; 2026-11-25: reaction-diffusion), CC BY-NC-SA 4.0 (LICENSE-shaders.md), each with a .md doc (slider table, tips, a ⚠

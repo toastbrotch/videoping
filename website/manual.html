@@ -490,7 +490,7 @@ change the same settings.</p>
 
 <!-- ================================================================== -->
 <h3 id="pack">The shader pack</h3>
-<p>videoping comes with 15 generators in the folder <code>isf-pack/generators/</code> of the repository,
+<p>videoping comes with 21 generators in the folder <code>isf-pack/generators/</code> of the repository,
 each with its <a href="#shaderdocs">documentation</a> (hover, or <span class="b">?</span>). videoping finds the
 pack by itself (installed: <code>/usr/share/videoping/isf-pack</code>; or the repository) and puts it into the
 finder of every new session. In an older session add it under <b>folders</b> in the finder.</p>
@@ -510,6 +510,12 @@ finder of every new session. In an older session add it under <b>folders</b> in 
   <tr><td><b>Shape morph</b></td><td>circle → square → triangle → star outlines in rings</td></tr>
   <tr><td><b>Synthwave</b></td><td>neon lines rolling to a synthwave horizon, each one keeping the wave it recorded; sun, floor grid, Weird and Glitch</td></tr>
   <tr><td><b>CRT TV</b></td><td>a curved tube zapping between oscilloscope figures, test cards and static, with overlays and the tube's scanlines and glow</td></tr>
+  <tr><td><b>Sliced object</b></td><td>a mirror-symmetric 3D object (stacked saucers, rings, a crystal or a totem around a diamond) cut into drifting horizontal terraces, cyan to magenta, with sparkle; heavy on a laptop GPU</td></tr>
+  <tr><td><b>Ferro goo</b></td><td>box frames and cubes nested inside each other, turning, with black ferrofluid clinging to them: spikes, drops that melt in, everything pulsing (on the bpm for a heartbeat); glowing edges where the goo is bare; heavy on a laptop GPU</td></tr>
+  <tr><td><b>Graffiti shapes</b></td><td>clean, bold arrows, angular blocks, bolts and chevrons in graffiti style: thick outlines, a 3D block, fade fill, cut lines, a light outline around the whole piece, glints and drips; snapping to new poses (on the bpm), and with <i>Shape changes</i> the shapes turn into other kinds on the moves; heavy on a laptop GPU with its defaults</td></tr>
+  <tr><td><b>Graffiti flow</b></td><td>the moving sibling: the shapes never stand still: they keep morphing into each other, grow and shrink (on the bpm), bend into curved arrows, squash and stretch and flow along curved paths; heavy on a laptop GPU</td></tr>
+  <tr><td><b>Orbits</b></td><td>a planetary system, reduced and graphic: flat planets on Kepler ellipses (fast close to the star), moons, rings, travelers that keep switching orbits with swinging transfers; orbits and trails painted as thin lines, dashed if you like, tilted for depth; heavy on a laptop GPU</td></tr>
+  <tr><td><b>Orbit sketch</b></td><td>the same drawn in pencil on paper: several solar systems drifting through the picture, planets at irregular distances, hatched shading, wobbling sketchy lines, a red pencil for the stars; travelers hop between the systems; heavy on a laptop GPU, and its first load takes about half a second</td></tr>
 </table>
 <ul>
   <li><b>3D looks</b>: the 3D generators (melting blobs, endless corridor, halftone sphere, scanline
@@ -521,8 +527,8 @@ finder of every new session. In an older session add it under <b>folders</b> in 
     patterns cover the layer below in proportion to their brightness.</li>
   <li><b>Black</b>: every dark background is pure black by default (projectors show it as off).</li>
   <li><b>GPU</b>: on a laptop GPU (Intel Iris Xe, 1080p) the flat 2D ones (moire, dot matrix, hex pulse)
-    need under 1.5 ms per frame, most others 3–6 ms; scanline terrain, endless corridor, Lissajous, CRT TV
-    and synthwave 7–14 ms (footprint heavy: three grey bars in the finder). On a dedicated GPU all of them
+    need under 1.5 ms per frame, most others 3–6 ms; scanline terrain, endless corridor, Lissajous, CRT TV,
+    sliced object, ferro goo and synthwave 7–14 ms (footprint heavy: three grey bars in the finder). On a dedicated GPU all of them
     are light. Watch the meters.</li>
   <li>License: CC BY-NC-SA 4.0 (<code>LICENSE-shaders.md</code>): free to use and change, not for sale.</li>
 </ul>
@@ -556,7 +562,7 @@ finder of every new session. In an older session add it under <b>folders</b> in 
 </ul>
 
 <h3 id="fxpack">The effects of the shader pack</h3>
-<p>36 effects in <code>isf-pack/effects/</code>, each with its <a href="#shaderdocs">documentation</a>. The basic
+<p>38 effects in <code>isf-pack/effects/</code>, each with its <a href="#shaderdocs">documentation</a>. The basic
 ones (the first 16 below) do what you expect at the default settings and look natural; every slider goes much
 further, into the extreme (blur up to 400 px, pixels up to 600 px, contrast and saturation up to 8 …). The others
 are bigger looks: color tools, analog video, feedback, motion and machine vision.</p>
@@ -597,6 +603,8 @@ are bigger looks: color tools, analog video, feedback, motion and machine vision
   <tr><td><b>Blob detection</b></td><td>outlines connected regions (bright, dark, moving, one color) with contours, boxes, IDs and links</td></tr>
   <tr><td><b>YOLO detect</b></td><td>the look of an AI object detector: class-colored boxes with labels like PERSON 0.93, segmentation masks</td></tr>
   <tr><td><b>LiDAR scan</b></td><td>the picture as a 3D point cloud of spheres: orbit, fly over, dive in; scan plane and telemetry</td></tr>
+  <tr><td><b>Light curtain</b></td><td>the picture in front of a curtain of glowing vertical light bars (an LED strip wall), rows slipping into jagged edges, a top-to-bottom gradient, sparkle; keyed by brightness or by transparency (an object over the curtain)</td></tr>
+  <tr><td><b>Copy machine</b></td><td>an old photocopy or fax: toner on paper, a copy of a copy (generations fill lines in), speckle, drum streaks, dark edges, halftone; fax rows that slip and drop out, thermal paper</td></tr>
 </table>
 <ul>
   <li><b>Strobe on the beat</b>: set <i>Flashes per second</i> to 0 and animate <i>Phase</i> 0 → 1 over one

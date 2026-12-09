@@ -59,7 +59,10 @@ Release: set `version` in Cargo.toml, write its section in CHANGELOG.md (the rel
   anything else, e.g. flashing, is information for `DOC`), `DOC` (markdown, one string per line:
   tips, background; not the title, license, ranges or defaults) and a plain-text `DESCRIPTION` in
   every input. No `.md` next to pack shaders (a unit test checks all of this).
-- Test them in a running videoping (`scripts/render-shaders.py`), not only by compiling.
+- Test them in a running videoping, not only by compiling, but keep it minimal for shader-only work: one
+  compile, one render with the defaults, one footprint run (`VIDEOPING_SELFTEST_FOOTPRINT`); renders of
+  every mode or extreme only when asked or when something looks broken; no `cargo test` or screenshots
+  while working, `cargo test pack_is_documented` once before the commit.
 
 ## Traps we ran into
 
