@@ -141,7 +141,7 @@ pub fn first_difference(a: &Value, b: &Value) -> Vec<String> {
 pub fn live_value(s: &crate::state::Session) -> Value {
     let mut v = serde_json::to_value(s).unwrap_or(Value::Null);
     if let Value::Object(m) = &mut v {
-        for k in ["page", "selected_instance", "selected_layer", "next_id"] {
+        for k in ["page", "selected_instance", "selected_layer", "next_id", "finder_cat", "finder_open"] {
             m.remove(k);
         }
     }

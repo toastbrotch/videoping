@@ -112,13 +112,9 @@ pub struct App {
     finder_search: String,
     finder_sel: Option<(PathBuf, FileKind)>,
     finder_new_root: String,
-    /// the open finder category (accordion)
-    finder_cat: Option<FileKind>,
     /// videopong.net in the finder: search, thumbnails, downloads
     vp: crate::videopong::Videopong,
     vp_tex: HashMap<String, egui::TextureHandle>,
-    /// folder groups opened / closed by hand ("kind|group" -> open)
-    finder_open: HashMap<String, bool>,
     /// the search as last seen (a new search may switch the category)
     finder_last_search: String,
     preview: Option<Instance>,
@@ -419,6 +415,11 @@ impl App {
                 Err(_) => (Session::default(), "new session".to_string()),
             }
         };
+        let mut s = s;
+        if selftest.is_some() {
+            // VIDEOPING_SELFTEST_FINDER_CAT=effects|generators: that category open (screenshot)
+            s.finder_cat = Some(std::env::var("VIDEOPING_SELFTEST_FINDER_CAT").ok().filter(|c| FINDER_CATS.iter().any(|(t, _)| t == c)).unwrap_or_else(|| "clips".into()));
+        }
         let (finder, finder_dirs) = scan_with_dirs(&s.finder_roots);
         let finder_roots = s.finder_roots.clone();
         let default_file = dirs::home_dir().unwrap_or_default().join("videoping-session.json");
@@ -436,15 +437,8 @@ impl App {
             finder_search: std::env::var("VIDEOPING_SELFTEST_FINDER").ok().filter(|_| std::env::var_os("VIDEOPING_SELFTEST").is_some()).unwrap_or_default(),
             finder_sel: None,
             finder_new_root: String::new(),
-            // VIDEOPING_SELFTEST_FINDER_CAT=effects|generators: that category open (screenshot)
-            finder_cat: Some(match std::env::var("VIDEOPING_SELFTEST_FINDER_CAT").ok().filter(|_| std::env::var_os("VIDEOPING_SELFTEST").is_some()).as_deref() {
-                Some("effects") => FileKind::Effect,
-                Some("generators") => FileKind::Generator,
-                _ => FileKind::Clip,
-            }),
             vp: Default::default(),
             vp_tex: HashMap::new(),
-            finder_open: HashMap::new(),
             finder_last_search: String::new(),
             preview: None,
             preview_key: None,
@@ -750,6 +744,8 @@ impl App {
                     // where you look stays
                     st.page = self.s.page.min(st.pages() - 1);
                     st.selected_layer = self.s.selected_layer;
+                    st.finder_cat = self.s.finder_cat.clone();
+                    st.finder_open = self.s.finder_open.clone();
                     st.selected_instance = self.s.selected_instance.filter(|id| st.find(*id).is_some());
                     st.focus_fx = self.s.focus_fx;
                     self.s = st;
@@ -1117,6 +1113,8 @@ impl App {
         let mut s = Session::default();
         s.finder_roots = self.s.finder_roots.clone();
         s.finder_favs = self.s.finder_favs.clone();
+        s.finder_cat = self.s.finder_cat.clone();
+        s.finder_open = self.s.finder_open.clone();
         s.output = self.s.output.clone();
         self.replace_session(s, gl);
         self.set_status("new session");
@@ -1526,9 +1524,12 @@ impl App {
                 self.finder_sel = None;
                 return;
             }
-            self.finder_sel = Some((p.clone(), k.clone()));
             if dbl {
+                // into the grid: the finder preview stops (it is in the grid now)
+                self.finder_sel = None;
                 self.add_file_to_slot(&p, &k, None);
+            } else {
+                self.finder_sel = Some((p.clone(), k.clone()));
             }
         }
     }
@@ -1552,10 +1553,10 @@ impl App {
         // a new search: show a category that has hits
         if search != self.finder_last_search {
             self.finder_last_search = search.clone();
-            let open = FINDER_CATS.iter().position(|(_, k)| Some(k) == self.finder_cat.as_ref());
+            let open = FINDER_CATS.iter().position(|(t, _)| self.s.finder_cat.as_deref() == Some(*t));
             if !search.is_empty() && open.is_none_or(|o| counts[o] == 0) {
                 if let Some(c) = counts.iter().enumerate().position(|(i, n)| *n > 0 && FINDER_CATS[i].1 != FileKind::Videopong) {
-                    self.finder_cat = Some(FINDER_CATS[c].1.clone());
+                    self.s.finder_cat = Some(FINDER_CATS[c].0.into());
                 }
             }
         }
@@ -1563,7 +1564,7 @@ impl App {
         let header_h = 20.0;
         let gap = ui.spacing().item_spacing.y;
         for (ci, (title, kind)) in FINDER_CATS.iter().enumerate() {
-            let open = self.finder_cat.as_ref() == Some(kind);
+            let open = self.s.finder_cat.as_deref() == Some(*title);
             let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), header_h), Sense::click());
             let bg = if open { Color32::from_gray(48) } else if resp.hovered() { Color32::from_gray(40) } else { Color32::from_gray(32) };
             ui.painter().rect_filled(rect, 2.0, bg);
@@ -1576,7 +1577,7 @@ impl App {
             ui.painter().text(rect.right_center() - vec2(6.0, 0.0), egui::Align2::RIGHT_CENTER, n.to_string(), egui::FontId::monospace(11.0), nc);
             if resp.clicked() {
                 // the open one closes again (all closed = only the headers)
-                self.finder_cat = if open { None } else { Some(kind.clone()) };
+                self.s.finder_cat = if open { None } else { Some(title.to_string()) };
             }
             if !open {
                 continue;
@@ -1625,14 +1626,14 @@ impl App {
             }
             // folder header: open by default when there are few folders; always open while searching
             let key = format!("{kind:?}|{g}");
-            let open = !search.is_empty() || *self.finder_open.get(&key).unwrap_or(&(groups.len() <= 3));
+            let open = !search.is_empty() || *self.s.finder_open.get(&key).unwrap_or(&(groups.len() <= 3));
             let label = format!("{} {g}  ", if open { "▾" } else { "▸" });
             let mut job = egui::text::LayoutJob::default();
             job.append(&label, 0.0, egui::TextFormat { font_id: egui::FontId::proportional(widgets::BTN_TEXT), color: Color32::from_gray(170), ..Default::default() });
             job.append(&idx.len().to_string(), 0.0, egui::TextFormat { font_id: egui::FontId::monospace(10.0), color: Color32::from_gray(110), ..Default::default() });
             let r = ui.add(egui::Button::new(job).frame(false)).on_hover_text(format!("{} files in {g}", idx.len()));
             if r.clicked() && search.is_empty() {
-                self.finder_open.insert(key, !open);
+                self.s.finder_open.insert(key, !open);
             }
             if open {
                 ui.indent(("fg", g), |ui| {
@@ -1727,8 +1728,12 @@ impl App {
         }
         match after {
             After::Preview => self.finder_sel = Some((path, FileKind::Clip)),
-            After::FirstFree => self.add_file_to_slot(&path, &FileKind::Clip, None),
+            After::FirstFree => {
+                self.finder_sel = None;
+                self.add_file_to_slot(&path, &FileKind::Clip, None);
+            }
             After::Slot(s) => {
+                self.finder_sel = None;
                 let free = self.s.slots.get(s).is_some_and(|x| x.is_none());
                 self.add_file_to_slot(&path, &FileKind::Clip, if free { Some(s) } else { None });
             }
@@ -2031,6 +2036,10 @@ impl App {
             }
         }
         if let Some((slot, d)) = ev_drop {
+            // a file from the finder dropped into the grid: the finder preview stops
+            if matches!(d, Drag::File(..) | Drag::Videopong(_)) {
+                self.finder_sel = None;
+            }
             match d {
                 Drag::Slot(from) => self.s.swap_slots(from, slot),
                 Drag::File(path, FileKind::Effect) => {
@@ -4561,7 +4570,7 @@ impl App {
             match STEP.load(Ordering::Relaxed) {
                 0 => {
                     STEP.store(1, Ordering::Relaxed);
-                    self.finder_cat = Some(FileKind::Videopong);
+                    self.s.finder_cat = Some("videopong.net".into());
                     self.vp.query = q;
                     self.vp.search(false);
                 }

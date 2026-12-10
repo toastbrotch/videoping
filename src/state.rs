@@ -610,7 +610,18 @@ pub struct Session {
     /// finder favorites (★): pinned on top of their category
     #[serde(default)]
     pub finder_favs: Vec<PathBuf>,
+    /// the finder as it was left (restored at start): the open category ("clips", "generators", …;
+    /// None = all closed) and the folder groups opened / closed by hand ("kind|group" -> open);
+    /// not undo steps
+    #[serde(default = "finder_cat")]
+    pub finder_cat: Option<String>,
+    #[serde(default)]
+    pub finder_open: std::collections::BTreeMap<String, bool>,
     pub next_id: u64,
+}
+
+fn finder_cat() -> Option<String> {
+    Some("clips".into())
 }
 
 /// The shader pack that comes with videoping (generators and effects), first found of:
@@ -672,6 +683,8 @@ impl Default for Session {
             output: OutputOptions::default(),
             finder_roots: roots,
             finder_favs: vec![],
+            finder_cat: finder_cat(),
+            finder_open: Default::default(),
             next_id: 1,
         }
     }

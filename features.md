@@ -103,6 +103,9 @@ finder finds these:
   - effects work on it like on any clip; it is received only while it is live / selected (stops 10 s later)
 - overview with many files (decided + built 2026-11-22):
   - accordion: the category headers (clips · generators · effects · NDI sources) always stay visible, each with its number of files; one category is open and fills the rest of the column with its own scroll; a click on another header switches, every category keeps its scroll position; a click on the open header closes it (all closed = only the headers; a search opens a category with hits again)
+  - the open category and the folder groups opened / closed by hand are saved with the session and restored at start (also kept by "new"; not undo steps; decided 2026-12-10: before, "clips" was always open after a start)
+  - a file going into the prepare grid (double-click, or dragged onto a slot; also a videopong clip) stops the finder preview: it is in the grid now (2026-12-10)
+  - double-click: the first free slot; when the page is full, the next page with a free slot (a new page if all are full), and the grid shows that page
   - search ("search all") covers all categories: the headers show the hits (accent when > 0); when the open category has no hit, a category with hits opens; Esc in the field clears it
   - folders as groups: inside a category the files are grouped by the folder they are in (shown from the finder folder's name on, e.g. "clips/loops/abstract", with the number of files); groups are collapsible, open by default when a category has 3 or fewer, always open while searching; a folder with one file and a category with one folder show the files without a header
   - favorites: ☆ appears left of a file on hover, a click pins it (★, accent) under "★ favorites" on top of its category (it stays in its folder too); saved in the session, kept by "new" (like the finder folders)
