@@ -481,7 +481,7 @@ void main() {
         // corner arrows: a triangle in each corner, pointing into it
         vec2 d0 = t, d1 = vec2(W.x - t.x, t.y), d2 = W - t, d3 = vec2(t.x, W.y - t.y);
         float arrow = step(d0.x + d0.y, tri) + step(d1.x + d1.y, tri) + step(d2.x + d2.y, tri) + step(d3.x + d3.y, tri);
-        col = mix(col, vec3(0.545, 0.29, 0.53), clamp(arrow, 0.0, 1.0));
+        col = mix(col, vec3(0.784, 0.392, 0.039), clamp(arrow, 0.0, 1.0)); // L3 orange (plum = ui selection)
         // corner names next to the arrows, on a dark box
         float lh = 7.0 * c;
         for (int k = 0; k < 4; k++) {
@@ -492,7 +492,7 @@ void main() {
             if (t.x > b0.x && t.y > b0.y && t.x < b1.x && t.y < b1.y) col = mix(col, vec3(0.0), 0.7);
             col = mix(col, vec3(1.0), label(k, t, at, c));
         }
-        // the slice number in the middle, big, plum on a dark box
+        // the slice number in the middle, big, white on a dark box
         float nc = min(0.04, aspect * 0.25 / 11.0);
         int tens = index / 10, ones = index - tens * 10;
         float nw = (tens > 0 ? 11.0 : 5.0) * nc;
@@ -501,7 +501,7 @@ void main() {
         if (t.x > nb0.x && t.y > nb0.y && t.x < nb1.x && t.y < nb1.y) col = mix(col, vec3(0.0), 0.7);
         vec2 np = (t - nat) / nc;
         float num = tens > 0 ? glyph(tens, np) + glyph(ones, np - vec2(6.0, 0.0)) : glyph(ones, np);
-        col = mix(col, vec3(0.75, 0.45, 0.72), clamp(num, 0.0, 1.0));
+        col = mix(col, vec3(1.0), clamp(num, 0.0, 1.0));
     }
     o = vec4(col, 1.0);
 }
@@ -536,25 +536,73 @@ void main() {
 }
 ";
 
-/// Mapping: test grid in composition space (square cells, centre cross, circle, border).
+/// Mapping: test pattern in composition space, in the three layer colors (never plum: that marks
+/// the selected slice / handles in the ui) and greys: square cells with finer subdivisions,
+/// border with corner brackets, diagonals (keystone), a big centre circle and four corner circles
+/// (roundness), a centre target, colour bars and a grey ramp (channels, gamma), 1 px stripe patches
+/// (focus) and a turning radar sweep (the picture is live, motion smoothness).
 const GRID_FS: &str = "#version 330
 in vec2 uv;
 out vec4 o;
 uniform vec2 size;
+uniform float time;
+const vec3 L1 = vec3(0.106, 0.408, 0.596); // #1B6898 blue
+const vec3 L2 = vec3(0.220, 0.557, 0.235); // #388E3C green
+const vec3 L3 = vec3(0.784, 0.392, 0.039); // #C8640A orange
+float ln(float d, float w) { return 1.0 - smoothstep(w * 0.5, w * 0.5 + 1.0, d); }
+float seg(vec2 p, vec2 a, vec2 b) {
+    vec2 e = b - a;
+    return length(p - a - e * clamp(dot(p - a, e) / dot(e, e), 0.0, 1.0));
+}
+bool inbox(vec2 p, vec2 a, vec2 b) { return p.x >= a.x && p.y >= a.y && p.x < b.x && p.y < b.y; }
 void main() {
     vec2 px = vec2(uv.x, 1.0 - uv.y) * size;
-    float cell = size.y / 9.0;
     vec2 c = size * 0.5;
-    vec2 g = abs(mod(px - c + cell * 0.5, cell) - cell * 0.5);
-    float line = 1.0 - smoothstep(0.5, 1.5, min(g.x, g.y));
-    vec2 dc = abs(px - c);
-    float cross = 1.0 - smoothstep(1.0, 2.5, min(dc.x, dc.y));
-    float circle = 1.0 - smoothstep(1.0, 2.5, abs(length(px - c) - size.y * 0.45));
-    float border = 1.0 - smoothstep(2.0, 4.0, min(min(px.x, px.y), min(size.x - px.x, size.y - px.y)));
-    vec3 bg = mix(vec3(0.10), vec3(0.16), step(0.5, mod(floor((px.x - c.x) / cell) + floor((px.y - c.y) / cell), 2.0)));
-    vec3 col = bg + vec3(0.55) * line;
-    col = mix(col, vec3(0.545, 0.29, 0.53), max(cross, circle));
-    col = mix(col, vec3(1.0), border);
+    float cell = size.y / 9.0;
+    vec2 q = px - c;                      // from the centre, in pixels
+    vec2 k = q / cell;                    // in cells
+    // background: dark checkerboard, fine lines every quarter cell, lines every cell
+    vec3 col = mix(vec3(0.07), vec3(0.12), mod(floor(k.x + 0.5) + floor(k.y + 0.5), 2.0));
+    vec2 g4 = abs(mod(q + cell * 0.125, cell * 0.25) - cell * 0.125);
+    col += vec3(0.08) * ln(min(g4.x, g4.y), 1.0);
+    vec2 g = abs(mod(q + cell * 0.5, cell) - cell * 0.5);
+    col = mix(col, vec3(0.5), ln(min(g.x, g.y), 1.0));
+    // diagonals corner to corner (keystone): orange
+    float diag = min(seg(px, vec2(0.0), size), seg(px, vec2(0.0, size.y), vec2(size.x, 0.0)));
+    col = mix(col, L3, ln(diag, 2.0));
+    // big circle (blue) and a circle in each corner (green): round on the surface = no distortion
+    float r = size.y * 0.45;
+    col = mix(col, L1, ln(abs(length(q) - r), 3.0));
+    vec2 cq = abs(q) - (c - vec2(cell * 1.25));
+    col = mix(col, L2, ln(abs(length(cq) - cell), 3.0));
+    // radar sweep in the big circle: turns once every 4 s, a fading blue trail
+    float a = atan(q.y, q.x) - time * 1.5708;
+    float trail = fract(-a / 6.28318);
+    if (length(q) < r) col = mix(col, L1, 0.55 * pow(1.0 - trail, 6.0));
+    // colour bars above the centre: the three layer colours and white
+    vec2 bar0 = vec2(-3.0, -2.6), bar1 = vec2(3.0, -1.9);
+    if (inbox(k, bar0, bar1)) {
+        int i = int(floor((k.x - bar0.x) / 1.5));
+        col = i == 0 ? L1 : i == 1 ? L2 : i == 2 ? L3 : vec3(1.0);
+    }
+    // grey ramp below the centre: 11 steps 0..100 %
+    vec2 ramp0 = vec2(-3.0, 1.9), ramp1 = vec2(3.0, 2.6);
+    if (inbox(k, ramp0, ramp1)) col = vec3(floor((k.x - ramp0.x) / 6.0 * 11.0) / 10.0);
+    // focus patches left and right of the centre: 1 px stripes, vertical above, horizontal below
+    vec2 f = vec2(abs(k.x) - 3.0, k.y);
+    if (inbox(f, vec2(0.6, -0.6), vec2(1.6, 0.6))) {
+        float s = f.y < 0.0 ? mod(floor(px.x), 2.0) : mod(floor(px.y), 2.0);
+        col = vec3(s);
+    }
+    // centre target: white rings and cross
+    float ring = min(abs(length(q) - cell * 0.5), abs(length(q) - cell));
+    float cross = max(abs(q.x), abs(q.y)) < cell * 1.25 ? min(abs(q.x), abs(q.y)) : 1e9;
+    col = mix(col, vec3(1.0), ln(min(ring, cross), 2.0));
+    // border with corner brackets
+    vec2 e = min(px, size - px);
+    col = mix(col, vec3(1.0), ln(min(e.x, e.y), 4.0));
+    float bracket = (e.x < cell * 0.6 && e.y < cell * 0.6) ? min(abs(e.x - 8.0), abs(e.y - 8.0)) : 1e9;
+    col = mix(col, vec3(1.0), ln(bracket, 3.0));
     o = vec4(col, 1.0);
 }
 ";
@@ -580,6 +628,8 @@ pub struct Builtins {
     pub slice: Program,
     pub mask: Program,
     pub grid: Program,
+    /// the test pattern's clock (its radar sweep turns)
+    start: std::time::Instant,
 }
 
 impl Builtins {
@@ -594,6 +644,7 @@ impl Builtins {
             slice: Program::new(gl, VS, SLICE_FS).expect("slice shader"),
             mask: Program::new(gl, VS, MASK_FS).expect("mask shader"),
             grid: Program::new(gl, VS, GRID_FS).expect("grid shader"),
+            start: std::time::Instant::now(),
         }
     }
 
@@ -641,6 +692,7 @@ impl Builtins {
         dst.bind(gl);
         self.grid.use_prog(gl);
         self.grid.f2(gl, "size", w as f32, h as f32);
+        self.grid.f1(gl, "time", self.start.elapsed().as_secs_f32());
         self.quad.draw(gl);
     }
 

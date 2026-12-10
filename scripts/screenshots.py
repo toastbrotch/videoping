@@ -95,6 +95,23 @@ def session(slots, layers, selected, roots):
             "master": {"brightness": 1.0}, "output": dict(OUTPUT), "finder_roots": roots, "finder_favs": [], "next_id": 100}
 
 
+# 0. the finder: the effects open with two favorites and the footprint bars, all category headers
+# visible: the column below the preview, its long list cut (faded out) above the headers at the bottom
+im, _ = shot("finder", {"VIDEOPING_SELFTEST_FINDER": "", "VIDEOPING_SELFTEST_FINDER_CAT": "effects"})
+col = im.crop((0, 36 + 212, 390, H))
+bg = col.getpixel((385, 1240))
+cut, foot = 600, 80                       # list height kept, the last headers (NDI sources, videopong.net)
+top = col.crop((0, 0, 390, cut))
+fade = 60
+for y in range(cut - fade, cut):
+    k = (y - (cut - fade)) / fade
+    for x in range(390):
+        top.putpixel((x, y), tuple(round(a * (1 - k) + b * k) for a, b in zip(top.getpixel((x, y)), bg)))
+fin = Image.new("RGB", (390, cut + 14 + foot), bg)
+fin.paste(top, (0, 0))
+fin.paste(col.crop((0, col.height - foot, 390, col.height)), (0, cut + 14))
+save(fin, "finder.png")
+
 # 1. videopong.net: the search, its finder picture and the first clip (downloaded into the folder)
 im, vpdir = shot("videopong", {"VIDEOPING_SELFTEST_VP": query, "VIDEOPING_SELFTEST_STAY": "22"})
 save(im.crop((0, 36, 390, 36 + 1060)), "videopong.png")
@@ -164,7 +181,6 @@ try:
     bar.paste(im.crop((0, 0, 720, 36)), (0, 0))
     bar.paste(im.crop((right, 0, W, 36)), (740, 0))
     save(bar, "topbar.png")
-    save(im.crop((0, 36, 390, 36 + 648)), "finder.png")
     # the columns (3000 px wide window): finder 0..390, prepare grid 392..1066, prepare detail 1068..2021,
     # mixer / output 2035..2988 (detail and mixer the same width)
     save(im.crop((392, 36, 392 + 674, 36 + 1440)), "prepare.png")

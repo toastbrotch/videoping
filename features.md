@@ -1177,7 +1177,7 @@ earlier idea, decided 2026-11-21:
 ## test grid: corner names per slice (2026-12-01)
 - the user: the test grid should say "top left", "top right" ... in the corners; decided: per slice (not the
   composition's corners, which only slices touching them would show): with the test grid on, every slice shows its
-  four corner names (TOP LEFT, TOP RIGHT, BOTTOM RIGHT, BOTTOM LEFT: the names of the corner fields), a plum arrow
+  four corner names (TOP LEFT, TOP RIGHT, BOTTOM RIGHT, BOTTOM LEFT: the names of the corner fields), an arrow (orange since 2026-12-10)
   in each corner (pointing into it: readable also when the slice is turned) and its number from the list in the
   middle; drawn in the slice's own space, so they warp with it; on the projector, NDI and the recording when the
   mapping goes there
@@ -1186,6 +1186,16 @@ earlier idea, decided 2026-11-21:
   that BOTTOM RIGHT fits in half the width; the number up to 4 % high
 - checked in the mapping self-test (a tilted slice and one with a mask); its pixel checks unchanged
 - the slice and mask lists: the whole line up to the × selects (before only the name was clickable)
+
+## test grid: a test pattern without plum (2026-12-10)
+- the user: plum marks the slices and handles in the mapping views, so the test grid must not use it; use the
+  three layer colors and make the pattern more interesting. Decided: GRID_FS draws only the layer colors (blue
+  #1B6898, green #388E3C, orange #C8640A), greys and white; the slice labels too (arrows orange, number white)
+- the pattern, each part with a job on the wall: square cells with quarter subdivisions; border with corner
+  brackets; orange diagonals corner to corner (keystone); a big blue circle and a green circle in each corner
+  (round = no distortion); a white centre target; colour bars (the three layer colors, white: channels) and an
+  11-step grey ramp (gamma, black level); 1 px stripe patches left and right (focus); a blue radar sweep in the
+  big circle, one turn in 4 s (the picture is live, motion is smooth)
 
 ## prepare detail: L1 L2 L3 buttons (2026-12-01)
 - the user: going live needed dragging the thumbnail onto a layer (or knowing that double-click loads into the
