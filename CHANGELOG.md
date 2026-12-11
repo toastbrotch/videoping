@@ -3,6 +3,23 @@
 What changed in each release. The release workflow puts the section of a version into its GitHub
 release (`.github/workflows/release.yml`); write it before tagging.
 
+## 0.0.6
+
+- **19 new shaders in the pack** (now 27 generators and 43 effects):
+  - generators: bauhaus grid, ferro goo, fractal machine, graffiti flow, graffiti shapes, highway
+    tunnel, iso city, iso cubes, orbit sketch, orbits, sliced object, truchet flow;
+  - effects: aura rings, aurora mosh, copy machine, digital breakdown, light contours, light curtain,
+    neon rim.
+- **The finder remembers itself:** the open category and the folders you opened stay as you left
+  them after a restart (before, "clips" was always open).
+- **Into the grid stops the preview:** a file that goes into the prepare grid (double-click or drag)
+  stops the finder preview.
+- **Effects only onto filled slots:** dragging an effect, only the slots with a clip or generator
+  light up; an empty slot has nothing to put it on.
+- **New mapping test pattern:** drawn in the three layer colors instead of plum (which marks the
+  selected slice): diagonals and circles for keystone and distortion, color bars and a grey ramp,
+  fine stripes for focus and a turning sweep that shows the picture is live.
+
 ## 0.0.5
 
 - **Prepare grid size:** columns × rows in general config, 1–8 each (default 4 × 8; 8 × 8 fits a
