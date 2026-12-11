@@ -1245,3 +1245,5 @@ Ideas that are not built yet are collected in [ideas.md](ideas.md).
 - generators: patterns & lines, graphic & graffiti, organic, depth & flight, retro screens; effects: basics
   (the 16 natural ones), color, light & glow, analog & print, glitch, feedback, motion & machine vision
 - a new pack shader goes into its group (AGENTS.md); the finder stays A–Z
+- the group rows stand out (the user: the first ones were "way too invisible"): a band in the panel color,
+  uppercase bold title, a plum bar on the left and a plum line below, space above each group

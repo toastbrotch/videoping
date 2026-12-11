@@ -82,8 +82,12 @@
   th { color: var(--muted); font-weight: 500; font-size: 13px; }
   td:first-child { white-space: nowrap; }
   /* group rows in the shader pack tables */
-  tr.grp th { padding-top: 18px; color: var(--text); font-size: 14px; font-weight: 600; }
-  tr.grp th span { color: var(--muted); font-weight: 400; }
+  /* a band with a plum bar on the left, space above: each group starts visibly */
+  tr.grp th { background: var(--panel); box-shadow: inset 4px 0 0 var(--accent), inset 0 -2px 0 var(--accent);
+    color: var(--strong); font-size: 15px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 11px 14px; }
+  tr.grp th span { color: var(--muted); font-weight: 400; letter-spacing: 0; text-transform: none; margin-left: 6px; }
+  tr.grp:not(:first-child) th { border-top: 22px solid var(--bg); }
 
   figure { margin: 16px 0; }
   figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; }
