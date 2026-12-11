@@ -2009,13 +2009,20 @@ impl App {
                         }
                     }
                 }
-                if let Some(p) = resp.dnd_hover_payload::<Drag>() {
-                    // a new clip / generator / NDI source can't be dropped onto a live slot
-                    let blocked = (matches!(&*p, Drag::File(_, k) if *k != FileKind::Effect) || matches!(&*p, Drag::Videopong(_))) && self.s.slot_is_live(slot);
-                    if !blocked {
-                        widgets::outline(ui, rect, 2.0, ACCENT);
-                    }
+                // what this slot takes: an effect only onto an instance (an empty slot has nothing to put
+                // it on); a new clip / generator / NDI source not onto a live slot; an effect from a
+                // stack not at all
+                let filled = self.s.slots.get(slot).is_some_and(|x| x.is_some());
+                let accepts = |p: &Drag| match p {
+                    Drag::File(_, FileKind::Effect) => filled,
+                    Drag::File(..) | Drag::Videopong(_) => !self.s.slot_is_live(slot),
+                    Drag::Slot(_) => true,
+                    Drag::Effect(..) => false,
+                };
+                if resp.dnd_hover_payload::<Drag>().is_some_and(|p| accepts(&p)) {
+                    widgets::outline(ui, rect, 2.0, ACCENT);
                 }
+                // dropped anyway: the drop handler says why not (status line)
                 if let Some(p) = resp.dnd_release_payload::<Drag>() {
                     ev_drop = Some((slot, (*p).clone()));
                 }
@@ -2046,6 +2053,8 @@ impl App {
                     if let Some(id) = self.s.slots.get(slot).and_then(|s| s.as_ref()).map(|i| i.id) {
                         self.add_effect(Owner::Instance(id), &path);
                         self.s.selected_instance = Some(id);
+                    } else {
+                        self.set_status("an effect goes onto a clip or generator: drop it on a filled slot");
                     }
                 }
                 Drag::File(path, kind) => {
