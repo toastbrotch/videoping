@@ -116,7 +116,7 @@ Everything else a VJ might want to know (it flashes, it needs a moving input) is
 - the ai of the shader editor keeps the documentation true when it changes a shader, and gives new
   inputs a `DESCRIPTION`
 
-All 69 shaders of videoping's shader pack are documented this way.
+All 70 shaders of videoping's shader pack are documented this way.
 
 ## videoping's own key
 
