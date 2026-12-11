@@ -81,6 +81,9 @@
   th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--muted); font-weight: 500; font-size: 13px; }
   td:first-child { white-space: nowrap; }
+  /* group rows in the shader pack tables */
+  tr.grp th { padding-top: 18px; color: var(--text); font-size: 14px; font-weight: 600; }
+  tr.grp th span { color: var(--muted); font-weight: 400; }
 
   figure { margin: 16px 0; }
   figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; }
@@ -498,35 +501,41 @@ change the same settings.</p>
 <p>videoping comes with 27 generators in the folder <code>isf-pack/generators/</code> of the repository,
 each with its <a href="#shaderdocs">documentation</a> (hover, or <span class="b">?</span>). videoping finds the
 pack by itself (installed: <code>/usr/share/videoping/isf-pack</code>; or the repository) and puts it into the
-finder of every new session. In an older session add it under <b>folders</b> in the finder.</p>
+finder of every new session. In an older session add it under <b>folders</b> in the finder. Below they are
+grouped by the kind of picture, A–Z within a group.</p>
 <table>
-  <tr><td><b>Contour map</b></td><td>noise as topographic height lines, like a hiking map</td></tr>
-  <tr><td><b>Moire</b></td><td>line or ring gratings drifting over each other</td></tr>
-  <tr><td><b>Scanline terrain</b></td><td>a mountain range of ridge lines flying towards you (ridge lines, wire grid, solid, dots)</td></tr>
-  <tr><td><b>Lissajous</b></td><td>oscilloscope curves with phosphor afterglow</td></tr>
-  <tr><td><b>Voronoi cells</b></td><td>drifting, pulsing cells with glowing edges</td></tr>
-  <tr><td><b>Kaleido flower</b></td><td>a mirrored flower of noise petals; soft and smoky, or sharp, crisp and dirty</td></tr>
-  <tr><td><b>Melting blobs</b></td><td>3D metaballs melting into each other</td></tr>
-  <tr><td><b>Endless corridor</b></td><td>a flight through twisting frames; crazy, kaleidoscope and rainbow sliders</td></tr>
-  <tr><td><b>Halftone sphere</b></td><td>a 3D shape printed with halftone dots; <i>Paper</i> 0 makes the paper transparent, so only the print lies over the layer below (mix type A)</td></tr>
-  <tr><td><b>Starfield warp</b></td><td>stars rushing towards you: dots, warp streaks, or spinning wire forms (crosses, rings, squares, triangles, hexagons, sparkles, mixed)</td></tr>
-  <tr><td><b>Hex pulse</b></td><td>a honeycomb LED floor lit by waves</td></tr>
-  <tr><td><b>Dot matrix</b></td><td>an LED wall of round dots with glow; 14 patterns (waves, lines, scanner, rain, radar …)</td></tr>
-  <tr><td><b>Shape morph</b></td><td>circle → square → triangle → star outlines in rings</td></tr>
-  <tr><td><b>Synthwave</b></td><td>neon lines rolling to a synthwave horizon, each one keeping the wave it recorded; sun, floor grid, Weird and Glitch</td></tr>
-  <tr><td><b>CRT TV</b></td><td>a curved tube zapping between oscilloscope figures, test cards and static, with overlays and the tube's scanlines and glow</td></tr>
-  <tr><td><b>Sliced object</b></td><td>a mirror-symmetric 3D object (stacked saucers, rings, a crystal or a totem around a diamond) cut into drifting horizontal terraces, cyan to magenta, with sparkle; heavy on a laptop GPU</td></tr>
-  <tr><td><b>Ferro goo</b></td><td>box frames and cubes nested inside each other, turning, with black ferrofluid clinging to them: spikes, drops that melt in, everything pulsing (on the bpm for a heartbeat); glowing edges where the goo is bare; heavy on a laptop GPU</td></tr>
-  <tr><td><b>Graffiti shapes</b></td><td>clean, bold arrows, angular blocks, bolts and chevrons in graffiti style: thick outlines, a 3D block, fade fill, cut lines, a light outline around the whole piece, glints and drips; snapping to new poses (on the bpm), and with <i>Shape changes</i> the shapes turn into other kinds on the moves; heavy on a laptop GPU with its defaults</td></tr>
-  <tr><td><b>Graffiti flow</b></td><td>the moving sibling: the shapes never stand still: they keep morphing into each other, grow and shrink (on the bpm), bend into curved arrows, squash and stretch and flow along curved paths; heavy on a laptop GPU</td></tr>
-  <tr><td><b>Orbits</b></td><td>a planetary system, reduced and graphic: flat planets on Kepler ellipses (fast close to the star), moons, rings, travelers that keep switching orbits with swinging transfers; orbits and trails painted as thin lines, dashed if you like, tilted for depth; heavy on a laptop GPU</td></tr>
-  <tr><td><b>Orbit sketch</b></td><td>the same drawn in pencil on paper: several solar systems drifting through the picture, planets at irregular distances, hatched shading, wobbling sketchy lines, a red pencil for the stars; travelers hop between the systems; heavy on a laptop GPU, and its first load takes about half a second</td></tr>
-  <tr><td><b>Fractal machine</b></td><td>an endless fold fractal of glowing neon lines (circuits, crystal or filaments) filling the screen, flat or as a tunnel you fly into; morphs, spins, kicks and flashes on the pulse (on the bpm); a <i>Shred</i> section tears it apart: strips, RGB split, glitch blocks, bit crush, shake, static</td></tr>
-  <tr><td><b>Iso cubes</b></td><td>isometric cubes in flat graphic colors: the classic cube tiling as a real 3D field of stacked columns rising and falling (breathe, waves, ripples, pop, stairs); from a silent, slowly breathing pattern to bonkers (chaos, cubes turning inside out, holes, flickering colors) with one <i>Bonkers</i> knob; outlines, gaps, color schemes (paper, bauhaus, pastel, night, sunset)</td></tr>
-  <tr><td><b>Iso city</b></td><td>an endless isometric city and machine world scrolling by, in flat graphic colors: towers of many shapes (setback, round, with water tanks or masts) with lit windows and neon signs, parks with trees, parking lots, factory halls with striped chimneys, tanks and silos, cars with head- and tail lights, beacons; pipes from a few bridges to a jungle with glowing pulses (<i>Pipes</i> 1 takes more than a frame on a laptop GPU); day to night, city, factory or both; from a calm city at dusk to bonkers (pumping towers, strobing windows, racing traffic) with one <i>Bonkers</i> knob; heavy on a laptop GPU</td></tr>
-  <tr><td><b>Highway tunnel</b></td><td>driving through an endless, bending highway tunnel, ray traced and realistic: ceiling lamps (sodium, LED or fluorescent) lighting tiled walls, a wet road mirroring them, haze, cars and trucks ahead with tail lights, gantries with lane signals and direction signs, emergency exits and SOS on the walls; then sliders for more lanes, signs, red lights, mirror-ball walls and disco lamps, each going crazy at its max; at 400 km/h the lamps become light streaks</td></tr>
+  <tr class="grp"><th colspan="2">Patterns &amp; lines <span>· flat and graphic</span></th></tr>
   <tr><td><b>Bauhaus grid</b></td><td>a flat graphic poster: tiles with circles, half and quarter circles, bars, triangles and crosses in a few strong colors (bauhaus, swiss, pastel, neon …), recomposing tile by tile with wipes; Wild splits, spins, slides and color-flips them on the beat</td></tr>
+  <tr><td><b>Contour map</b></td><td>noise as topographic height lines, like a hiking map</td></tr>
+  <tr><td><b>Dot matrix</b></td><td>an LED wall of round dots with glow; 14 patterns (waves, lines, scanner, rain, radar …)</td></tr>
+  <tr><td><b>Hex pulse</b></td><td>a honeycomb LED floor lit by waves</td></tr>
+  <tr><td><b>Kaleido flower</b></td><td>a mirrored flower of noise petals; soft and smoky, or sharp, crisp and dirty</td></tr>
+  <tr><td><b>Lissajous</b></td><td>oscilloscope curves with phosphor afterglow</td></tr>
+  <tr><td><b>Moire</b></td><td>line or ring gratings drifting over each other</td></tr>
+  <tr><td><b>Shape morph</b></td><td>circle → square → triangle → star outlines in rings</td></tr>
   <tr><td><b>Truchet flow</b></td><td>endless glowing lines woven from Truchet tiles (two arcs per tile) with light pulses running along the paths; round, diagonal or square turns; from calm neon lines to a wild tangle: tiles rewiring on the beat, fat tubes, up to 3 layers, flowing colors</td></tr>
+  <tr><td><b>Voronoi cells</b></td><td>drifting, pulsing cells with glowing edges</td></tr>
+  <tr class="grp"><th colspan="2">Graphic &amp; graffiti <span>· reduced, stylish shapes</span></th></tr>
+  <tr><td><b>Graffiti flow</b></td><td>the moving sibling: the shapes never stand still: they keep morphing into each other, grow and shrink (on the bpm), bend into curved arrows, squash and stretch and flow along curved paths; heavy on a laptop GPU</td></tr>
+  <tr><td><b>Graffiti shapes</b></td><td>clean, bold arrows, angular blocks, bolts and chevrons in graffiti style: thick outlines, a 3D block, fade fill, cut lines, a light outline around the whole piece, glints and drips; snapping to new poses (on the bpm), and with <i>Shape changes</i> the shapes turn into other kinds on the moves; heavy on a laptop GPU with its defaults</td></tr>
+  <tr><td><b>Orbit sketch</b></td><td>the same drawn in pencil on paper: several solar systems drifting through the picture, planets at irregular distances, hatched shading, wobbling sketchy lines, a red pencil for the stars; travelers hop between the systems; heavy on a laptop GPU, and its first load takes about half a second</td></tr>
+  <tr><td><b>Orbits</b></td><td>a planetary system, reduced and graphic: flat planets on Kepler ellipses (fast close to the star), moons, rings, travelers that keep switching orbits with swinging transfers; orbits and trails painted as thin lines, dashed if you like, tilted for depth; heavy on a laptop GPU</td></tr>
+  <tr class="grp"><th colspan="2">Organic <span>· soft and liquid</span></th></tr>
+  <tr><td><b>Ferro goo</b></td><td>box frames and cubes nested inside each other, turning, with black ferrofluid clinging to them: spikes, drops that melt in, everything pulsing (on the bpm for a heartbeat); glowing edges where the goo is bare; heavy on a laptop GPU</td></tr>
+  <tr><td><b>Melting blobs</b></td><td>3D metaballs melting into each other</td></tr>
+  <tr class="grp"><th colspan="2">Depth &amp; flight <span>· 3D, tunnels, cities</span></th></tr>
+  <tr><td><b>Endless corridor</b></td><td>a flight through twisting frames; crazy, kaleidoscope and rainbow sliders</td></tr>
+  <tr><td><b>Fractal machine</b></td><td>an endless fold fractal of glowing neon lines (circuits, crystal or filaments) filling the screen, flat or as a tunnel you fly into; morphs, spins, kicks and flashes on the pulse (on the bpm); a <i>Shred</i> section tears it apart: strips, RGB split, glitch blocks, bit crush, shake, static</td></tr>
+  <tr><td><b>Halftone sphere</b></td><td>a 3D shape printed with halftone dots; <i>Paper</i> 0 makes the paper transparent, so only the print lies over the layer below (mix type A)</td></tr>
+  <tr><td><b>Highway tunnel</b></td><td>driving through an endless, bending highway tunnel, ray traced and realistic: ceiling lamps (sodium, LED or fluorescent) lighting tiled walls, a wet road mirroring them, haze, cars and trucks ahead with tail lights, gantries with lane signals and direction signs, emergency exits and SOS on the walls; then sliders for more lanes, signs, red lights, mirror-ball walls and disco lamps, each going crazy at its max; at 400 km/h the lamps become light streaks</td></tr>
+  <tr><td><b>Iso city</b></td><td>an endless isometric city and machine world scrolling by, in flat graphic colors: towers of many shapes (setback, round, with water tanks or masts) with lit windows and neon signs, parks with trees, parking lots, factory halls with striped chimneys, tanks and silos, cars with head- and tail lights, beacons; pipes from a few bridges to a jungle with glowing pulses (<i>Pipes</i> 1 takes more than a frame on a laptop GPU); day to night, city, factory or both; from a calm city at dusk to bonkers (pumping towers, strobing windows, racing traffic) with one <i>Bonkers</i> knob; heavy on a laptop GPU</td></tr>
+  <tr><td><b>Iso cubes</b></td><td>isometric cubes in flat graphic colors: the classic cube tiling as a real 3D field of stacked columns rising and falling (breathe, waves, ripples, pop, stairs); from a silent, slowly breathing pattern to bonkers (chaos, cubes turning inside out, holes, flickering colors) with one <i>Bonkers</i> knob; outlines, gaps, color schemes (paper, bauhaus, pastel, night, sunset)</td></tr>
+  <tr><td><b>Scanline terrain</b></td><td>a mountain range of ridge lines flying towards you (ridge lines, wire grid, solid, dots)</td></tr>
+  <tr><td><b>Sliced object</b></td><td>a mirror-symmetric 3D object (stacked saucers, rings, a crystal or a totem around a diamond) cut into drifting horizontal terraces, cyan to magenta, with sparkle; heavy on a laptop GPU</td></tr>
+  <tr><td><b>Starfield warp</b></td><td>stars rushing towards you: dots, warp streaks, or spinning wire forms (crosses, rings, squares, triangles, hexagons, sparkles, mixed)</td></tr>
+  <tr><td><b>Synthwave</b></td><td>neon lines rolling to a synthwave horizon, each one keeping the wave it recorded; sun, floor grid, Weird and Glitch</td></tr>
+  <tr class="grp"><th colspan="2">Retro screens</th></tr>
+  <tr><td><b>CRT TV</b></td><td>a curved tube zapping between oscilloscope figures, test cards and static, with overlays and the tube's scanlines and glow</td></tr>
 </table>
 <ul>
   <li><b>3D looks</b>: the 3D generators (melting blobs, endless corridor, halftone sphere, scanline
@@ -573,54 +582,63 @@ finder of every new session. In an older session add it under <b>folders</b> in 
 </ul>
 
 <h3 id="fxpack">The effects of the shader pack</h3>
-<p>43 effects in <code>isf-pack/effects/</code>, each with its <a href="#shaderdocs">documentation</a>. The basic
-ones (the first 16 below) do what you expect at the default settings and look natural; every slider goes much
+<p>43 effects in <code>isf-pack/effects/</code>, each with its <a href="#shaderdocs">documentation</a>. They are
+grouped by what they do, A–Z within a group. The basics (the first 16) do what you expect at the default
+settings and look natural; every slider goes much
 further, into the extreme (blur up to 400 px, pixels up to 600 px, contrast and saturation up to 8 …). The others
-are bigger looks: color tools, analog video, feedback, motion and machine vision.</p>
+are bigger looks: color tools, light and glow, analog video and print, glitch, feedback, motion and machine
+vision.</p>
 <table>
-  <tr><td><b>Color adjust</b></td><td>brightness, contrast, saturation, hue (and hue cycle), gamma, exposure, color gain</td></tr>
-  <tr><td><b>Invert</b></td><td>negative, brightness only, hue only, single channels; solarize</td></tr>
-  <tr><td><b>Posterize</b></td><td>a few color steps, with ordered dither for an 8-bit look</td></tr>
-  <tr><td><b>Threshold</b></td><td>two colors at a brightness cut, or per channel for pop art; crawling photocopy noise</td></tr>
+  <tr class="grp"><th colspan="2">Basics <span>· natural at the defaults</span></th></tr>
   <tr><td><b>Blur</b></td><td>round or directional, up to 400 px; glow adds it over the sharp picture</td></tr>
-  <tr><td><b>Sharpen</b></td><td>from crisper to crunchy halos</td></tr>
-  <tr><td><b>Edges</b></td><td>glowing lines on black, lines over the picture, or ink outlines</td></tr>
-  <tr><td><b>Neon rim</b></td><td>a glowing neon line exactly on the outlines, above all of dark shapes against light (backlit silhouettes): in the color of the light behind, in your colors, two-sided like film rim lighting or rainbow; white core, bloom, inset onto the figure, light scans, neon flicker, pump; the picture itself stays untouched</td></tr>
-  <tr><td><b>Aura rings</b></td><td>glowing rings that ripple outward from the shapes (dark figures against light, or bright shapes), following their exact outline like sonar, heat waves or an aura; color of the edge light, one color, A to B or rainbow; wobble, one ring launched on every beat; the picture itself stays untouched</td></tr>
-  <tr><td><b>Light contours</b></td><td>glowing lines of equal brightness over the picture, like a topographic map of the light: they circle lamps, follow glows and wrap around faces, crawl through the levels; picture colors, one color, A to B or map rainbow; index lines, band tint, a beat wave; the picture itself stays untouched</td></tr>
-  <tr><td><b>Aurora mosh</b></td><td>an aurora borealis growing out of the shapes: curtains with fine rays standing on the outline (or vertical like a real sky), outside, inside or both, in classic green and violet, magenta, ice, fire or glitch rainbow; its light is datamoshed, streaked and split and can grow until it floods the screen; one Over the top knob, Clear on a pad</td></tr>
-  <tr><td><b>Mirror</b></td><td>left-right, top-bottom, four quarters; the mirror line moves and turns</td></tr>
-  <tr><td><b>Kaleido</b></td><td>1–64 mirrored wedges, spin, zoom, rings</td></tr>
-  <tr><td><b>Transform</b></td><td>zoom, stretch, turn, move, spin and drift; outside: stretch, repeat, mirror, black, transparent</td></tr>
-  <tr><td><b>Pixelate</b></td><td>squares, round dots, diamonds, bars; gaps and size by brightness (halftone); where a pixel takes its color: one point (movable, scattered), the average or the brightest point of the cell (thin lines become chains of dots)</td></tr>
-  <tr><td><b>Trails</b></td><td>video feedback: echoes that zoom, turn, drift, change color; <i>Clear</i> wipes them</td></tr>
-  <tr><td><b>Strobe</b></td><td>flashes to black, white, inverted, a color, freeze or transparent; free or on the beat</td></tr>
-  <tr><td><b>RGB split</b></td><td>red and blue pulled apart sideways, from the center or turning; wobble</td></tr>
-  <tr><td><b>Vignette</b></td><td>dark (or any color) edges, up to a small spotlight</td></tr>
   <tr><td><b>Chroma key</b></td><td>one color becomes transparent (green screen): spill removal, edge shrink / grow, a matte view to set it up</td></tr>
+  <tr><td><b>Color adjust</b></td><td>brightness, contrast, saturation, hue (and hue cycle), gamma, exposure, color gain</td></tr>
+  <tr><td><b>Edges</b></td><td>glowing lines on black, lines over the picture, or ink outlines</td></tr>
+  <tr><td><b>Invert</b></td><td>negative, brightness only, hue only, single channels; solarize</td></tr>
+  <tr><td><b>Kaleido</b></td><td>1–64 mirrored wedges, spin, zoom, rings</td></tr>
+  <tr><td><b>Mirror</b></td><td>left-right, top-bottom, four quarters; the mirror line moves and turns</td></tr>
+  <tr><td><b>Pixelate</b></td><td>squares, round dots, diamonds, bars; gaps and size by brightness (halftone); where a pixel takes its color: one point (movable, scattered), the average or the brightest point of the cell (thin lines become chains of dots)</td></tr>
+  <tr><td><b>Posterize</b></td><td>a few color steps, with ordered dither for an 8-bit look</td></tr>
+  <tr><td><b>RGB split</b></td><td>red and blue pulled apart sideways, from the center or turning; wobble</td></tr>
+  <tr><td><b>Sharpen</b></td><td>from crisper to crunchy halos</td></tr>
+  <tr><td><b>Strobe</b></td><td>flashes to black, white, inverted, a color, freeze or transparent; free or on the beat</td></tr>
+  <tr><td><b>Threshold</b></td><td>two colors at a brightness cut, or per channel for pop art; crawling photocopy noise</td></tr>
+  <tr><td><b>Trails</b></td><td>video feedback: echoes that zoom, turn, drift, change color; <i>Clear</i> wipes them</td></tr>
+  <tr><td><b>Transform</b></td><td>zoom, stretch, turn, move, spin and drift; outside: stretch, repeat, mirror, black, transparent</td></tr>
+  <tr><td><b>Vignette</b></td><td>dark (or any color) edges, up to a small spotlight</td></tr>
+  <tr class="grp"><th colspan="2">Color</th></tr>
+  <tr><td><b>Color isolate</b></td><td>keep one color, the rest gray ("Sin City") or over-saturated</td></tr>
+  <tr><td><b>Color reduce</b></td><td>the picture in its N most common colors (2–63); palette rotate swaps them; dither, big pixels</td></tr>
+  <tr><td><b>Duotone</b></td><td>shadows in one hue, highlights in another, up to a hard poster</td></tr>
+  <tr><td><b>Fold colors</b></td><td>brightness folded back on itself many times: from a tint to psychedelic chaos</td></tr>
+  <tr><td><b>Gradient map</b></td><td>brightness through a palette (thermal, synthwave, neon …), repeated into flowing false-color bands</td></tr>
   <tr><td><b>Hue rotate</b></td><td>turn or cycle all colors; saturation up to wildly over-saturated</td></tr>
   <tr><td><b>RGB gain</b></td><td>one gain per channel: remove, boost or invert red, green, blue</td></tr>
-  <tr><td><b>Color isolate</b></td><td>keep one color, the rest gray ("Sin City") or over-saturated</td></tr>
-  <tr><td><b>Duotone</b></td><td>shadows in one hue, highlights in another, up to a hard poster</td></tr>
-  <tr><td><b>Gradient map</b></td><td>brightness through a palette (thermal, synthwave, neon …), repeated into flowing false-color bands</td></tr>
-  <tr><td><b>Color reduce</b></td><td>the picture in its N most common colors (2–63); palette rotate swaps them; dither, big pixels</td></tr>
-  <tr><td><b>Fold colors</b></td><td>brightness folded back on itself many times: from a tint to psychedelic chaos</td></tr>
+  <tr class="grp"><th colspan="2">Light &amp; glow</th></tr>
+  <tr><td><b>Aura rings</b></td><td>glowing rings that ripple outward from the shapes (dark figures against light, or bright shapes), following their exact outline like sonar, heat waves or an aura; color of the edge light, one color, A to B or rainbow; wobble, one ring launched on every beat; the picture itself stays untouched</td></tr>
+  <tr><td><b>Light contours</b></td><td>glowing lines of equal brightness over the picture, like a topographic map of the light: they circle lamps, follow glows and wrap around faces, crawl through the levels; picture colors, one color, A to B or map rainbow; index lines, band tint, a beat wave; the picture itself stays untouched</td></tr>
+  <tr><td><b>Light curtain</b></td><td>the picture in front of a curtain of glowing vertical light bars (an LED strip wall), rows slipping into jagged edges, a top-to-bottom gradient, sparkle; keyed by brightness or by transparency (an object over the curtain)</td></tr>
+  <tr><td><b>Neon rim</b></td><td>a glowing neon line exactly on the outlines, above all of dark shapes against light (backlit silhouettes): in the color of the light behind, in your colors, two-sided like film rim lighting or rainbow; white core, bloom, inset onto the figure, light scans, neon flicker, pump; the picture itself stays untouched</td></tr>
+  <tr class="grp"><th colspan="2">Analog &amp; print</th></tr>
+  <tr><td><b>Composite video glitch</b></td><td>a real NTSC / PAL signal with the faults of tired analog gear: tears, roll, dropouts, color losing lock</td></tr>
+  <tr><td><b>Copy machine</b></td><td>an old photocopy or fax: toner on paper, a copy of a copy (generations fill lines in), speckle, drum streaks, dark edges, halftone; fax rows that slip and drop out, thermal paper</td></tr>
   <tr><td><b>Halftone chaos</b></td><td>up to four rotated dot screens, seven dot shapes, eight color schemes, chaos</td></tr>
   <tr><td><b>Rutt-Etra</b></td><td>the 1970s scan processor: scanlines pushed up by the brightness, a glowing line relief</td></tr>
-  <tr><td><b>Composite video glitch</b></td><td>a real NTSC / PAL signal with the faults of tired analog gear: tears, roll, dropouts, color losing lock</td></tr>
+  <tr class="grp"><th colspan="2">Glitch</th></tr>
+  <tr><td><b>Aurora mosh</b></td><td>an aurora borealis growing out of the shapes: curtains with fine rays standing on the outline (or vertical like a real sky), outside, inside or both, in classic green and violet, magenta, ice, fire or glitch rainbow; its light is datamoshed, streaked and split and can grow until it floods the screen; one Over the top knob, Clear on a pad</td></tr>
   <tr><td><b>Digital breakdown</b></td><td>a digital signal falling apart: datamosh (blocks keep the old picture and are dragged by the motion; Keyframe wipes it), broken macroblocks, compression, bit errors, block-stepped tears and color splits, streaks, decoder dropouts and freezes; with a fighter-jet HUD that breaks with the signal</td></tr>
+  <tr class="grp"><th colspan="2">Feedback</th></tr>
   <tr><td><b>Feedback</b></td><td>classic video feedback: echoes, tunnels, spirals, streams</td></tr>
   <tr><td><b>Optical feedback</b></td><td>a camera filming its own monitor: crawling black-and-white zebra bands, VHS damage</td></tr>
-  <tr><td><b>Optical feedback, three tubes</b></td><td>the same through a misconverged three-tube color camera: rainbow fringes and color spirals</td></tr>
   <tr><td><b>Optical feedback keyer</b></td><td>feedback only where a keyer lets it, after Dan Sandin's Image Processor; colorizer</td></tr>
+  <tr><td><b>Optical feedback, three tubes</b></td><td>the same through a misconverged three-tube color camera: rainbow fringes and color spirals</td></tr>
+  <tr class="grp"><th colspan="2">Motion &amp; machine vision</th></tr>
+  <tr><td><b>Blob detection</b></td><td>outlines connected regions (bright, dark, moving, one color) with contours, boxes, IDs and links</td></tr>
   <tr><td><b>Frame difference</b></td><td>shows what changed: motion lights up, still parts go black, or ghosts with memory</td></tr>
+  <tr><td><b>LiDAR scan</b></td><td>the picture as a 3D point cloud of spheres: orbit, fly over, dive in; scan plane and telemetry</td></tr>
   <tr><td><b>Motion history</b></td><td>every pixel shows how long ago it moved: colored time trails and time rings</td></tr>
   <tr><td><b>Tracking HUD</b></td><td>machine-vision overlay: detection boxes and a tracker following motion, brightness or a color</td></tr>
-  <tr><td><b>Blob detection</b></td><td>outlines connected regions (bright, dark, moving, one color) with contours, boxes, IDs and links</td></tr>
   <tr><td><b>YOLO detect</b></td><td>the look of an AI object detector: class-colored boxes with labels like PERSON 0.93, segmentation masks</td></tr>
-  <tr><td><b>LiDAR scan</b></td><td>the picture as a 3D point cloud of spheres: orbit, fly over, dive in; scan plane and telemetry</td></tr>
-  <tr><td><b>Light curtain</b></td><td>the picture in front of a curtain of glowing vertical light bars (an LED strip wall), rows slipping into jagged edges, a top-to-bottom gradient, sparkle; keyed by brightness or by transparency (an object over the curtain)</td></tr>
-  <tr><td><b>Copy machine</b></td><td>an old photocopy or fax: toner on paper, a copy of a copy (generations fill lines in), speckle, drum streaks, dark edges, halftone; fax rows that slip and drop out, thermal paper</td></tr>
 </table>
 <ul>
   <li><b>Strobe on the beat</b>: set <i>Flashes per second</i> to 0 and animate <i>Phase</i> 0 → 1 over one

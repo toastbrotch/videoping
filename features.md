@@ -1237,3 +1237,11 @@ earlier idea, decided 2026-11-21:
 # ideas
 
 Ideas that are not built yet are collected in [ideas.md](ideas.md).
+
+## manual: the shader pack tables grouped (2026-12-11)
+- the user: the generators and effects in the manual need a useful order (the generators were in the order they
+  were written, the effects' "first 16 = basics" was broken by new ones slotted in); decided: grouped by what
+  they do on stage, A–Z within a group, a heading row per group
+- generators: patterns & lines, graphic & graffiti, organic, depth & flight, retro screens; effects: basics
+  (the 16 natural ones), color, light & glow, analog & print, glitch, feedback, motion & machine vision
+- a new pack shader goes into its group (AGENTS.md); the finder stays A–Z

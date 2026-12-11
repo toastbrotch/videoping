@@ -60,7 +60,7 @@ Release: set `version` in Cargo.toml, write its section in CHANGELOG.md (the rel
   tips, background; not the title, license, ranges or defaults) and a plain-text `DESCRIPTION` in
   every input. No `.md` next to pack shaders (a unit test checks all of this).
 - A new (or removed) pack shader goes onto the website: a row in the generator / effect table of
-  `website/manual.html` ("The shader pack") and the counts there, in README.md ("shader pack"),
+  `website/manual.html` ("The shader pack"; into its group there, A–Z within the group) and the counts there, in README.md ("shader pack"),
   `website/index.html` ("… come with videoping") and `isf-extensions.md` ("All N shaders", then
   `python3 scripts/pages.py`). Count without the numbered "save as" copies (`name 2.fs`).
 - Test them in a running videoping, not only by compiling, but keep it minimal for shader-only work: one
