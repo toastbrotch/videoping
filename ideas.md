@@ -155,3 +155,27 @@ visuals:
 - helps most for long answers; little when most of the time goes into tool rounds (since the editor sends the
   shader with every message and changes only pieces with edit_shader, a small change takes about 5-20 s)
 
+
+## TiXL (Tooll3) as a source
+- TiXL (https://github.com/tixl3d/tixl, open source realtime motion graphics; native Linux preview on Vulkan)
+  sends its picture with its NdiOutput operator: it should simply appear under "NDI sources" in the finder,
+  nothing to build. To try: TiXL's NDI extension, the NDI runtime, avahi-daemon running
+- to check when trying: does NDI sending work in TiXL's Linux build (its docs don't say), does videoping keep
+  NdiOutput's alpha ("EnableAlpha": TiXL as a transparent layer over clips), the delay and CPU cost at 1080p;
+  if it works: name TiXL in the manual as a known NDI source
+- one tempo for both: TiXL speaks OSC and MIDI; videoping's bpm sent / received (a small OSC feature)
+- later, without the NDI copy: sharing frames on the GPU (Linux has no Spout; see the next section)
+
+## GPU frame sharing (a Spout for Linux)
+- frames from / to other programs on the same GPU without a copy through the CPU: the image stays in video
+  memory, only a handle to it and a "frame ready" signal go between the programs
+- on Linux the building blocks exist: a DMA-BUF file descriptor of the image (Vulkan: external memory; OpenGL:
+  GL_EXT_memory_object_fd, or EGL dma-buf import) passed over a Unix socket, plus a fence / semaphore for the
+  timing. No common standard program uses yet, unlike Spout on Windows / Syphon on macOS
+- the most standard carrier: a PipeWire video stream with DMA-BUF buffers (what screen sharing uses);
+  videoping can read one with GStreamer's pipewiresrc (first with a copy, later zero-copy into GL)
+- the other side has to send it: for TiXL an output operator (and probably its renderer creating the image
+  as exportable), best written with / contributed to the TiXL project, as the Linux stand-in for its
+  SpoutOutput
+- both programs on the same GPU (hybrid laptops: both on Intel or both on NVIDIA)
+- videoping could also send its output this way (next to NDI)
