@@ -3,6 +3,30 @@
 What changed in each release. The release workflow puts the section of a version into its GitHub
 release (`.github/workflows/release.yml`); write it before tagging.
 
+## 0.0.7
+
+*My name is Ping, videoping. Licensed to mix — with a window, a camera and a knob for every
+favorite. Groovy, baby.*
+
+- **Window capture:** a window or a whole screen of another program as a live input: TiXL, Hydra in
+  the browser, Blender, Pure Data … In the finder under **inputs → windows**: a click (or a drag onto
+  a slot) opens the desktop's own picker. The window keeps playing when it is covered or minimized,
+  and the session remembers the pick. Needs `gstreamer1.0-pipewire`.
+- **Cameras and capture devices:** webcams, USB / HDMI capture devices and virtual cameras under
+  **inputs → cameras**, found by themselves when plugged in. The best mode is picked automatically
+  and can be changed. A camera is shared by every slot that uses it and closes (its light goes off)
+  a second after nothing shows it.
+- **Fit, fill and crop** for windows and cameras: fit all of it in, fill the output, cut away bars
+  and borders at each edge.
+- **The finder's "NDI sources" is now "inputs"**, with the groups windows, cameras and NDI.
+- **Favorites on MIDI knobs:** `/fav/1`, `/fav/2` … reach your favorite sliders in one row: the
+  output effects' first, then those of what plays in the selected layer (its generator, then its
+  effects). Switched-off effects are left out. Put them on a Midi Fighter Twister and the knobs
+  follow the layer you select.
+- **Star an effect's mix:** the mix slider has a favorite star too and joins the row. A right click
+  (or a knob's push) puts an effect's mix back to 100 %.
+- **The manual's shader tables** are grouped by what the shaders do, A–Z within a group.
+
 ## 0.0.6
 
 - **19 new shaders in the pack** (now 27 generators and 43 effects):
