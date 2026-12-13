@@ -30,6 +30,12 @@
 //!                                            the effect opened last (focus_fx), else the
 //!                                            generator, else effect 1; reset = isf default
 //! /sel/fx/K/...                              effect K of the selected instance
+//! /fav/N                                     the N-th favorite slider, in this order: the output
+//!                                            effects' (top-down), then of what plays in the
+//!                                            selected layer: its generator's, then its effects'
+//!                                            (top-down), effects switched off left out; in each
+//!                                            shader its favorites in the ui's order; only
+//!                                            sliders (float, long without labels)
 //! .../param/P/reset                          any parameter back to its isf default (trigger)
 //!
 //! Slots count like the grid: top-down per column, 32 per page (page 2 starts at 33). A binding
@@ -176,6 +182,12 @@ pub fn list(s: &Session, infos: &Infos) -> Vec<Desc> {
     for (k, fx) in s.output_effects.iter().enumerate() {
         list_fx(&mut v, &format!("/out/fx/{}", k + 1), "output", fx, infos);
     }
+    // the favorite sliders in a row for a controller (midi fighter, Twister): /fav/N, with reset
+    for (i, (_, label, kind)) in fav_targets(s, infos).into_iter().enumerate() {
+        let n = i + 1;
+        v.push(d(format!("/fav/{n}"), &format!("favorite {n} · {label}"), kind));
+        v.push(d(format!("/fav/{n}/reset"), &format!("favorite {n} · {label} reset"), Kind::Trigger));
+    }
     // the selected instance's focus: the same parameters once more under /sel/param, with reset
     if let Some(prefix) = sel_param_prefix(s) {
         let pre = format!("{prefix}/");
@@ -193,6 +205,58 @@ pub fn list(s: &Session, infos: &Infos) -> Vec<Desc> {
         }
     }
     v
+}
+
+/// The favorite sliders a controller reaches as /fav/1, /fav/2 …: (absolute address, label, range).
+pub fn fav_targets(s: &Session, infos: &Infos) -> Vec<(String, String, Kind)> {
+    let mut out = vec![];
+    let mut add = |prefix: &str, owner: &str, params: &[Param], path: &std::path::Path| {
+        let Some(info) = infos.get(path) else { return };
+        // an effect's mix slider (above its parameters)
+        if info.is_effect && info.favorites.iter().any(|f| f == crate::favorites::MIX) && prefix.contains("/fx/") {
+            out.push((format!("{prefix}/mix"), format!("{owner} · mix"), Kind::Range { min: 0.0, max: 1.0, integer: false }));
+        }
+        let shown = info.inputs.iter().filter(|i| !matches!(i.kind, InputKind::Image | InputKind::Audio));
+        for (k, inp) in shown.enumerate() {
+            if !info.favorites.contains(&inp.name) || !params.iter().any(|p| p.name == inp.name) {
+                continue;
+            }
+            let kind = match &inp.kind {
+                InputKind::Float { min, max, .. } => Kind::Range { min: *min, max: *max, integer: false },
+                InputKind::Long { min, max, labels, .. } if labels.is_empty() => Kind::Range { min: *min, max: *max, integer: true },
+                _ => continue,
+            };
+            out.push((format!("{prefix}/param/{}", k + 1), format!("{owner} · {}", inp.label), kind));
+        }
+    };
+    // effects that are switched off are left out: the knobs close up to the ones that work
+    for (k, fx) in s.output_effects.iter().enumerate().filter(|(_, f)| f.active) {
+        add(&format!("/out/fx/{}", k + 1), &format!("output · {}", crate::isf::display_name(&fx.path)), &fx.params, &fx.path);
+    }
+    // what plays in the selected layer
+    let li = s.selected_layer.min(NUM_LAYERS - 1);
+    if let Some(inst) = s.layers[li].instance.and_then(|id| s.find(id)) {
+        let pre = format!("/layer/{}", li + 1);
+        if let SourceKind::Generator { path, params } = &inst.source {
+            add(&pre, &inst.name, params, path);
+        }
+        for (k, fx) in inst.effects.iter().enumerate().filter(|(_, f)| f.active) {
+            add(&format!("{pre}/fx/{}", k + 1), &format!("{} · {}", inst.name, crate::isf::display_name(&fx.path)), &fx.params, &fx.path);
+        }
+    }
+    out
+}
+
+/// "/fav/N[/reset]" -> the absolute address of that favorite
+fn fav_alias(s: &Session, infos: &Infos, addr: &str) -> Option<String> {
+    match parts(addr).as_slice() {
+        ["fav", n, rest @ ..] => {
+            let n = n.parse::<usize>().ok().filter(|n| *n >= 1)?;
+            let (a, _, _) = fav_targets(s, infos).into_iter().nth(n - 1)?;
+            Some(if rest.is_empty() { a } else { format!("{a}/{}", rest.join("/")) })
+        }
+        _ => None,
+    }
 }
 
 /// "/page/slot/N/x" -> "/slot/<page * slots per page + N>/x"
@@ -253,6 +317,7 @@ fn list_fx(v: &mut Vec<Desc>, prefix: &str, owner: &str, fx: &EffectInst, infos:
     let name = format!("{owner} · {}", crate::isf::display_name(&fx.path));
     v.push(d(format!("{prefix}/active"), &format!("{name} on"), Kind::Toggle));
     v.push(d(format!("{prefix}/mix"), &format!("{name} mix"), Kind::Range { min: 0.0, max: 1.0, integer: false }));
+    v.push(d(format!("{prefix}/mix/reset"), &format!("{name} mix back to 100 %"), Kind::Trigger));
     v.push(d(format!("{prefix}/mixtype"), &format!("{name} mix-type"), choice(&MIXTYPES)));
     if let Some(info) = infos.get(&fx.path) {
         list_params(v, &format!("{prefix}/param"), &name, &fx.params, info);
@@ -334,7 +399,7 @@ fn effects_of_mut<'a>(s: &'a mut Session, o: &Owner) -> Option<&'a mut Vec<Effec
 // ---------------------------------------------------------------------------------- get
 
 pub fn get(s: &Session, infos: &Infos, ext: Ext, addr: &str) -> Option<Value> {
-    if let Some(a) = sel_alias(s, addr).or_else(|| page_alias(s, addr)) {
+    if let Some(a) = sel_alias(s, addr).or_else(|| page_alias(s, addr)).or_else(|| fav_alias(s, infos, addr)) {
         return get(s, infos, ext, &a);
     }
     let p = parts(addr);
@@ -422,7 +487,7 @@ fn get_param(params: &[Param], name: &str, sub: Option<&str>) -> Option<Value> {
 
 /// Set an address. Triggers ignore the value. Ranges are clamped to their limits.
 pub fn set(s: &mut Session, infos: &Infos, addr: &str, value: &Value) -> Result<Effect, String> {
-    if let Some(a) = sel_alias(s, addr).or_else(|| page_alias(s, addr)) {
+    if let Some(a) = sel_alias(s, addr).or_else(|| page_alias(s, addr)).or_else(|| fav_alias(s, infos, addr)) {
         return set(s, infos, &a, value);
     }
     let p = parts(addr);
@@ -487,6 +552,12 @@ pub fn set(s: &mut Session, infos: &Infos, addr: &str, value: &Value) -> Result<
                         "mixtype" => fx.mix.mix_type = mixtype_value(value).ok_or_else(|| format!("{addr}: A, Lk, iLk or Ad"))?,
                         _ => return Err(bad()),
                     }
+                }
+                ["fx", k, "mix", "reset"] => {
+                    // a mix's default is always 100 % (its range open, no animation)
+                    let ki = num(Some(k)).and_then(|k| k.checked_sub(1)).ok_or_else(bad)?;
+                    let fx = effects_of_mut(s, &owner).and_then(|v| v.get_mut(ki)).ok_or_else(bad)?;
+                    fx.reset_mix();
                 }
                 ["fx", k, "param", n, sub @ ..] => {
                     let ki = num(Some(k)).and_then(|k| k.checked_sub(1)).ok_or_else(bad)?;
@@ -603,6 +674,47 @@ mod tests {
         infos.insert(fx_path, fx_info);
         infos.insert(gen_path, gen_info);
         (s, infos, clip)
+    }
+
+    #[test]
+    fn favorites_in_a_row() {
+        let (mut s, mut infos, clip) = setup();
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let fx_path = root.join("isf-pack/effects/color-adjust.fs");
+        let gen_path = root.join("isf-pack/generators/hex-pulse.fs");
+        // starred out of order: the ui (and /fav) show them top-down
+        infos.get_mut(&fx_path).unwrap().favorites = vec!["contrast".into(), "brightness".into()];
+        infos.get_mut(&gen_path).unwrap().favorites = vec!["gap".into()];
+        assert!(fav_targets(&s, &infos).is_empty(), "no output effects, nothing in the selected layer");
+        // an output effect, then the generator in layer 2 (selected), then the clip's effect in layer 1
+        let fx = s.find(clip).unwrap().effects[0].clone();
+        s.output_effects.push(EffectInst { uid: 99, ..fx });
+        let gen_id = s.slots[1].as_ref().unwrap().id;
+        s.layers[0].instance = Some(clip);
+        s.layers[1].instance = Some(gen_id);
+        s.selected_layer = 1;
+        let t: Vec<String> = fav_targets(&s, &infos).into_iter().map(|t| t.0).collect();
+        assert_eq!(t, ["/out/fx/1/param/1", "/out/fx/1/param/2", "/layer/2/param/2"]);
+        set(&mut s, &infos, "/fav/3", &Value::Num(0.0)).unwrap();
+        assert_eq!(get(&s, &infos, Ext::default(), "/fav/3"), get(&s, &infos, Ext::default(), "/layer/2/param/2"));
+        assert!(list(&s, &infos).iter().any(|d| d.addr == "/fav/3/reset"));
+        assert_eq!(get(&s, &infos, Ext::default(), "/fav/4"), None, "only 3 favorites");
+        // the selected layer decides: layer 1 has the clip with color adjust
+        s.selected_layer = 0;
+        let t: Vec<String> = fav_targets(&s, &infos).into_iter().map(|t| t.0).collect();
+        assert_eq!(t, ["/out/fx/1/param/1", "/out/fx/1/param/2", "/layer/1/fx/1/param/1", "/layer/1/fx/1/param/2"]);
+        // a starred mix comes before its effect's parameters, without a reset
+        infos.get_mut(&fx_path).unwrap().favorites.push(crate::favorites::MIX.into());
+        let t: Vec<String> = fav_targets(&s, &infos).into_iter().map(|t| t.0).collect();
+        assert_eq!(&t[..3], ["/out/fx/1/mix", "/out/fx/1/param/1", "/out/fx/1/param/2"]);
+        set(&mut s, &infos, "/fav/1", &Value::Num(0.25)).unwrap();
+        assert_eq!(s.output_effects[0].mix.amount, 0.25);
+        set(&mut s, &infos, "/fav/1/reset", &Value::Bool(true)).unwrap();
+        assert_eq!(s.output_effects[0].mix.amount, 1.0, "a mix goes back to 100 %");
+        // an effect switched off is left out: the next favorites move up
+        s.output_effects[0].active = false;
+        let t: Vec<String> = fav_targets(&s, &infos).into_iter().map(|t| t.0).collect();
+        assert_eq!(t[0], "/layer/1/fx/1/mix");
     }
 
     #[test]

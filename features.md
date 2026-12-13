@@ -369,7 +369,7 @@ decided 2026-11-21: generic for any midi controller, edited in the tab "midi map
 - engine: knows no devices, only bindings: midi message (channel, note / cc) <-> control registry address
   - modes: trigger (press = fire once), toggle (press = on/off), momentary (on while held), absolute (cc 0-127 -> the address range), relative (endless encoder: +/- steps)
   - feedback to the controller from the registry change notifications (leds show the true state, also after mouse changes): toggle / trigger -> velocity per state, choice -> velocity per value (e.g. slot state empty / loaded / L1 / L2 / L3 -> bhoreal colors), range -> value back as cc (twister rings)
-  - relative targets in the registry for controllers: /page/slot/N (slot N of the current page, the bhoreal follows the page), /layer/N/fx/K/... (what is loaded in layer N), /sel/... (the selected instance; /sel/param/#n = its n-th parameter)
+  - relative targets in the registry for controllers: /page/slot/N (slot N of the current page, the bhoreal follows the page), /layer/N/fx/K/... (what is loaded in layer N), /sel/... (the selected instance; /sel/param/#n = its n-th parameter), /fav/N (the N-th favorite slider: output effects, then the selected layer's; see "midi for the favorite parameters")
 - profiles: one per controller, picked automatically by midi port name; bhoreal and twister ship built in, editable
   - stored in the general config (~/.config/videoping/midi/<profile>.json), not in the session: a controller mapping is setup, like the output options
   - decided 2026-11-21: saved automatically (0.5 s after the last change and on quit), no save button, nothing is lost
@@ -641,7 +641,8 @@ earlier idea, decided 2026-11-21:
   again (as saved values and midi mappings, which also go by NAME); the next star click drops names the shader
   no longer has
 - not in the shader editor's preview (it works on a temporary copy); only the view changes: control addresses,
-  /sel/param/#n numbering, midi and the ai stay as they are
+  /sel/param/#n numbering, midi and the ai stay as they are; since 2026-12-13 the stars also make /fav/N (a row
+  of the favorites for a bank of knobs, see "midi for the favorite parameters")
 - self-test VIDEOPING_SELFTEST_FAV (real clicks on a copy of pixelate): header ["shape"], the others folded, 0 hot
   reloads after 3 s; read-only + unstar -> config `[]`, header unchanged; a code change -> 1 hot reload
 
@@ -1300,4 +1301,26 @@ Ideas that are not built yet are collected in [ideas.md](ideas.md).
 - on the website / in the manual (2026-12-13): the start page's sources are six cards in 3 columns (clips,
   generators, NDI, cameras ◉, other programs ▣, videopong.net), the hero names cameras and windows, the specs
   have an "inputs" row; the manual's source table and badge list have ◉ camera and ▣ window capture
+
+## midi for the favorite parameters: /fav/N (2026-12-13)
+- the user (a Midi Fighter setup): MIDI access to all favorite parameters in one row: first the global (output)
+  effects' favorites, always top to bottom, only sliders; then the instance's, then its effects'; "instance" =
+  always what plays in the currently selected layer (not the selected prepare slot)
+- registry addresses /fav/1, /fav/2 … (and /fav/N/reset): the output effects top-down, then the selected
+  layer's generator, then its effects top-down; in each shader its favorites in the ui's order (the input
+  order); only sliders: float, and long without labels (no bool, choice, color, point2D); each resolves to the
+  absolute address (/out/fx/K/param/P, /layer/N/param/P, /layer/N/fx/K/param/P) for get / set, so LED / encoder
+  feedback works as for every address (they are in the list with their own label)
+- effects switched off are left out (the user: enabling / disabling an effect rearranges the knobs; first they
+  counted); starring or unstarring shifts the numbers after it
+  (by position, like /sel/param); selecting another layer moves the knobs to its favorites
+- the favorites live in IsfInfo.favorites: from the header at parse, kept current by the app every frame for the
+  shaders /fav can reach (Favorites::get: header or config, a file looked at once a second)
+- unit test control::favorites_in_a_row
+- an effect's mix slider can be starred too (the user, same day): a star left of the slider (on hover, ★ when on,
+  as at a parameter); stored in the same favorites list as "@mix" (no input NAME starts with "@"; kept first,
+  the mix sits above the parameters; isf-extensions.md); in /fav it comes before that effect's parameters
+  (…/fx/K/mix); a starred mix alone does not fold the parameters away
+- an effect mix's default is always 100 % (the user): a right click on the mix slider and a reset over MIDI
+  (/fav/N/reset, …/fx/K/mix/reset) put it back to 100 %, range open, animation off (EffectInst::reset_mix)
 

@@ -1767,6 +1767,28 @@ impl App {
         }
     }
 
+    /// Once per frame: the favorites of the shaders /fav/N can reach (output effects, what plays in the
+    /// selected layer) into their infos, so the control registry sees stars set a moment ago (and ones
+    /// kept in the config). Favorites::get looks at a file at most once a second.
+    fn sync_fav_infos(&mut self) {
+        let mut paths: Vec<PathBuf> = self.s.output_effects.iter().map(|f| f.path.clone()).collect();
+        let li = self.s.selected_layer.min(NUM_LAYERS - 1);
+        if let Some(inst) = self.s.layers[li].instance.and_then(|id| self.s.find(id)) {
+            if let SourceKind::Generator { path, .. } = &inst.source {
+                paths.push(path.clone());
+            }
+            paths.extend(inst.effects.iter().map(|f| f.path.clone()));
+        }
+        for p in paths {
+            let favs = self.favs.get(&p);
+            if let Some(info) = self.infos.get_mut(&p) {
+                if info.favorites != favs {
+                    info.favorites = favs;
+                }
+            }
+        }
+    }
+
     /// Once per frame: a window capture picked in the finder becomes an instance in the first free
     /// slot (selected, its page shown); cancelled or failed: the status line says so.
     fn capture_poll(&mut self) {
@@ -2588,10 +2610,15 @@ impl App {
                 }
                 // mix-type, R G B and mix slider are always visible; parameters only when folded out
                 ui.indent(("fx", fx.uid), |ui| {
-                    widgets::effect_mix_controls(ui, fx, ("fxmix", fx.uid));
+                    let favs = fx_favs.get(i).map(|f| f.as_slice()).unwrap_or(&[]);
+                    let mix_fav = favs.iter().any(|f| f == crate::favorites::MIX);
+                    if widgets::effect_mix_controls(ui, fx, Some(mix_fav), ("fxmix", fx.uid)) {
+                        if let Some(info) = infos.get(&fx.path) {
+                            fav_toggle = Some((fx.path.clone(), crate::favorites::MIX.to_string(), input_names(info)));
+                        }
+                    }
                     if fx.open {
                         if let Some(info) = infos.get(&fx.path) {
-                            let favs = fx_favs.get(i).map(|f| f.as_slice()).unwrap_or(&[]);
                             if let Some(name) = params_ui(ui, info, &mut fx.params, fx_docs.get(i).and_then(|d| d.as_deref()), Some(favs), ("fxp", fx.uid)) {
                                 fav_toggle = Some((fx.path.clone(), name, input_names(info)));
                             }
@@ -3370,8 +3397,11 @@ impl App {
 
 /// Parameter ui: range slider + animation row per parameter.
 /// The NAMEs of a shader's inputs, in their order.
+/// The NAMEs a favorites list keeps, in their order: an effect's mix first (it sits above the
+/// parameters), then the inputs.
 fn input_names(info: &IsfInfo) -> Vec<String> {
-    info.inputs.iter().map(|i| i.name.clone()).collect()
+    let mix = info.is_effect.then(|| crate::favorites::MIX.to_string());
+    mix.into_iter().chain(info.inputs.iter().map(|i| i.name.clone())).collect()
 }
 
 /// The parameters of a shader. `favs`: its favorite inputs (None: no stars, e.g. the shader
@@ -3510,7 +3540,7 @@ fn anim_ui(ui: &mut Ui, label: &str, tip: &str, a: &mut AnimParam, min: f32, max
 }
 
 /// Width of the star in front of a parameter name.
-const STAR_W: f32 = 14.0;
+use widgets::STAR_W;
 
 /// Parameter label: left aligned, normal text size, wraps onto a second line if too long.
 /// `star`: Some(favorite?) draws ☆ / ★ in front of the name; returns whether it was clicked.
@@ -3776,6 +3806,7 @@ impl eframe::App for App {
         self.maps.poll();
         self.vp_poll();
         self.capture_poll();
+        self.sync_fav_infos();
         if let Some(p) = self.edit_request.take() {
             self.shader_open(p);
         }

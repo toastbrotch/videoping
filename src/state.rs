@@ -436,6 +436,12 @@ impl EffectInst {
     pub fn set_mix(&mut self, v: f32) {
         set_mix(&mut self.mix, &mut self.mix_anim, v);
     }
+
+    /// Back to the default: always 100 %, the range open, no animation (right click, MIDI reset).
+    pub fn reset_mix(&mut self) {
+        self.mix.amount = 1.0;
+        self.mix_anim = Some(AnimParam::new(1.0, 0.0, 1.0));
+    }
 }
 
 impl Default for Layer {

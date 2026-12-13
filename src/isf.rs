@@ -43,6 +43,9 @@ pub struct IsfInfo {
     /// a saved look (features.md "save as"): how its inputs were animated and, for an effect, its
     /// mix, from the header's VIDEOPING key; applied when it is added (default_params)
     pub look: Look,
+    /// its favorite parameters (input NAMEs), kept current by the app (favorites.rs: header or
+    /// config); the control registry's /fav/N follows them
+    pub favorites: Vec<String>,
 }
 
 /// The videoping state of a shader saved with "save as" (isf-extensions.md, VIDEOPING).
@@ -210,6 +213,7 @@ pub fn parse_info(path: &Path) -> Result<(IsfInfo, String), String> {
         passes,
         is_effect,
         look: Look::from_header(&h),
+        favorites: crate::favorites::from_header(&h).unwrap_or_default(),
     };
     Ok((info, body))
 }

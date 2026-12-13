@@ -370,17 +370,20 @@ const MIX_RIGHT_MARGIN: f32 = 28.0;
 /// The mix controls of a mixer layer: mix type, R G B, and the mix as a parameter slider (range
 /// limits, play modes, loop, speed). The value goes into mix.amount at once.
 pub fn layer_mix_controls(ui: &mut Ui, layer: &mut crate::state::Layer, color: Color32, id_salt: impl std::hash::Hash + std::fmt::Debug) {
-    anim_mix_controls(ui, &mut layer.mix, &mut layer.mix_anim, color, "how strongly this layer covers what is below it", id_salt);
+    anim_mix_controls(ui, &mut layer.mix, &mut layer.mix_anim, color, "how strongly this layer covers what is below it", None, id_salt);
 }
 
 /// The mix controls of an effect: as a layer's, the fill in plum (the layer colors stand for layers).
-pub fn effect_mix_controls(ui: &mut Ui, fx: &mut crate::state::EffectInst, id_salt: impl std::hash::Hash + std::fmt::Debug) {
-    anim_mix_controls(ui, &mut fx.mix, &mut fx.mix_anim, ACCENT, "how much of the effect is mixed over what goes into it", id_salt);
+/// `star`: the mix slider is a favorite (Some(true)) or can be starred (Some(false)); returns a
+/// click on the star.
+pub fn effect_mix_controls(ui: &mut Ui, fx: &mut crate::state::EffectInst, star: Option<bool>, id_salt: impl std::hash::Hash + std::fmt::Debug) -> bool {
+    anim_mix_controls(ui, &mut fx.mix, &mut fx.mix_anim, ACCENT, "how much of the effect is mixed over what goes into it", star, id_salt)
 }
 
 /// Mix type, R G B, and the mix as a parameter slider (range limits, play modes, loop, speed),
 /// filled in `color`, in percent. The value goes into mix.amount at once.
-fn anim_mix_controls(ui: &mut Ui, mix: &mut Mix, anim: &mut Option<AnimParam>, color: Color32, plain_tip: &str, id_salt: impl std::hash::Hash + std::fmt::Debug) {
+fn anim_mix_controls(ui: &mut Ui, mix: &mut Mix, anim: &mut Option<AnimParam>, color: Color32, plain_tip: &str, star: Option<bool>, id_salt: impl std::hash::Hash + std::fmt::Debug) -> bool {
+    let mut starred = false;
     ui.push_id(id_salt, |ui| {
         let tip = match mix.mix_type {
             crate::state::MixType::LumaKey => "luma fade: lower = more of the dark parts disappear (100 % = only black is keyed out, 0 % = nothing left)",
@@ -421,12 +424,36 @@ fn anim_mix_controls(ui: &mut Ui, mix: &mut Mix, anim: &mut Option<AnimParam>, c
         }
         // the mix: a parameter slider with its transport row, filled in `color`, in percent
         let a = crate::state::mix_anim(mix, anim);
-        range_slider_styled(ui, a, 0.0, 1.0, false, Some(color), true).on_hover_text(tip);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            // the favorite star, as at a parameter: ★ always, ☆ while the slider or star is hovered
+            let star_r = star.map(|on| {
+                let (r, resp) = ui.allocate_exact_size(vec2(STAR_W, BAR_H), Sense::click());
+                (on, r, resp)
+            });
+            let s = range_slider_styled(ui, a, 0.0, 1.0, false, Some(color), true).on_hover_text(tip);
+            // an effect's mix: a right click puts it back to its default, always 100 % (as a parameter's
+            // right click; on press, like there)
+            if star.is_some() && ui.input(|i| i.pointer.button_pressed(egui::PointerButton::Secondary)) && ui.rect_contains_pointer(s.rect) {
+                *a = AnimParam::new(1.0, 0.0, 1.0);
+            }
+            if let Some((on, r, resp)) = star_r {
+                if on || resp.hovered() || s.hovered() {
+                    let c = if on { ACCENT } else if resp.hovered() { Color32::from_gray(200) } else { Color32::from_gray(90) };
+                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, if on { "★" } else { "☆" }, egui::FontId::proportional(13.0), c);
+                }
+                starred = resp.on_hover_text(if on { "remove the mix from the favorites" } else { "favorite: the mix joins the favorites (/fav on a controller)" }).clicked();
+            }
+        });
         transport_row(ui, &mut a.mode, &mut a.loop_mode, &mut a.speed, "/s");
         let v = a.value.clamp(0.0, 1.0);
         mix.amount = v;
     });
+    starred
 }
+
+/// Width of a favorite star in front of a name or slider.
+pub const STAR_W: f32 = 14.0;
 
 /// Paint a GL texture (bottom-up) into `rect`, keeping aspect `aspect` (letterbox).
 pub fn paint_tex(ui: &Ui, rect: Rect, tex: Option<egui::TextureId>, aspect: f32) {

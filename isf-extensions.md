@@ -123,7 +123,8 @@ All 70 shaders of videoping's shader pack are documented this way.
 `VIDEOPING` holds what only videoping understands:
 
 - `"favorites": ["size", "shape"]`: the inputs (by `NAME`) the user starred. videoping shows them
-  first and folds the others away. Written when the user clicks a star; only this key changes, the
+  first and folds the others away. `"@mix"` stands for an effect's mix slider (videoping's own, not an
+  input; no `NAME` starts with `@`). Written when the user clicks a star; only this key changes, the
   rest of the file stays as it is.
 - written by **save as** (a copy of a shader with the current values as its `DEFAULT`s, which every
   program uses): `"from"` (the original's file name), `"saved"` (date and time), `"bpm"` (the tempo

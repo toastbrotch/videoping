@@ -1,4 +1,6 @@
 //! Favorite parameters (features.md "favorite parameters"): starred inputs of a shader, by NAME.
+//! An effect's mix slider (videoping's, not an input) is starred as MIX ("@mix": no input NAME can
+//! start with "@").
 //!
 //! Stored in the shader's own header under videoping's host key (isf-extensions.md):
 //! `"VIDEOPING": { "favorites": ["pixelSize", "shape"] }`, so they travel with the file; other ISF
@@ -46,6 +48,9 @@ fn mtime(p: &Path) -> Option<SystemTime> {
 }
 
 /// The favorites in a header (None when it has no such key).
+/// The favorite NAME of an effect's mix slider.
+pub const MIX: &str = "@mix";
+
 pub fn from_header(h: &Value) -> Option<Vec<String>> {
     h.get("VIDEOPING")?.get("favorites")?.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
 }

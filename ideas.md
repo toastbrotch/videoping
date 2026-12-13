@@ -39,13 +39,10 @@ Collected here so nothing discussed gets lost. When one is picked up, it moves i
   layers, /layer/N addresses grow with it; the L buttons in the prepare detail; GPU cost (each layer is one more
   render and mix pass)
 
-## midi for the favorite parameters
-- control addresses for the favorites (features.md "favorite parameters"), so a controller's knobs reach exactly
-  the parameters one plays: in one row, the generator's favorites, then effect 1's, effect 2's, ...
-- e.g. /sel/fav/N (the N-th favorite of the selected instance: its source first, then its effects in their order)
-  and /layer/N/fav/K (the same for what plays in layer N); a Twister profile could put the first 16 on its encoders
-- open: what happens when a favorite is added or removed while mapped (the numbers shift; mapping by name instead
-  of position would be stable but less general); inactive effects (skipped or counted); point2D (two addresses)
+## midi for the favorite parameters: what is left
+- built as /fav/N (features.md "midi for the favorite parameters: /fav/N"); open: /layer/N/fav/K (the favorites
+  of a fixed layer), point2D favorites (two addresses), a ready-made profile (Twister / Midi Fighter: encoders
+  1–16 on /fav/1–16)
 
 ## finder
 - "in use" marker (files in the grid / live), clip thumbnails, recently used (see "finder")

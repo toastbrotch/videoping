@@ -134,7 +134,7 @@ the ai of the shader editor keeps the documentation true when it changes a shade
 <h3 id="videoping-s-own-key">videoping's own key</h3>
 <p><code>VIDEOPING</code> holds what only videoping understands:</p>
 <ul><li>
-<code>&quot;favorites&quot;: [&quot;size&quot;, &quot;shape&quot;]</code>: the inputs (by <code>NAME</code>) the user starred. videoping shows them first and folds the others away. Written when the user clicks a star; only this key changes, the rest of the file stays as it is.
+<code>&quot;favorites&quot;: [&quot;size&quot;, &quot;shape&quot;]</code>: the inputs (by <code>NAME</code>) the user starred. videoping shows them first and folds the others away. <code>&quot;@mix&quot;</code> stands for an effect's mix slider (videoping's own, not an input; no <code>NAME</code> starts with <code>@</code>). Written when the user clicks a star; only this key changes, the rest of the file stays as it is.
 </li><li>
 written by <b>save as</b> (a copy of a shader with the current values as its <code>DEFAULT</code>s, which every program uses): <code>&quot;from&quot;</code> (the original's file name), <code>&quot;saved&quot;</code> (date and time), <code>&quot;bpm&quot;</code> (the tempo then; shown only), <code>&quot;anim&quot;</code> (input <code>NAME</code> → how it was animated: range, play mode, loop, speed), and for an effect <code>&quot;mix&quot;</code> / <code>&quot;mix_anim&quot;</code> (mix type, amount, R G B). videoping brings the look back when the shader is added again.
 </li></ul>
