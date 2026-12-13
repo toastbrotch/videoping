@@ -22,7 +22,8 @@ favorite. Groovy, baby.*
 - **Favorites on MIDI knobs:** `/fav/1`, `/fav/2` … reach your favorite sliders in one row: the
   output effects' first, then those of what plays in the selected layer (its generator, then its
   effects). Switched-off effects are left out. Put them on a Midi Fighter Twister and the knobs
-  follow the layer you select.
+  follow the layer you select. **The built-in Twister profile now does exactly that** on its 12
+  parameter encoders (before: the effect opened last, still available as `/sel/param/N`).
 - **Star an effect's mix:** the mix slider has a favorite star too and joins the row. A right click
   (or a knob's push) puts an effect's mix back to 100 %.
 - **The manual's shader tables** are grouped by what the shaders do, A–Z within a group.

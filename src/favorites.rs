@@ -91,6 +91,11 @@ impl Favorites {
         self.files.get(shader).and_then(|e| e.header.clone()).unwrap_or_default()
     }
 
+    /// The self-test: favorites for a shader in memory only (never written anywhere).
+    pub fn selftest_set(&mut self, shader: &Path, favs: Vec<String>) {
+        self.config().insert(shader.to_string_lossy().to_string(), favs);
+    }
+
     /// Star / unstar `name`. `inputs`: the shader's input NAMEs in their order (the list is kept
     /// in this order; names the shader no longer has are dropped). Written into the header, or
     /// into the config when the file cannot be written.

@@ -431,7 +431,9 @@ decided 2026-11-21: generic for any midi controller, edited in the tab "midi map
 - protocol (checked on the hardware 2026-11-21): encoders numbered row by row from the top left (top left = cc 0, top right = cc 3, bottom right = cc 15); turning: cc on channel 1, absolute 0..127; pushing: the same cc on channel 2, 127 = pressed, 0 = released; a cc sent to it on channel 1 sets the led ring
 - built-in profile "Midi Fighter Twister" (default layout, decided 2026-11-21):
   - column 4, top-down: mix of layer 1, layer 2, layer 3, master brightness (absolute; the led ring shows the value, also after mouse changes, so turning never jumps)
-  - columns 1-3 (decided + built 2026-11-22): parameters 1-12 of the focus of the selected instance, row by row (top left = 1, row 2 starts with 4), absolute with ring feedback; push (channel 2) = reset that parameter to its isf default
+  - columns 1-3 since 0.0.7 (2026-12-13): /fav/1-12, the favorite sliders (output effects, then the selected
+    layer's), row by row, push = /fav/N/reset (see "midi for the favorite parameters")
+  - columns 1-3 until 0.0.6 (decided + built 2026-11-22): parameters 1-12 of the focus of the selected instance, row by row (top left = 1, row 2 starts with 4), absolute with ring feedback; push (channel 2) = reset that parameter to its isf default
     - focus = the effect opened last (▸ -> ▾) in the selected instance, marked ◎ next to its name; no focus: the generator's own parameters, else effect 1 (runtime only, not saved)
     - registry: /sel/param/N (and /sel/param/N/reset, /sel/fx/K/...) resolve to the selected instance's slot; any .../param/N/reset = back to default
     - switching the focus moves the rings to the new values (feedback), so turning never jumps
@@ -1323,4 +1325,8 @@ Ideas that are not built yet are collected in [ideas.md](ideas.md).
   (…/fx/K/mix); a starred mix alone does not fold the parameters away
 - an effect mix's default is always 100 % (the user): a right click on the mix slider and a reset over MIDI
   (/fav/N/reset, …/fx/K/mix/reset) put it back to 100 %, range open, animation off (EffectInst::reset_mix)
+- the built-in Midi Fighter Twister profile uses /fav/1–12 on columns 1–3 (push = /fav/N/reset) since 0.0.7
+  (the user: the manual still described /sel/param; decided: the built-in follows the favorites, /sel/param
+  stays as an address for "the effect opened last"); the MIDI self-test stars the clip effect's brightness in
+  memory only (Favorites::selftest_set) and checks /fav/1 and its ring
 

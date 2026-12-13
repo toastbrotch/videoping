@@ -239,8 +239,9 @@ pub fn twister_cc(col: u8, row: u8) -> u8 {
 }
 
 /// The Midi Fighter Twister default layout (features.md): column 4 = the mix of layer 1 / 2 / 3
-/// and the master brightness (top-down); columns 1-3 = parameters 1-12 of the selected
-/// instance's focus (the effect opened last), row by row, push = reset; the rings show the value.
+/// and the master brightness (top-down); columns 1-3 = the favorite sliders /fav/1-12 (output
+/// effects', then those of what plays in the selected layer), row by row, push = reset; the rings
+/// show the value. (Until 0.0.7: /sel/param/1-12, the effect opened last.)
 pub fn twister_profile() -> Profile {
     let enc = |row: u8, addr: &str| Binding {
         channel: 0,
@@ -251,13 +252,13 @@ pub fn twister_profile() -> Profile {
         feedback_addr: None,
     };
     let mut bindings = vec![enc(0, "/layer/1/mix"), enc(1, "/layer/2/mix"), enc(2, "/layer/3/mix"), enc(3, "/master/brightness")];
-    // columns 1-3: parameters 1-12 of the selected instance's focus, row by row; push = reset
+    // columns 1-3: favorites 1-12, row by row; push = reset
     for row in 0..4u8 {
         for col in 0..3u8 {
             let n = row * 3 + col + 1;
             let cc = twister_cc(col, row);
-            bindings.push(Binding { channel: 0, msg: Msg::Cc(cc), mode: Mode::Absolute, addr: format!("/sel/param/{n}"), feedback: Feedback::Range, feedback_addr: None });
-            bindings.push(Binding { channel: 1, msg: Msg::Cc(cc), mode: Mode::Trigger, addr: format!("/sel/param/{n}/reset"), feedback: Feedback::None, feedback_addr: None });
+            bindings.push(Binding { channel: 0, msg: Msg::Cc(cc), mode: Mode::Absolute, addr: format!("/fav/{n}"), feedback: Feedback::Range, feedback_addr: None });
+            bindings.push(Binding { channel: 1, msg: Msg::Cc(cc), mode: Mode::Trigger, addr: format!("/fav/{n}/reset"), feedback: Feedback::None, feedback_addr: None });
         }
     }
     // all 4 banks (16 encoders each, cc 0..63): also rings of encoders without a binding go to 0
@@ -1077,23 +1078,21 @@ mod tests {
         assert_eq!(find(7).unwrap().0, "/layer/2/mix");
         assert_eq!(find(11).unwrap().0, "/layer/3/mix");
         assert_eq!(find(15).unwrap().0, "/master/brightness");
-        // columns 1-3: parameters 1-12 row by row (top left = 1, row 2 starts with 4)
+        // columns 1-3: favorites 1-12 row by row (top left = 1, row 2 starts with 4)
         assert_eq!(focus_param("/sel/param/12"), Some(12));
         assert_eq!(focus_param("/sel/param/2/x"), Some(2));
         assert_eq!(focus_param("/sel/param/2/reset"), None);
         assert_eq!(focus_param("/slot/1/param/2"), None);
         assert_eq!(ranges_text(&[1, 2, 3, 5, 7, 8]), "1–3, 5, 7–8");
-        let mut nums: Vec<u32> = twister_profile().bindings.iter().filter_map(|b| focus_param(&b.addr)).collect();
-        nums.sort_unstable();
-        nums.dedup();
-        assert_eq!(ranges_text(&nums), "1–12");
-        assert_eq!(find(0).unwrap().0, "/sel/param/1");
-        assert_eq!(find(2).unwrap().0, "/sel/param/3");
-        assert_eq!(find(4).unwrap().0, "/sel/param/4");
-        assert_eq!(find(14).unwrap().0, "/sel/param/12");
+        // since 0.0.7 the favorites, not the focus: nothing follows the opened effect (no ◎)
+        assert!(twister_profile().bindings.iter().all(|b| focus_param(&b.addr).is_none()));
+        assert_eq!(find(0).unwrap().0, "/fav/1");
+        assert_eq!(find(2).unwrap().0, "/fav/3");
+        assert_eq!(find(4).unwrap().0, "/fav/4");
+        assert_eq!(find(14).unwrap().0, "/fav/12");
         // the push (channel 2) resets it
         let push = p.bindings.iter().find(|b| b.channel == 1 && b.msg == Msg::Cc(0)).unwrap();
-        assert_eq!((push.addr.as_str(), push.mode), ("/sel/param/1/reset", Mode::Trigger));
+        assert_eq!((push.addr.as_str(), push.mode), ("/fav/1/reset", Mode::Trigger));
         assert_eq!(p.bindings.len(), 4 + 12 * 2);
         assert_eq!(p.clear_ccs, Some(64), "all rings of all 4 banks off on connect / quit");
         assert!(p.matches("Midi Fighter Twister:Midi Fighter Twister MIDI 1 16:0"));

@@ -4638,7 +4638,7 @@ impl App {
         let connected = self.midi.as_ref().is_some_and(|m| m.devices().iter().any(|d| d.0.contains("vp-selftest pads")));
         // the copy of the generator: the generator in a slot other than slot 1
         let dup = self.s.slots.iter().enumerate().skip(1).find(|(_, x)| x.as_ref().is_some_and(|i| matches!(i.source, SourceKind::Generator { .. }))).map(|(i, _)| i);
-        let sel1 = self.control_get("/sel/param/1");
+        let sel1 = self.control_get("/fav/1");
         let Some(t) = self.selftest.as_mut() else { return };
         let Some(sim) = t.midi_sim.as_mut() else { return };
         if sim.step == 0 && !connected {
@@ -4731,11 +4731,27 @@ impl App {
                     leds.get(&crate::midi::bhoreal_note(0, 2)),
                 );
             }
-            // Twister: the clip (slot 9) selected, focus on its effect 1 (color-adjust:
-            // parameter 1 = brightness -1..1, default 0); encoder 1 to full, then push
+            // Twister: the clip (slot 9) in the selected layer, its effect 1 (color-adjust) with the
+            // favorite brightness (-1..1, default 0; in memory only) = /fav/1 (the output effects
+            // without favorites); encoder 1 to full, then push
             100 => {
-                self.s.selected_instance = self.s.slots[8].as_ref().map(|i| i.id);
-                self.s.focus_fx = self.s.slots[8].as_ref().and_then(|i| i.effects.first()).map(|e| e.uid);
+                if let Some(id) = self.s.slots[8].as_ref().map(|i| i.id) {
+                    self.s.selected_instance = Some(id);
+                    // it is live already (a layer plays one instance only): select that layer
+                    match self.s.live_layer(id) {
+                        Some(l) => self.s.selected_layer = l,
+                        None => self.s.load_into_selected_layer(id),
+                    }
+                }
+                for f in self.s.output_effects.iter().map(|f| f.path.clone()).collect::<Vec<_>>() {
+                    self.favs.selftest_set(&f, vec![]);
+                }
+                // the pads switched it off before: on again (/fav leaves switched-off effects out)
+                if let Some(fx) = self.s.slots[8].as_mut().and_then(|i| i.effects.first_mut()) {
+                    fx.active = true;
+                    let p = fx.path.clone();
+                    self.favs.selftest_set(&p, vec!["brightness".into()]);
+                }
             }
             102 => {
                 if let Some(o) = sim.tw_out.as_mut() {
@@ -4745,7 +4761,7 @@ impl App {
             108 => {
                 let v = sel1.clone();
                 let ring = sim.rings.lock().unwrap().get(&0).copied();
-                eprintln!("selftest twister: encoder 1 turned to 127 -> /sel/param/1 = {v:?} (expected 1), ring {ring:?} (127)");
+                eprintln!("selftest twister: encoder 1 turned to 127 -> /fav/1 = {v:?} (expected 1), ring {ring:?} (127)");
                 if let Some(o) = sim.tw_out.as_mut() {
                     let _ = o.send(&[0xB1, 0, 127]); // push (channel 2)
                     let _ = o.send(&[0xB1, 0, 0]);
@@ -4756,7 +4772,7 @@ impl App {
                 let v = sel1.clone();
                 let ring = sim.rings.lock().unwrap().get(&0).copied();
                 let brightness_ring = sim.rings.lock().unwrap().get(&15).copied();
-                eprintln!("selftest twister: pushed -> /sel/param/1 = {v:?} (expected the default 0), ring {ring:?} (~64); brightness ring {brightness_ring:?} (127 = 100 %)");
+                eprintln!("selftest twister: pushed -> /fav/1 = {v:?} (expected the default 0), ring {ring:?} (~64); brightness ring {brightness_ring:?} (127 = 100 %)");
             }
             62 => {
                 let m = self.midi.as_ref();
