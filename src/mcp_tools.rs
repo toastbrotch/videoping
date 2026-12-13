@@ -352,6 +352,7 @@ fn source_text(s: &SourceKind) -> &'static str {
         SourceKind::Clip { .. } => "clip",
         SourceKind::Generator { .. } => "generator",
         SourceKind::Ndi { .. } => "NDI",
+        SourceKind::Capture { .. } => "window capture",
     }
 }
 

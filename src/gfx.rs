@@ -308,7 +308,8 @@ in vec2 uv;
 out vec4 o;
 uniform sampler2D src;
 uniform int flip;
-uniform vec2 scale; // fit: >1 = letterbox
+uniform vec2 scale; // fit: >1 = letterbox (<1 = fill: cropped)
+uniform vec4 crop;  // the part of the source shown, in its own space (y down): x0, y0, x1, y1
 // 0 = the colors as they are (alpha dropped), 1 = with alpha over black (what the picture adds to
 // the output), 2 = with alpha over a dark checkerboard (transparency visible)
 uniform int mode;
@@ -317,7 +318,7 @@ void main() {
     vec2 p = (uv - 0.5) * scale + 0.5;
     if (flip == 1) p.y = 1.0 - p.y;
     if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
-    vec4 t = texture(src, p);
+    vec4 t = texture(src, mix(crop.xy, crop.zw, p));
     if (mode == 0) { o = vec4(t.rgb, 1.0); return; }
     vec3 under = vec3(0.0);
     if (mode == 2) {
@@ -607,6 +608,13 @@ void main() {
 }
 ";
 
+/// A crop (left, top, right, bottom cut away, fractions) as the shown rectangle x0, y0, x1, y1; each
+/// side at most 45 %, so something always stays.
+pub fn crop_rect(c: [f32; 4]) -> [f32; 4] {
+    let c = c.map(|v| v.clamp(0.0, 0.45));
+    [c[0], c[1], 1.0 - c[2], 1.0 - c[3]]
+}
+
 /// What a blit does with the alpha of its source.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Alpha {
@@ -704,18 +712,29 @@ impl Builtins {
     /// blit, choosing what happens with the alpha (previews: over black or a checkerboard)
     #[allow(clippy::too_many_arguments)]
     pub fn blit_mode(&mut self, gl: &Gl, src: glow::Texture, src_w: i32, src_h: i32, dst: &Target, flip: bool, alpha: Alpha) {
+        self.blit_full(gl, src, src_w, src_h, dst, flip, alpha, [0.0; 4], false);
+    }
+
+    /// blit of a part of the source: `crop` cuts away left, top, right, bottom (fractions of the
+    /// picture, as it is seen); `fill` = cover dst (cropping what sticks out) instead of fitting in
+    #[allow(clippy::too_many_arguments)]
+    pub fn blit_full(&mut self, gl: &Gl, src: glow::Texture, src_w: i32, src_h: i32, dst: &Target, flip: bool, alpha: Alpha, crop: [f32; 4], fill: bool) {
         dst.bind(gl);
-        let src_aspect = src_w.max(1) as f32 / src_h.max(1) as f32;
+        let r = crop_rect(crop);
+        let src_aspect = (src_w.max(1) as f32 * (r[2] - r[0])) / (src_h.max(1) as f32 * (r[3] - r[1]));
         let dst_aspect = dst.w as f32 / dst.h as f32;
-        let scale = if src_aspect > dst_aspect {
+        let scale = if (src_aspect > dst_aspect) != fill {
             [1.0, src_aspect / dst_aspect]
         } else {
             [dst_aspect / src_aspect, 1.0]
         };
+        // the crop rectangle is given as seen (y down); without flip the texture's rows are bottom-up
+        let r = if flip { r } else { [r[0], 1.0 - r[3], r[2], 1.0 - r[1]] };
         self.blit.use_prog(gl);
         self.blit.tex(gl, "src", 0, Some(src));
         self.blit.i1(gl, "flip", flip as i32);
         self.blit.f2(gl, "scale", scale[0], scale[1]);
+        self.blit.f4(gl, "crop", r);
         self.blit.i1(gl, "mode", alpha as i32);
         self.blit.f1(gl, "cell", (dst.h as f32 / 24.0).max(6.0).round());
         self.quad.draw(gl);

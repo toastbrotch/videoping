@@ -111,6 +111,8 @@ impl PassState {
 struct InstGpu {
     player: Option<Player>,
     ndi_recv: Option<NdiReceiver>,
+    /// window capture (kept while the instance exists: restarting it could bring up the picker)
+    capture: Option<crate::capture::Capture>,
     player_error: Option<String>,
     upload: UploadTex,
     src: Target,
@@ -131,6 +133,7 @@ impl InstGpu {
         InstGpu {
             player: None,
             ndi_recv: None,
+            capture: None,
             player_error: None,
             upload: UploadTex::new(gl),
             src: Target::new(gl, w, h),
@@ -215,6 +218,10 @@ pub struct Renderer {
     pub ndi_lib_dir: String,
     /// NDI input status per instance: (w, h, fps), None = no signal
     pub ndi_status: HashMap<u64, Option<(i32, i32, f32)>>,
+    /// window captures: where each is, and (width, height, fps) while frames come
+    pub capture_status: HashMap<u64, (crate::capture::State, Option<(i32, i32, f32)>)>,
+    /// captures picked in the finder, handed to their new instance at its first frame
+    pending_captures: HashMap<u64, crate::capture::Capture>,
     ndi_key: Option<String>,
     pub clip_status: HashMap<u64, ClipStatus>,
     pub pending_scrub: Vec<(u64, f32)>,
@@ -258,6 +265,8 @@ impl Renderer {
             ndi_error: None,
             ndi_lib_dir: String::new(),
             ndi_status: HashMap::new(),
+            capture_status: HashMap::new(),
+            pending_captures: HashMap::new(),
             ndi_key: None,
             clip_status: HashMap::new(),
             pending_scrub: vec![],
@@ -315,6 +324,7 @@ impl Renderer {
         }
         self.clip_status.clear();
         self.ndi_status.clear();
+        self.capture_status.clear();
     }
 
     /// Compile again at the next use (the shader editor wrote the file).
@@ -694,6 +704,29 @@ impl Renderer {
                     }
                 }
             }
+            SourceKind::Capture { token, fill, crop } => {
+                if g.capture.is_none() {
+                    g.capture = Some(self.pending_captures.remove(&id).unwrap_or_else(|| crate::capture::Capture::start(token)));
+                }
+                if let Some(c) = g.capture.as_mut() {
+                    let up = &mut g.upload;
+                    if c.take_frame(|f| up.upload(gl, f.w, f.h, f.stride, &f.data)).is_some() {
+                        g.has_frame = true;
+                    }
+                    // the portal may hand out a new token at every start: the session keeps the latest
+                    let t = c.token();
+                    if !t.is_empty() && t != *token {
+                        *token = t;
+                    }
+                    self.capture_status.insert(id, (c.state(), c.status()));
+                    if g.upload.w > 0 {
+                        let (tex, uw, uh) = (g.upload.tex, g.upload.w, g.upload.h);
+                        let src = std::mem::replace(&mut g.src, ph(&self.black));
+                        self.b.blit_full(gl, tex, uw, uh, &src, true, Alpha::Drop, *crop, *fill);
+                        self.insts.get_mut(&id).unwrap().src = src;
+                    }
+                }
+            }
             SourceKind::Generator { path, params } => {
                 tick_params(params, fc);
                 let src = std::mem::replace(&mut g.src, ph(&self.black));
@@ -962,6 +995,19 @@ impl Renderer {
         }
     }
 
+    /// A capture picked in the finder: used by instance `id` (instead of starting its own).
+    pub fn adopt_capture(&mut self, id: u64, c: crate::capture::Capture) {
+        self.pending_captures.insert(id, c);
+    }
+
+    /// Pick the window of a capture instance again (the desktop's picker opens).
+    pub fn repick_capture(&mut self, id: u64) {
+        if let Some(g) = self.insts.get_mut(&id) {
+            g.capture = Some(crate::capture::Capture::start(""));
+            g.has_frame = false;
+        }
+    }
+
     /// Free GPU state of deleted instances; stop players of long inactive instances.
     pub fn gc(&mut self, gl: &Gl, s: &Session) {
         let alive: std::collections::HashSet<u64> = s.slots.iter().flatten().map(|i| i.id).collect();
@@ -972,6 +1018,8 @@ impl Renderer {
             }
             self.clip_status.remove(&id);
             self.ndi_status.remove(&id);
+            self.capture_status.remove(&id);
+            self.pending_captures.remove(&id);
         }
         for g in self.insts.values_mut() {
             if g.last_active.elapsed().as_secs() > 10 {

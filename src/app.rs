@@ -16,6 +16,8 @@ enum Drag {
     File(PathBuf, FileKind),
     /// a videopong.net clip (downloaded on drop)
     Videopong(crate::videopong::Clip),
+    /// "a window or screen…" from the finder's inputs: the desktop's picker opens on drop
+    Capture,
     Slot(usize),
     Effect(Owner, usize),
 }
@@ -83,7 +85,8 @@ const FINDER_CATS: [(&str, FileKind); 5] = [
     ("clips", FileKind::Clip),
     ("generators", FileKind::Generator),
     ("effects", FileKind::Effect),
-    ("NDI sources", FileKind::Ndi),
+    // everything live from outside: NDI sources, window capture (named "NDI sources" before 2026-12-13)
+    ("inputs", FileKind::Ndi),
     ("videopong.net", FileKind::Videopong),
 ];
 
@@ -111,6 +114,9 @@ pub struct App {
     finder_checked: Instant,
     finder_search: String,
     finder_sel: Option<(PathBuf, FileKind)>,
+    /// "a window or screen…": the capture while the desktop's picker is open, and the slot it was
+    /// dropped on (None = the first free slot)
+    capture_pick: Option<(crate::capture::Capture, Option<usize>)>,
     finder_new_root: String,
     /// videopong.net in the finder: search, thumbnails, downloads
     vp: crate::videopong::Videopong,
@@ -416,6 +422,9 @@ impl App {
             }
         };
         let mut s = s;
+        if s.finder_cat.as_deref() == Some("NDI sources") {
+            s.finder_cat = Some("inputs".into());
+        }
         if selftest.is_some() {
             // VIDEOPING_SELFTEST_FINDER_CAT=effects|generators: that category open (screenshot)
             s.finder_cat = Some(std::env::var("VIDEOPING_SELFTEST_FINDER_CAT").ok().filter(|c| FINDER_CATS.iter().any(|(t, _)| t == c)).unwrap_or_else(|| "clips".into()));
@@ -436,6 +445,7 @@ impl App {
             finder,
             finder_search: std::env::var("VIDEOPING_SELFTEST_FINDER").ok().filter(|_| std::env::var_os("VIDEOPING_SELFTEST").is_some()).unwrap_or_default(),
             finder_sel: None,
+            capture_pick: None,
             finder_new_root: String::new(),
             vp: Default::default(),
             vp_tex: HashMap::new(),
@@ -1740,6 +1750,52 @@ impl App {
         }
     }
 
+    /// Once per frame: a window capture picked in the finder becomes an instance in the first free
+    /// slot (selected, its page shown); cancelled or failed: the status line says so.
+    fn capture_poll(&mut self) {
+        use crate::capture::State;
+        let Some(state) = self.capture_pick.as_ref().map(|c| c.0.state()) else { return };
+        match state {
+            State::Picking => {}
+            State::Cancelled => {
+                self.capture_pick = None;
+                self.set_status("window capture: nothing picked");
+            }
+            State::Failed(e) => {
+                self.capture_pick = None;
+                self.set_status(format!("window capture: {e}"));
+            }
+            State::Running => {
+                let Some((c, target)) = self.capture_pick.take() else { return };
+                let n = self.s.slots.iter().flatten().filter(|i| matches!(i.source, SourceKind::Capture { .. })).count() + 1;
+                let inst = Instance {
+                    id: self.s.new_id(),
+                    name: format!("window {n}"),
+                    source: SourceKind::Capture { token: c.token(), fill: false, crop: [0.0; 4] },
+                    effects: vec![],
+                    seed: self.rng.next_f32(),
+                };
+                let id = inst.id;
+                // dropped on a slot: that one (replacing what is there, unless it went live meanwhile)
+                let slot = match target {
+                    Some(t) if t < self.s.slots.len() && !self.s.slot_is_live(t) => {
+                        self.s.delete_slot(t);
+                        t
+                    }
+                    _ => self.s.first_free_slot(),
+                };
+                self.s.slots[slot] = Some(inst);
+                self.s.selected_instance = Some(id);
+                self.s.page = slot / slots_per_page();
+                if let Some(r) = self.r.as_mut() {
+                    r.adopt_capture(id, c);
+                }
+                self.finder_sel = None;
+                self.set_status(format!("window capture in slot {}", slot + 1));
+            }
+        }
+    }
+
     /// Once per frame: finished videopong searches and downloads.
     fn vp_poll(&mut self) {
         for ev in self.vp.poll() {
@@ -1847,6 +1903,34 @@ impl App {
     }
 
     fn finder_ndi(&mut self, ui: &mut Ui, sources: &[String], search: &str, action: &mut Option<(PathBuf, FileKind, bool)>) {
+        let group = |ui: &mut Ui, t: &str| {
+            ui.label(egui::RichText::new(t).color(Color32::from_gray(170)).size(widgets::BTN_TEXT));
+        };
+        // windows: one entry; double-click or drop on a slot = the desktop's picker, then the window
+        // in the first free slot / that slot
+        group(ui, "windows");
+        ui.indent("in_win", |ui| {
+            let picking = self.capture_pick.is_some();
+            let label = if picking { "▣ pick it in the desktop's dialog …" } else { "▣ a window or screen…" };
+            let r = ui
+                .add(egui::Button::selectable(picking, label))
+                .interact(Sense::click_and_drag())
+                .on_hover_text("a window (or a screen) of another program as a live input: TiXL, a browser with Hydra, Blender …\nclick = into the first free slot, drag = onto a slot; the desktop's own picker opens\nthe window keeps playing when covered or minimized");
+            if !picking {
+                r.dnd_set_drag_payload(Drag::Capture);
+                // a click is enough: there is nothing to preview (the double-click's second click
+                // finds the picker already asked for)
+                if r.clicked() || r.double_clicked() {
+                    self.capture_pick = Some((crate::capture::Capture::start(""), None));
+                }
+            }
+        });
+        ui.add_space(4.0);
+        group(ui, "NDI");
+        ui.indent("in_ndi", |ui| self.finder_ndi_list(ui, sources, search, action));
+    }
+
+    fn finder_ndi_list(&mut self, ui: &mut Ui, sources: &[String], search: &str, action: &mut Option<(PathBuf, FileKind, bool)>) {
         if self.ndi_finder.is_none() {
             ui.label(egui::RichText::new("libndi not loaded: set \"NDI library folder\" in the output options").weak());
             return;
@@ -2015,7 +2099,7 @@ impl App {
                 let filled = self.s.slots.get(slot).is_some_and(|x| x.is_some());
                 let accepts = |p: &Drag| match p {
                     Drag::File(_, FileKind::Effect) => filled,
-                    Drag::File(..) | Drag::Videopong(_) => !self.s.slot_is_live(slot),
+                    Drag::File(..) | Drag::Videopong(_) | Drag::Capture => !self.s.slot_is_live(slot),
                     Drag::Slot(_) => true,
                     Drag::Effect(..) => false,
                 };
@@ -2044,7 +2128,7 @@ impl App {
         }
         if let Some((slot, d)) = ev_drop {
             // a file from the finder dropped into the grid: the finder preview stops
-            if matches!(d, Drag::File(..) | Drag::Videopong(_)) {
+            if matches!(d, Drag::File(..) | Drag::Videopong(_) | Drag::Capture) {
                 self.finder_sel = None;
             }
             match d {
@@ -2071,6 +2155,13 @@ impl App {
                         self.set_status("live in the mixer: can't replace it");
                     } else {
                         self.vp_use(&c, crate::videopong::After::Slot(slot));
+                    }
+                }
+                Drag::Capture => {
+                    if self.s.slot_is_live(slot) {
+                        self.set_status("live in the mixer: can't replace it");
+                    } else if self.capture_pick.is_none() {
+                        self.capture_pick = Some((crate::capture::Capture::start(""), Some(slot)));
                     }
                 }
                 Drag::Effect(..) => {}
@@ -2164,6 +2255,8 @@ impl App {
         }
         let status = self.r.as_ref().and_then(|r| r.clip_status.get(&id).copied()).unwrap_or_default();
         let ndi_status = self.r.as_ref().and_then(|r| r.ndi_status.get(&id).copied());
+        let cap_status = self.r.as_ref().and_then(|r| r.capture_status.get(&id).cloned());
+        let mut repick = false;
         let mut scrub = None;
         let mut open_doc: Option<PathBuf> = None;
         let mut fav_toggle: Option<(PathBuf, String, Vec<String>)> = None;
@@ -2194,6 +2287,42 @@ impl App {
                         }
                     }
                 }
+                SourceKind::Capture { fill, crop, .. } => {
+                    use crate::capture::State;
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new("window capture").strong());
+                        if widgets::btn(ui, "pick again").on_hover_text("choose another window or screen (the desktop's picker opens)").clicked() {
+                            repick = true;
+                        }
+                    });
+                    match cap_status {
+                        Some((State::Running, Some((w, h, fps)))) => ui.label(format!("{w}x{h} @ {fps:.0} fps")),
+                        Some((State::Running, None)) => ui.label("no picture (the window shows nothing new)"),
+                        Some((State::Picking, _)) => ui.label("waiting for the desktop's picker …"),
+                        Some((State::Cancelled, _)) => ui.label("no window picked: pick again"),
+                        Some((State::Failed(e), _)) => ui.colored_label(Color32::RED, e),
+                        None => ui.label("starts when it is shown"),
+                    };
+                    widgets::config_row(ui, "size", |ui| {
+                        if let Some(v) = widgets::choice_row(
+                            ui,
+                            fill,
+                            &[
+                                (false, "fit".into(), "all of the window, black bars where the shapes differ".into()),
+                                (true, "fill".into(), "the whole output, what sticks out is cut".into()),
+                            ],
+                        ) {
+                            *fill = v;
+                        }
+                    });
+                    for (i, side) in ["left", "top", "right", "bottom"].iter().enumerate() {
+                        // the parameters' slider look, without range brackets (a crop is not animated)
+                        widgets::config_row(ui, &format!("crop {side}"), |ui| {
+                            widgets::value_slider(ui, &mut crop[i], 0.0, 0.45, true)
+                                .on_hover_text("cut away this edge of the window (browser bars, title bars, a tool's own controls)");
+                        });
+                    }
+                }
                 SourceKind::Generator { path, params } => {
                     if let Some(err) = r_ref.and_then(|r| r.shader_error(path)) {
                         ui.colored_label(Color32::RED, err);
@@ -2220,6 +2349,11 @@ impl App {
                         }
                     }
                 }
+            }
+        }
+        if repick {
+            if let Some(r) = self.r.as_mut() {
+                r.repick_capture(id);
             }
         }
         if let Some(n) = scrub {
@@ -3356,6 +3490,7 @@ fn source_badge(src: &SourceKind) -> &'static str {
         SourceKind::Clip { .. } => "▶",
         SourceKind::Generator { .. } => "∿",
         SourceKind::Ndi { .. } => "NDI",
+        SourceKind::Capture { .. } => "▣",
     }
 }
 
@@ -3542,6 +3677,7 @@ impl eframe::App for App {
         self.ai_poll(&gl, &ctx);
         self.maps.poll();
         self.vp_poll();
+        self.capture_poll();
         if let Some(p) = self.edit_request.take() {
             self.shader_open(p);
         }

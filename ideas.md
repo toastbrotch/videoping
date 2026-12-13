@@ -188,37 +188,18 @@ visuals:
   NDI output, recording)
 - video in:
   - NDI: built (TiXL, OBS with DistroAV, Godot, openFrameworks, other machines)
-  - window capture (PipeWire screen-cast portal, like screen sharing): any program with a window, also without
-    NDI; the biggest gain
+  - window capture: built (2026-12-13, inputs → windows; features.md "window capture")
   - cameras and capture cards (V4L2, GStreamer v4l2src): webcams, HDMI capture cards, v4l2loopback
   - GPU frame sharing: the lightest, needs each tool's support (section "GPU frame sharing")
 - one tempo: Ableton Link (TiXL, Hydra, Bitwig, Ableton, Pure Data, SuperCollider ... speak it; beat and phase
   shared on the network, nothing to set up); fallback MIDI clock / OSC where a tool has no Link (TiXL on Linux)
 - control: MIDI built; OSC "not for now" (features.md, control) would come back here: the common language of
   livecoding tools, Pure Data and TiXL; the control registry carries it
-- order if we go this way: 1 window capture as a finder source, 2 cameras / capture cards, 3 Ableton Link for
-  the bpm, 4 OSC when a tool in the suite needs it
+- order: 1 window capture (built), 2 cameras / capture cards, 3 Ableton Link for the bpm, 4 OSC when a tool
+  in the suite needs it
 - the website story: "videoping, the last stage for your Linux tools"
 
-## window capture as a source
-- for the user: in the finder (next to the NDI sources) "+ capture a window…" opens the system's own picker
-  (xdg-desktop-portal ScreenCast, the dialog video calls use): a window or a whole screen; it shows up as a
-  source named after the window ("Hydra — Firefox"), dragged into a slot like an NDI source; window closed =
-  "no signal"
-- Wayland (Pop!_OS 24.04 / COSMIC): programs can't grab other windows themselves, the picker is the only way;
-  it can remember the choice (restore token, saved with the session): after a restart the capture comes back
-  without the dialog where the desktop allows it; a restarted tool = a new window = picked once more
-- size: the capture has the window's real pixel size (HiDPI: times the scale); rule for tools: the window exactly
-  the output size (1920x1080) or fullscreen on a second screen; smaller = scaled up, soft; a resize during the
-  show changes the stream size (handled without a hiccup); per source fit / fill / crop (crop away browser bars,
-  title bars, a tool's own ui)
-- the window has to keep drawing: many programs stop when covered, minimized or on another workspace
-  (browsers pause hidden tabs: Hydra freezes); keep it visible (operator screen); some desktops (GNOME, KDE)
-  offer a virtual monitor through the same picker (invisible screen of a chosen size): COSMIC to be tested
-- no alpha (a window is opaque): layer with luma key / chroma key, tools render on black
-- frame rate up to the screen's refresh, a frame only when the window changes; delay ~1-2 frames; first a copy
-  through the CPU (GStreamer pipewiresrc; 1080p60 is easy), zero-copy later; mouse pointer hidden
-- traps: capturing the screen that shows videoping's output = a mirror loop (warn); hybrid laptops (copy works
-  on both GPUs, zero-copy needs one); several captures = several pickers and streams
-- vs NDI: works with every program, nothing to set up in the tool, but window sizes and visibility to manage;
-  NDI: needs the tool's support, a clean fixed resolution, maybe alpha, across machines
+## window capture: what is left
+- built 2026-12-13 (features.md "window capture"); still open: zero-copy (DMA-BUF into GL instead of the copy
+  through the CPU), a warning when the captured screen shows videoping's own output (a mirror loop), testing a
+  window on another workspace and a real tool (TiXL)

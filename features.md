@@ -101,8 +101,11 @@ finder finds these:
   - click = preview, double-click / drag = new instance in the prepare grid (like a clip)
   - an NDI instance has no clip interface; the detail shows its status: resolution @ fps, or "no signal" (normal grey text, no color: colors are reserved for the layer color-code)
   - effects work on it like on any clip; it is received only while it is live / selected (stops 10 s later)
+- inputs (the category, 2026-12-13; was "NDI sources"): everything live from outside, in groups: windows,
+  NDI (later cameras); a saved "NDI sources" opens as "inputs"
+- window capture (decided + built 2026-12-13; see "window capture" below)
 - overview with many files (decided + built 2026-11-22):
-  - accordion: the category headers (clips · generators · effects · NDI sources) always stay visible, each with its number of files; one category is open and fills the rest of the column with its own scroll; a click on another header switches, every category keeps its scroll position; a click on the open header closes it (all closed = only the headers; a search opens a category with hits again)
+  - accordion: the category headers (clips · generators · effects · inputs · videopong.net) always stay visible, each with its number of files; one category is open and fills the rest of the column with its own scroll; a click on another header switches, every category keeps its scroll position; a click on the open header closes it (all closed = only the headers; a search opens a category with hits again)
   - the open category and the folder groups opened / closed by hand are saved with the session and restored at start (also kept by "new"; not undo steps; decided 2026-12-10: before, "clips" was always open after a start)
   - a file going into the prepare grid (double-click, or dragged onto a slot; also a videopong clip) stops the finder preview: it is in the grid now (2026-12-10)
   - dragging over the prepare grid, only slots that take the drop light up: an effect only filled slots (an empty
@@ -1247,3 +1250,30 @@ Ideas that are not built yet are collected in [ideas.md](ideas.md).
 - a new pack shader goes into its group (AGENTS.md); the finder stays A–Z
 - the group rows stand out (the user: the first ones were "way too invisible"): a band in the panel color,
   uppercase bold title, a plum bar on the left and a plum line below, space above each group
+
+## window capture (2026-12-13)
+- the user: explore a suite of Linux tools (TiXL, Hydra, Blender, Pure Data …) with videoping as the final
+  mixer; window capture opens videoping to every program with a window, also without NDI
+- how: the desktop's ScreenCast portal (xdg-desktop-portal over D-Bus, crate gio) shows its own picker (on
+  Wayland the only way to see another program's window): a window or a whole screen (types 1+2), pointer
+  hidden, remembered (persist_mode 2: its restore token is saved in the source, the next start skips the picker
+  where the desktop allows it; a new token from the portal replaces the saved one); the stream is a PipeWire
+  node read with GStreamer's pipewiresrc (always-copy) -> appsink RGBA on its own thread, latest frame wins
+  (like the NDI receiver); the window's real pixel size, a new size at any frame (resized window)
+- tested by hand on COSMIC (Pop!_OS 24.04) first with a Python test: windows and screens (no virtual
+  monitor), the restore token skips the picker, a covered or minimized window keeps playing, a resize
+  changes the stream size from frame to frame without a break, a still window still sends ~45 frames/s
+- finder: inputs → windows has one entry "▣ a window or screen…": a click (or double-click) = the picker,
+  then a new instance "window N" in the first free slot (selected, its page shown); dragged onto a slot = the
+  picker, then that slot (replaced, unless live); while the picker is open the entry says so; cancelled or
+  failed: the status line says it; a click is enough because there is nothing to preview
+- prepare detail: "window capture", pick again (the picker for another window), the state (size @ fps, waiting
+  for the picker, nothing picked, the error), size fit / fill (choice row), crop left / top / right / bottom
+  (0–45 % each, the parameters' slider look without range brackets: a crop is not animated;
+  widgets::value_slider); fit / fill and crop in the blit (gfx::blit_full)
+- a capture keeps running while its instance exists (not stopped after 10 s unused like clips and NDI:
+  restarting could bring up the picker again)
+- no alpha (a window is opaque): layer with luma key; the .deb recommends gstreamer1.0-pipewire; without it the
+  detail says to install it; MCP cannot start a capture (the picker needs a person)
+- not self-tested (the picker needs a person); the rest of the app's tests unchanged
+

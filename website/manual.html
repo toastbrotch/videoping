@@ -273,8 +273,8 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
     <li><b>folders</b>: the folders the finder shows; add one with its path, remove one with
       <span class="b">×</span>. A new session starts with your Videos folder and the shader pack (and the
       folder you started videoping in, unless that is your home folder).</li>
-    <li>Five categories: <b>clips</b>, <b>generators</b>, <b>effects</b>, <b>NDI sources</b>
-      (found automatically on the network) and <b>videopong.net</b> (below). Their headers always stay visible, with the number of
+    <li>Five categories: <b>clips</b>, <b>generators</b>, <b>effects</b>, <b>inputs</b>
+      (<a href="#capture">windows of other programs</a> and NDI sources found automatically on the network) and <b>videopong.net</b> (below). Their headers always stay visible, with the number of
       files; one is open at a time and scrolls on its own. Click another header to switch: each keeps
       its scroll position, so from deep in the clips the effects are one click away. Click the open
       header to close it. Whether a shader
@@ -295,6 +295,18 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
       preview mp4 (480×360) is downloaded and played, not the original file</b>, whatever the clip's
       original resolution (the row's tooltip shows it); full-quality downloads need a videopong.net
       login and are not built in yet. Please respect each clip's license.</li>
+    <li id="capture"><b>Window capture</b> (<b>inputs → windows</b>): a window of another program, or a
+      whole screen, as a live input: TiXL, a browser with Hydra, Blender, Pure Data … Click
+      <b>▣ a window or screen…</b> (or drag it onto a slot): the desktop's own picker opens (on Wayland
+      that is the only way to see another program's window), and the window lands in the first free slot
+      or that slot. It keeps playing when it is covered or minimized. In the prepare detail:
+      <b>pick again</b> (another window), <b>fit</b> (all of the window, black bars) or <b>fill</b> (the
+      whole output, the rest cut), and <b>crop</b> each edge (browser bars, title bars, a tool's own
+      controls). The capture has the window's real size: make the tool's window your output size (e.g.
+      1920×1080) or put it fullscreen on another screen, otherwise it is scaled up and looks soft. A
+      window has no transparency: render on black and layer it with luma key. The session remembers the
+      pick, so after a restart the window comes back without the picker where the desktop allows it.
+      Needs <code>gstreamer1.0-pipewire</code>.</li>
     <li><b>Favorites</b>: hover over a file and click the <b>☆</b> on its left: it is pinned under
       <b>★ favorites</b> on top of its category. Click ★ again to remove it. Favorites are saved with
       the session and stay with "new".</li>
@@ -705,7 +717,7 @@ from the input itself. Changes show up within a second.</p>
   <li><b>NDI output</b>: sends the output to the network under the <b>ndi name</b>. Needs the NDI
     runtime (see <a href="install.html">installation guide</a>); if videoping cannot find it, set the
     <b>NDI library folder</b>.</li>
-  <li><b>NDI input</b>: NDI sources on the network show up in the finder; use them like clips.</li>
+  <li><b>NDI input</b>: NDI sources on the network show up in the finder under <b>inputs → NDI</b>; use them like clips.</li>
   <li><b>GPU</b>: shows the graphics card in use; on hybrid laptops "render on NVIDIA GPU" restarts
     videoping on the NVIDIA card.</li>
 </ul>

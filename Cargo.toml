@@ -14,6 +14,7 @@ dirs = "7.0.0"
 eframe = { version = "0.37.0", default-features = false, features = ["glow", "default_fonts", "wayland", "x11", "persistence", "clipboard", "links"] }
 egui = "0.37.0"
 egui_commonmark = { version = "0.26", default-features = false, features = ["pulldown_cmark"] }
+gio = "0.22"
 glow = "0.17"
 gstreamer = "0.25.4"
 gstreamer-app = "0.25.2"
@@ -40,7 +41,7 @@ on 3 layers with a prepare lane, output effects, projection mapping, NDI output 
 recording. MIDI controllers with LED feedback, and an AI in the booth (MCP). Comes \
 with a pack of 15 generators and 36 effects."""
 depends = "$auto, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good"
-recommends = "gstreamer1.0-plugins-bad, gstreamer1.0-libav, gstreamer1.0-vaapi"
+recommends = "gstreamer1.0-plugins-bad, gstreamer1.0-libav, gstreamer1.0-vaapi, gstreamer1.0-pipewire"
 assets = [
     ["target/release/videoping", "usr/bin/", "755"],
     ["isf-pack/generators/*", "usr/share/videoping/isf-pack/generators/", "644"],

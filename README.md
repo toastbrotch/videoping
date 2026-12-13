@@ -35,8 +35,8 @@ full of footage tabs, a MIDI bridge. videoping is one program, built for playing
   wireframe, outline, dots or x-ray; 43 effects in `isf-pack/effects/` (neon rim, aura rings, light contours, aurora mosh, digital breakdown, color adjust, blur, edges, light curtain, copy machine,
   kaleido, pixelate, trails, strobe, halftone chaos, Rutt-Etra, optical feedback, motion history,
   tracking HUD, YOLO detect ...)
-- **plays** mp4 clips (GStreamer, hardware decoding), ISF generators, NDI sources and
-  [videopong.net](https://www.videopong.net) clips
+- **plays** mp4 clips (GStreamer, hardware decoding), ISF generators, NDI sources, windows of
+  other programs (window capture) and [videopong.net](https://www.videopong.net) clips
 - **prepare, then go live**: tune every clip, generator and effect in a prepare lane before it
   reaches the output; the live mix always gets the GPU first
 - **shader editor** with live preview, error lines mapped back to the file, and an AI that writes

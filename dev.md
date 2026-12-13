@@ -201,6 +201,9 @@ src/
   isf.rs       ISF parser + GLSL wrapper (files on disk stay unchanged)
   video.rs     GStreamer playbin -> appsink RGBA; transport via rate seeks
   ndi.rs       NDI: libndi.so loaded once at runtime; sender, finder (discovery), receiver (one thread each)
+  capture.rs   window capture: the ScreenCast portal over D-Bus (gio: picker, restore token), then
+               pipewiresrc -> appsink RGBA on its own thread (gstreamer1.0-pipewire); not self-tested:
+               the desktop's picker needs a person (tested by hand on COSMIC)
   control.rs   control registry: addresses (/layer/2/mix, /slot/5/load, /slot/9/fx/1/param/2 ...)
                list / get / set / snapshot+changes; the base for MIDI, MCP (and OSC); unit tested
   mcp.rs       MCP server: streamable HTTP on 127.0.0.1 (tiny_http thread), JSON-RPC (initialize,

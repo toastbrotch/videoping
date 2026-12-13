@@ -186,6 +186,21 @@ pub fn range_slider(ui: &mut Ui, a: &mut AnimParam, min: f32, max: f32, integer:
 /// range start to the value in that color (a layer's mix in its layer color), `percent` shows the
 /// value as "72 %".
 pub fn range_slider_styled(ui: &mut Ui, a: &mut AnimParam, min: f32, max: f32, integer: bool, fill: Option<Color32>, percent: bool) -> egui::Response {
+    slider_impl(ui, a, min, max, integer, fill, percent, true)
+}
+
+/// A plain value slider in the same look: no range brackets (nothing to animate, e.g. a crop).
+pub fn value_slider(ui: &mut Ui, v: &mut f32, min: f32, max: f32, percent: bool) -> egui::Response {
+    let mut a = AnimParam::new(*v, min, max);
+    let r = slider_impl(ui, &mut a, min, max, false, None, percent, false);
+    if r.changed() {
+        *v = a.value.clamp(min.min(max), max.max(min));
+    }
+    r
+}
+
+#[allow(clippy::too_many_arguments)]
+fn slider_impl(ui: &mut Ui, a: &mut AnimParam, min: f32, max: f32, integer: bool, fill: Option<Color32>, percent: bool, brackets: bool) -> egui::Response {
     let (outer, mut resp) = ui.allocate_exact_size(vec2(ui.available_width().max(60.0), BAR_H), Sense::click_and_drag());
     let rect = outer.shrink2(vec2(2.0, 0.0));
     let span = (max - min).abs().max(1e-6);
@@ -199,7 +214,13 @@ pub fn range_slider_styled(ui: &mut Ui, a: &mut AnimParam, min: f32, max: f32, i
     }
     let (xs, xe) = (to_x(a.lo), to_x(a.hi));
     let b = Brackets::new(outer, xs, xe, resp.hover_pos());
-    let grab = track_grab(ui, &resp, &b, xs, xe);
+    let grab = if brackets {
+        track_grab(ui, &resp, &b, xs, xe)
+    } else if resp.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_down()) {
+        Some(Grab { what: 0, offset: 0.0 })
+    } else {
+        None
+    };
     if let (Some(g), Some(pp)) = (grab.or(if resp.clicked() { Some(Grab { what: 0, offset: 0.0 }) } else { None }), resp.interact_pointer_pos()) {
         let v = to_v(pp.x + g.offset);
         match g.what {
@@ -225,7 +246,9 @@ pub fn range_slider_styled(ui: &mut Ui, a: &mut AnimParam, min: f32, max: f32, i
     if let Some(c) = fill {
         p.rect_filled(Rect::from_min_max(pos2(xs, track.top()), pos2(vx.max(xs), track.bottom())), 0.0, c);
     }
-    b.paint(p);
+    if brackets {
+        b.paint(p);
+    }
     p.line_segment([pos2(vx, track.top()), pos2(vx, track.bottom())], Stroke::new(2.0, Color32::WHITE));
     let txt = if percent {
         format!("{:.0} %", a.value * 100.0)

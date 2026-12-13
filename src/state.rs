@@ -312,6 +312,18 @@ pub enum SourceKind {
     Generator { path: PathBuf, params: Vec<Param> },
     /// NDI input (live, no timeline)
     Ndi { source: String },
+    /// a window (or screen) of another program, through the desktop's screen-cast portal (live)
+    Capture {
+        /// the portal's restore token: the next start skips the picker where the desktop allows it
+        #[serde(default)]
+        token: String,
+        /// fill the output (cropping what sticks out) instead of fitting it in (black bars)
+        #[serde(default)]
+        fill: bool,
+        /// cut away at the edges, fractions of the window: left, top, right, bottom
+        #[serde(default)]
+        crop: [f32; 4],
+    },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
