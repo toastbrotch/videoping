@@ -176,7 +176,7 @@ header.site a[aria-current] { color:#e9e7ec; border-bottom-color:#8b4a87; }
 <main id="top">
 
 <h1><img class="logo" src="logo/videoping-v2-logo.png" width="1076" height="384" alt="videoping"><span class="muted" style="font-size:20px;font-weight:500">manual</span></h1>
-<p class="lead">videoping is a live VJ tool for Linux: clips, ISF generators and NDI sources are prepared
+<p class="lead">videoping is a live VJ tool for Linux: clips, ISF generators, NDI sources, cameras and windows of other programs are prepared
 in a grid, get effects, and are mixed live on 3 layers into one output, which goes to a screen, to NDI
 and to a recording. This manual explains how to play with it. Installation is in
 <a href="install.html">installation guide</a>.</p>
@@ -188,12 +188,14 @@ and to a recording. This manual explains how to play with it. Installation is in
 <!-- ================================================================== -->
 <h2 id="concept"><span class="n">1</span>Concept</h2>
 
-<p><b>Sources.</b> Three kinds of material can be played:</p>
+<p><b>Sources.</b> Five kinds of material can be played:</p>
 <table>
   <tr><th>badge</th><th>source</th><th>what it is</th></tr>
   <tr><td>▶</td><td>clip</td><td>a video file (mp4, mov, mkv, webm, …) with a timeline</td></tr>
   <tr><td>∿</td><td>generator</td><td>an ISF shader that makes images by itself</td></tr>
   <tr><td>NDI</td><td>NDI source</td><td>a live video stream from the network (another computer, a camera, another program)</td></tr>
+  <tr><td>◉</td><td>camera</td><td>a webcam or a USB / HDMI capture device (<a href="#cameras">cameras</a>)</td></tr>
+  <tr><td>▣</td><td>window capture</td><td>a window or screen of another program on this computer (<a href="#capture">window capture</a>)</td></tr>
 </table>
 
 <p><b>Instances.</b> Everything you put into the prepare grid becomes an <i>instance</i>: a source plus
@@ -346,7 +348,7 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
       A new size keeps every clip and its slot number; clips just fall onto other pages.
       Slots are counted top-down per column.
       <ul>
-        <li>badge top left: ▶ clip, ∿ generator, NDI; top right the layer it is live in (L1–L3)</li>
+        <li>badge top left: ▶ clip, ∿ generator, NDI, ◉ camera, ▣ window capture; top right the layer it is live in (L1–L3)</li>
         <li>border: layer color = live, white = selected, grey = idle</li>
         <li>small grey bars bottom left: resource meter (see <a href="#performance">Performance</a>)</li>
         <li><span class="b">×</span> bottom right (on hover) deletes the instance — not while it is live</li>
@@ -400,7 +402,7 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
 <h2 id="playing"><span class="n">3</span>Playing a set</h2>
 
 <p><b>Collect material.</b> Add your folders under <i>folders</i> in the finder. Drag clips,
-generators and NDI sources into the prepare grid, or double-click them. Arrange slots by dragging
+generators and inputs (NDI sources, cameras, windows) into the prepare grid, or double-click them. Arrange slots by dragging
 them.</p>
 
 <p><b>Prepare.</b> Click a slot: its detail opens in column 3. Set in / out points, speed, add
@@ -470,7 +472,7 @@ halve and double it. The bpm drives clips and parameters in bpm mode and all jum
 <h2 id="clips"><span class="n">4</span>Clips and parameters</h2>
 
 <h3>Clip transport</h3>
-<p>Clips (not generators or NDI sources) have a timeline:</p>
+<p>Clips (not generators or live inputs) have a timeline:</p>
 <ul>
   <li>Drag the <b>[</b> and <b>]</b> handles to set the in and out point (the part that plays). Click
     or drag elsewhere on the bar to jump.</li>

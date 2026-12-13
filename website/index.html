@@ -135,7 +135,7 @@ h3 { font-size: 20px; margin: 0 0 8px; }
 .alphabox li { margin: 6px 0; }
 
 /* what it plays + isf */
-.sources { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 36px; }
+.sources { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 36px; }
 .src { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
 .src .k { font-size: 12px; color: var(--muted); letter-spacing: 1.2px; text-transform: uppercase; }
 .src h3 { margin: 6px 0 8px; }
@@ -281,7 +281,7 @@ header.site a[aria-current] { color:#e9e7ec; border-bottom-color:#8b4a87; }
     <h1><em>Linux</em>. <em>Shaders</em>. <em>AI</em>.</h1>
     <p class="lead">videoping is a live VJ tool made for Linux. Every generator and every effect is an ISF
       shader — write them inside videoping with a live preview, or let the AI write them, fix them and
-      play the set with you while the show runs. Clips and NDI streams on three layers, any MIDI
+      play the set with you while the show runs. Clips, cameras, windows of other programs and NDI streams on three layers, any MIDI
       controller, projection mapping built in, and 27,000 clips from videopong.net one search away.</p>
     <div class="ctas">
       <a class="btn" href="#get">get videoping for Linux</a>
@@ -366,6 +366,12 @@ header.site a[aria-current] { color:#e9e7ec; border-bottom-color:#8b4a87; }
       <div class="src"><div class="glyph">⇄</div><div class="k">source</div><h3>NDI</h3>
         <p>Live video from other computers and programs on the network shows up in the finder by itself —
           use it like a clip. videoping sends its own output as NDI, too.</p></div>
+      <div class="src"><div class="glyph">◉</div><div class="k">source</div><h3>Cameras</h3>
+        <p>Webcams and USB / HDMI capture devices — a camera on stage, a second laptop. Plugged in, they show
+          up in the finder; the best mode is picked by itself.</p></div>
+      <div class="src"><div class="glyph">▣</div><div class="k">source</div><h3>Other programs</h3>
+        <p>Capture any window or screen — TiXL, Hydra in the browser, Blender — and mix it like a clip. It
+          keeps playing behind other windows.</p></div>
       <div class="src"><div class="glyph">⌕</div><div class="k">source</div><h3>videopong.net</h3>
         <p>27,000+ Creative Commons clips from the VJ community, searched and downloaded right in the
           finder.</p></div>
@@ -706,7 +712,8 @@ header.site a[aria-current] { color:#e9e7ec; border-bottom-color:#8b4a87; }
       <div><dt>shaders</dt><dd>ISF 2: multi-pass, persistent buffers, hot reload</dd></div>
       <div><dt>mixer</dt><dd>3 layers · up to 16 effects each · 16 output effects</dd></div>
       <div><dt>video</dt><dd>GStreamer with hardware decoding; any resolution, 25–60 fps</dd></div>
-      <div><dt>output</dt><dd>fullscreen on any screen · NDI out and in</dd></div>
+      <div><dt>inputs</dt><dd>NDI · cameras and HDMI capture (V4L2) · window capture (PipeWire)</dd></div>
+      <div><dt>output</dt><dd>fullscreen on any screen · NDI out</dd></div>
       <div><dt>recording</dt><dd>hardware H.264 (NVENC / VA-API), plays back in videoping</dd></div>
       <div><dt>control</dt><dd>MIDI (any class-compliant device) · MCP · built-in ai</dd></div>
       <div><dt>tempo</dt><dd>tap tempo, ½× / 2×, bpm-synced animation</dd></div>

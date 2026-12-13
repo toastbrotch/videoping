@@ -1297,4 +1297,7 @@ Ideas that are not built yet are collected in [ideas.md](ideas.md).
 - no alpha, HDCP sources black, the device's audio ignored
 - self-test VIDEOPING_SELFTEST_CAMERA=<device> (a real camera); tested with the laptop webcam: 1920x1080 MJPEG
   at 30 fps
+- on the website / in the manual (2026-12-13): the start page's sources are six cards in 3 columns (clips,
+  generators, NDI, cameras ◉, other programs ▣, videopong.net), the hero names cameras and windows, the specs
+  have an "inputs" row; the manual's source table and badge list have ◉ camera and ▣ window capture
 
