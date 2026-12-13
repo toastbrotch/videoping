@@ -26,6 +26,9 @@ favorite. Groovy, baby.*
   parameter encoders (before: the effect opened last, still available as `/sel/param/N`).
 - **Star an effect's mix:** the mix slider has a favorite star too and joins the row. A right click
   (or a knob's push) puts an effect's mix back to 100 %.
+- **Jumpcut without the bpm:** with bpm off, a jumpcut now jumps at its own rate, **jumps per
+  second** (½x / 2x change it); before, it always followed the beats. With bpm on it still jumps every
+  N beats.
 - **The manual's shader tables** are grouped by what the shaders do, A–Z within a group.
 
 ## 0.0.6

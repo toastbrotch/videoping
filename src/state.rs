@@ -134,6 +134,9 @@ impl LoopMode {
     }
 }
 
+/// The jump rate's range in free mode (jumps per second).
+pub const JUMP_HZ: (f32, f32) = (0.05, 30.0);
+
 /// Speed: free (multiplier / cycles per second) or bpm (beats per limited part / cycle).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Speed {
@@ -142,34 +145,51 @@ pub struct Speed {
     pub free: f32,
     /// bpm mode: beats per limited part / per cycle; also the jumpcut interval N
     pub beats: f32,
+    /// free mode, jumpcut: jumps per second (independent of the bpm)
+    #[serde(default = "jump_hz")]
+    pub jump_hz: f32,
+}
+
+fn jump_hz() -> f32 {
+    2.0
 }
 
 impl Speed {
     pub fn clip_default() -> Self {
-        Speed { bpm_mode: false, free: 1.0, beats: 4.0 }
+        Speed { bpm_mode: false, free: 1.0, beats: 4.0, jump_hz: jump_hz() }
     }
     pub fn param_default() -> Self {
-        Speed { bpm_mode: false, free: 0.25, beats: 4.0 }
+        Speed { bpm_mode: false, free: 0.25, beats: 4.0, jump_hz: jump_hz() }
     }
-    /// ½x button
-    pub fn half(&mut self) {
+    /// ½x button (`jumpcut`: in free mode it halves the jump rate)
+    pub fn half(&mut self, jumpcut: bool) {
         if self.bpm_mode {
             self.beats = (self.beats * 2.0).min(64.0);
+        } else if jumpcut {
+            self.jump_hz = (self.jump_hz * 0.5).max(JUMP_HZ.0);
         } else {
             self.free = (self.free * 0.5).max(0.01);
         }
     }
     /// 2x button
-    pub fn double(&mut self) {
+    pub fn double(&mut self, jumpcut: bool) {
         if self.bpm_mode {
             self.beats = (self.beats * 0.5).max(0.25);
+        } else if jumpcut {
+            self.jump_hz = (self.jump_hz * 2.0).min(JUMP_HZ.1);
         } else {
             self.free = (self.free * 2.0).min(16.0);
         }
     }
     /// jumpcut interval in beats
-    pub fn jump_beats(&self) -> f32 {
-        self.beats.max(0.25)
+    /// (bpm mode: N beats; free mode: 1 / jump_hz seconds, as beats at this bpm, so the beat clock
+    /// still drives it)
+    pub fn jump_beats(&self, bpm: f32) -> f32 {
+        if self.bpm_mode {
+            self.beats.max(0.25)
+        } else {
+            bpm.max(1.0) / 60.0 / self.jump_hz.clamp(JUMP_HZ.0, JUMP_HZ.1)
+        }
     }
 }
 
@@ -1015,12 +1035,19 @@ mod tests {
     #[test]
     fn speed_half_double() {
         let mut sp = Speed::clip_default();
-        sp.double();
+        sp.double(false);
         assert_eq!(sp.free, 2.0);
+        // free jumpcut: ½x / 2x change the jumps per second, not the playback rate
+        sp.double(true);
+        assert_eq!((sp.free, sp.jump_hz), (2.0, 4.0));
+        // 4 jumps/s at 120 bpm (2 beats/s) = every half beat; the bpm does not change the rate in seconds
+        assert_eq!(sp.jump_beats(120.0), 0.5);
+        assert_eq!(sp.jump_beats(60.0), 0.25);
         sp.bpm_mode = true;
-        sp.double(); // 2x in bpm mode = half the beats
+        assert_eq!(sp.jump_beats(120.0), 4.0, "bpm mode: every N beats");
+        sp.double(true); // 2x in bpm mode = half the beats
         assert_eq!(sp.beats, 2.0);
-        sp.half();
+        sp.half(false);
         assert_eq!(sp.beats, 4.0);
     }
 

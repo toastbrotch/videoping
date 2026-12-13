@@ -598,7 +598,7 @@ impl Renderer {
             tick_params(&mut fx.params, fc);
             // the effect's mix animation moves on (like parameters); the effect mix uses its value
             let a = fx.mix_anim();
-            let jump = a.mode == crate::state::PlayMode::Jumpcut && fc.jump(a.speed.jump_beats());
+            let jump = a.mode == crate::state::PlayMode::Jumpcut && fc.jump(a.speed.jump_beats(fc.bpm));
             a.tick(fc.dt, fc.bpm, jump, fc.rng);
             let v = a.value.clamp(0.0, 1.0);
             fx.mix.amount = v;
@@ -676,7 +676,7 @@ impl Renderer {
                     if let Some(pos) = self.pending_scrub.iter().rev().find(|s| s.0 == id).map(|s| s.1) {
                         p.scrub(pos);
                     }
-                    p.update(transport, fc.bpm, fc.jump(transport.speed.jump_beats()), fc.rng);
+                    p.update(transport, fc.bpm, fc.jump(transport.speed.jump_beats(fc.bpm)), fc.rng);
                     if let Some(e) = p.error.take() {
                         g.player_error = Some(e);
                     }
@@ -852,7 +852,7 @@ impl Renderer {
         // the master brightness animation moves on (like a parameter)
         {
             let a = s.master.brightness_anim();
-            let jump = a.mode == crate::state::PlayMode::Jumpcut && fc.jump(a.speed.jump_beats());
+            let jump = a.mode == crate::state::PlayMode::Jumpcut && fc.jump(a.speed.jump_beats(fc.bpm));
             a.tick(fc.dt, fc.bpm, jump, fc.rng);
             let v = a.value.clamp(0.0, 1.0);
             s.master.brightness = v;
@@ -860,7 +860,7 @@ impl Renderer {
         // the layers' mix animations move on (like parameters); the mix uses their value
         for layer in s.layers.iter_mut() {
             let a = layer.mix_anim();
-            let jump = a.mode == crate::state::PlayMode::Jumpcut && fc.jump(a.speed.jump_beats());
+            let jump = a.mode == crate::state::PlayMode::Jumpcut && fc.jump(a.speed.jump_beats(fc.bpm));
             a.tick(fc.dt, fc.bpm, jump, fc.rng);
             let v = a.value.clamp(0.0, 1.0);
             layer.mix.amount = v;
@@ -1189,7 +1189,7 @@ pub fn tick_params(params: &mut [Param], fc: &mut FrameCtx) {
     for p in params {
         if let ParamValue::Anim(chs) = &mut p.value {
             for a in chs {
-                let jump = a.mode == crate::state::PlayMode::Jumpcut && fc.jump(a.speed.jump_beats());
+                let jump = a.mode == crate::state::PlayMode::Jumpcut && fc.jump(a.speed.jump_beats(fc.bpm));
                 a.tick(fc.dt, fc.bpm, jump, fc.rng);
             }
         }

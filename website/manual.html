@@ -466,7 +466,7 @@ effects — all before anything is live. The preview shows the result.</p>
 
 <p><b>Tempo.</b> Tap <span class="b">TAP</span> on the beat a few times; the dots show the beat. The
 slider sets the bpm by hand (whole bpm only), <span class="b">½x</span> <span class="b">2x</span>
-halve and double it. The bpm drives clips and parameters in bpm mode and all jumpcuts.</p>
+halve and double it. The bpm drives clips and parameters in bpm mode, and jumpcuts in bpm mode.</p>
 
 <!-- ================================================================== -->
 <h2 id="clips"><span class="n">4</span>Clips and parameters</h2>
@@ -477,13 +477,16 @@ halve and double it. The bpm drives clips and parameters in bpm mode and all jum
   <li>Drag the <b>[</b> and <b>]</b> handles to set the in and out point (the part that plays). Click
     or drag elsewhere on the bar to jump.</li>
   <li>Play mode: <span class="b on">▶</span> forward, <span class="b">◀</span> backward,
-    <span class="b">↯</span> jumpcut (jumps to a random position between the handles every N beats),
+    <span class="b">↯</span> jumpcut (jumps to a random position between the handles: every N beats with
+    <span class="b">bpm</span>, else so many times per second),
     <span class="b">⏸</span> pause.</li>
   <li><span class="b on">loop</span> <span class="b">once</span> <span class="b">bounce</span>: once
     stops at the end; switching to loop then starts it again, switching to bounce plays it back.</li>
   <li>Speed, two modes:
     <ul>
-      <li>free: a speed factor (1.00x = normal; drag the number)</li>
+      <li>free: a speed factor (1.00x = normal; drag the number). In jumpcut a second number appears:
+        <b>jumps/s</b>, how often it jumps, independent of the bpm (0.05–30; ½x / 2x change it); the
+        speed factor is how fast it plays between the jumps.</li>
       <li><span class="b">bpm</span>: how many beats the part between the handles lasts (e.g. 8 beats
         at 120 bpm = 4 s, whatever the length of the clip). In bpm mode the same number also sets the
         jumpcut interval.</li>
@@ -501,7 +504,7 @@ change the same settings.</p>
     it. The <b>[ ]</b> handles set a range for the animation.</li>
   <li>The row below <b>animates</b> the value inside that range, with the same buttons as a clip:
     forward, backward, jumpcut, pause; loop / once / bounce; free speed (per second) or bpm (beats
-    per cycle); ½x / 2x.</li>
+    per cycle); ½x / 2x. A jumpcut without bpm jumps so many times per second (<b>jumps/s</b>).</li>
   <li>On / off parameters are checkboxes, colors a color button, and a choice (Style, Form, Pattern …) is a
     row of buttons: one click to any option, the active one in plum.</li>
   <li><b>Right click</b> on a parameter (its name or its control) resets it to the shader's default:

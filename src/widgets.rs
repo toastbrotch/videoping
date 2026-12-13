@@ -286,24 +286,32 @@ pub fn transport_row(ui: &mut Ui, mode: &mut PlayMode, loop_mode: &mut LoopMode,
             }
         }
         ui.add_space(GROUP_GAP);
-        speed_widget(ui, speed, free_label);
+        speed_widget(ui, speed, free_label, *mode == PlayMode::Jumpcut);
     });
 }
 
-pub fn speed_widget(ui: &mut Ui, speed: &mut Speed, free_label: &str) {
-    if choice(ui, speed.bpm_mode, "bpm").on_hover_text("speed follows the global bpm (beats per part / cycle; also jumpcut interval)").clicked() {
+/// `jumpcut`: the play mode is jumpcut; without bpm it then sets the jumps per second (a clip
+/// keeps its playback rate too: it plays between the jumps; "x" is a clip's free label).
+pub fn speed_widget(ui: &mut Ui, speed: &mut Speed, free_label: &str, jumpcut: bool) {
+    if choice(ui, speed.bpm_mode, "bpm").on_hover_text("speed follows the global bpm (beats per part / cycle; also the jumpcut interval)\noff: free, and a jumpcut jumps so many times per second").clicked() {
         speed.bpm_mode = !speed.bpm_mode;
     }
     if speed.bpm_mode {
         ui.add(egui::DragValue::new(&mut speed.beats).range(0.25..=64.0).speed(0.05).suffix(" beats"));
+    } else if jumpcut {
+        if free_label == "x" {
+            ui.add(egui::DragValue::new(&mut speed.free).range(0.01..=16.0).speed(0.01).suffix(free_label)).on_hover_text("playback rate between the jumps");
+        }
+        ui.add(egui::DragValue::new(&mut speed.jump_hz).range(crate::state::JUMP_HZ.0..=crate::state::JUMP_HZ.1).speed(0.02).max_decimals(2).suffix(" jumps/s"))
+            .on_hover_text("how often it jumps, independent of the bpm");
     } else {
         ui.add(egui::DragValue::new(&mut speed.free).range(0.01..=16.0).speed(0.01).suffix(free_label));
     }
     if btn(ui, "½x").clicked() {
-        speed.half();
+        speed.half(jumpcut);
     }
     if btn(ui, "2x").clicked() {
-        speed.double();
+        speed.double(jumpcut);
     }
 }
 

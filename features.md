@@ -1330,3 +1330,13 @@ Ideas that are not built yet are collected in [ideas.md](ideas.md).
   stays as an address for "the effect opened last"); the MIDI self-test stars the clip effect's brightness in
   memory only (Favorites::selftest_set) and checks /fav/1 and its ring
 
+## jumpcut independent of the bpm (2026-12-13)
+- the user: a way to set how often a jumpcut jumps without the bpm; before, a jumpcut always jumped every N beats
+  (Speed.beats), also with bpm off
+- decided: with bpm on, every N beats as before; with bpm off, a rate of its own: Speed.jump_hz, jumps per second
+  (0.05–30, default 2, saved; older sessions get 2); in jumpcut + free the transport row shows "jumps/s" (a clip
+  also keeps its playback rate: it plays between the jumps; a parameter's cycles/s mean nothing in jumpcut and
+  are hidden); ½x / 2x change the jump rate then
+- timing: Speed::jump_beats(bpm) turns the rate into beats at the current bpm, so the instance's beat clock still
+  fires the jump (FrameCtx::jump); the rate in seconds does not change with the bpm
+
