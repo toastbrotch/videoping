@@ -108,7 +108,8 @@ Useful env vars:
 | `VIDEOPING_SELFTEST_EDIT=<.fs>` | open it in the shader editor (with `VIDEOPING_SELFTEST_TAB=shader` for the screenshot); at 1.5 s an error is typed in, at 2.5 s the mapped error line is printed (and that the file on disk is unchanged), then fixed. With `VIDEOPING_SELFTEST_AI=<url>` the editor's ai runs against a mock instead (`scripts/ai-mock-shader.py <port> <log>`: get_shader, a broken set_shader, a fixed one + look) |
 | `VIDEOPING_SELFTEST_DOC=<effect .fs>` | that effect first on the clip (slot 9), its documentation window ("?") open (screenshot of the shader docs) |
 | `VIDEOPING_SELFTEST_SHADERS=<folder>` | compile every `.fs` in that folder on the GPU, print ok (with the compile time) / FAIL per file, quit |
-| `VIDEOPING_SELFTEST_FINDER_CAT=effects\|generators` | that finder category open instead of clips (screenshot of the shaders with their footprint) |
+| `VIDEOPING_SELFTEST_FINDER_CAT=effects\|generators\|inputs` | that finder category open instead of clips (screenshot of the shaders with their footprint) |
+| `VIDEOPING_SELFTEST_CAMERA=<device>` | that camera (e.g. /dev/video0) into slot 17 at 9 s; at 14 s the device list (modes, best mode) and its status (size @ fps or the error) are printed. Uses a real camera: its light goes on |
 | `VIDEOPING_SELFTEST_GRID=<cols>x<rows>` | the prepare grid size for the self-test (default 4x8; the user's config is never read for it) |
 | `VIDEOPING_SELFTEST_FOOTPRINT=<dir>[:<dir>]` | every `.fs` there for 3 s, as the resource meter sees it: a generator live in L1, an effect alone on the clip in L2; prints its GPU ms, % of a 60 fps frame and the meter's step (= its `FOOTPRINT`), then quits. Run on an integrated laptop GPU (the reference), with `VIDEOPING_SELFTEST_STAY` ≥ 2 + 3 × the number of shaders |
 | `VIDEOPING_SELFTEST_SAVEAS=1` | the clip effect is a copy of pixelate in the self-test folder; it gets an animated size (20..60 bounce), shape 1 and an Add mix at 70 %; real click on "save as…", Enter; prints the copy's DEFAULTs and VIDEOPING data, that the effect uses the copy, and the copy added again (same animation and mix, compiles); use `VIDEOPING_SELFTEST_STAY=9`; `=hold` keeps the dialog open until 6 s (in the screenshot) |
@@ -201,6 +202,9 @@ src/
   isf.rs       ISF parser + GLSL wrapper (files on disk stay unchanged)
   video.rs     GStreamer playbin -> appsink RGBA; transport via rate seeks
   ndi.rs       NDI: libndi.so loaded once at runtime; sender, finder (discovery), receiver (one thread each)
+  camera.rs    cameras / capture devices (V4L2): GStreamer device monitor (list, hotplug), modes from the
+               caps (auto: most pixels at >= 25 fps), v4l2src -> decodebin -> appsink RGBA; the renderer
+               opens each device once and shares it, closes it 1 s after nothing shows it
   capture.rs   window capture: the ScreenCast portal over D-Bus (gio: picker, restore token), then
                pipewiresrc -> appsink RGBA on its own thread (gstreamer1.0-pipewire); not self-tested:
                the desktop's picker needs a person (tested by hand on COSMIC)

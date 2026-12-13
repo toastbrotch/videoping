@@ -102,7 +102,7 @@ finder finds these:
   - an NDI instance has no clip interface; the detail shows its status: resolution @ fps, or "no signal" (normal grey text, no color: colors are reserved for the layer color-code)
   - effects work on it like on any clip; it is received only while it is live / selected (stops 10 s later)
 - inputs (the category, 2026-12-13; was "NDI sources"): everything live from outside, in groups: windows,
-  NDI (later cameras); a saved "NDI sources" opens as "inputs"
+  cameras, NDI; a saved "NDI sources" opens as "inputs"
 - window capture (decided + built 2026-12-13; see "window capture" below)
 - overview with many files (decided + built 2026-11-22):
   - accordion: the category headers (clips · generators · effects · inputs · videopong.net) always stay visible, each with its number of files; one category is open and fills the rest of the column with its own scroll; a click on another header switches, every category keeps its scroll position; a click on the open header closes it (all closed = only the headers; a search opens a category with hits again)
@@ -1276,4 +1276,25 @@ Ideas that are not built yet are collected in [ideas.md](ideas.md).
 - no alpha (a window is opaque): layer with luma key; the .deb recommends gstreamer1.0-pipewire; without it the
   detail says to install it; MCP cannot start a capture (the picker needs a person)
 - not self-tested (the picker needs a person); the rest of the app's tests unchanged
+
+## cameras and capture devices (2026-12-13)
+- the user: cameras next; USB HDMI capture devices are the same thing (UVC: Linux lists them as video devices
+  like webcams), also phones as webcams and virtual cameras (v4l2loopback, OBS)
+- finder: inputs → cameras lists the V4L2 devices by name (GStreamer device monitor, refreshed every second:
+  plugging shows up); a device with only grey modes (a laptop's infrared camera) gets "· grey"; click = preview,
+  double-click / drag = into a slot (like NDI); hover: device path and best mode
+- modes from the device's caps (fixed sizes, frame rate lists); new instances get the best one: the most pixels
+  at >= 25 fps (else the most pixels), then the higher rate, then raw before MJPEG (cheap HDMI dongles: 1080p
+  smooth only as MJPEG); v4l2src -> caps -> decodebin -> RGBA appsink
+- prepare detail: "camera" + name, size @ fps or the error ("not connected", "in use by another program?"),
+  mode (dropdown: best + every mode), fit / fill and crop (shared with window capture: frame_controls)
+- a device can be opened by one program at a time: the renderer opens each device once (Renderer::cameras) and
+  every instance and the preview share its frames (each keeps its own last seen frame); a mode change sets it on
+  every instance of that device; closed 1 s after nothing rendered it (not live, not selected, no preview: the
+  user wanted the webcam light off; first 10 s, too long); a failed open is retried every 3 s (plugged in again)
+- the device is stored by path (/dev/videoN) and name; a replugged device that gets another path has to be
+  added again (not matched by name yet)
+- no alpha, HDCP sources black, the device's audio ignored
+- self-test VIDEOPING_SELFTEST_CAMERA=<device> (a real camera); tested with the laptop webcam: 1920x1080 MJPEG
+  at 30 fps
 

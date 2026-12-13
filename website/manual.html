@@ -274,7 +274,7 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
       <span class="b">×</span>. A new session starts with your Videos folder and the shader pack (and the
       folder you started videoping in, unless that is your home folder).</li>
     <li>Five categories: <b>clips</b>, <b>generators</b>, <b>effects</b>, <b>inputs</b>
-      (<a href="#capture">windows of other programs</a> and NDI sources found automatically on the network) and <b>videopong.net</b> (below). Their headers always stay visible, with the number of
+      (<a href="#capture">windows of other programs</a>, <a href="#cameras">cameras and capture devices</a> and NDI sources found automatically on the network) and <b>videopong.net</b> (below). Their headers always stay visible, with the number of
       files; one is open at a time and scrolls on its own. Click another header to switch: each keeps
       its scroll position, so from deep in the clips the effects are one click away. Click the open
       header to close it. Whether a shader
@@ -307,6 +307,17 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
       window has no transparency: render on black and layer it with luma key. The session remembers the
       pick, so after a restart the window comes back without the picker where the desktop allows it.
       Needs <code>gstreamer1.0-pipewire</code>.</li>
+    <li id="cameras"><b>Cameras</b> (<b>inputs → cameras</b>): webcams, USB / HDMI capture devices
+      (a second laptop, a camera on stage), a phone used as a webcam, virtual cameras: everything Linux
+      lists as a video device. Plugged in while videoping runs, it shows up within a second. <b>Click</b> =
+      preview, <b>double-click</b> = into the first free slot, <b>drag</b> onto a slot. videoping picks the
+      best <b>mode</b> by itself (the most pixels at 25 fps or more: cheap HDMI dongles manage 1080p
+      smoothly only as MJPEG); the prepare detail lets you choose another, plus <b>fit / fill</b> and
+      <b>crop</b> as for window capture. A device is opened once and shared by the preview and every slot
+      that uses it; it closes a second after nothing shows it (its light goes off, other programs can use
+      it). Unplugged, the slot says "not connected" and the picture comes back when it is plugged in again.
+      A laptop's infrared camera (for face login) is listed with "· grey". Protected sources (HDCP) arrive
+      black.</li>
     <li><b>Favorites</b>: hover over a file and click the <b>☆</b> on its left: it is pinned under
       <b>★ favorites</b> on top of its category. Click ★ again to remove it. Favorites are saved with
       the session and stay with "new".</li>

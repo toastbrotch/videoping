@@ -343,6 +343,7 @@ fn kind_name(k: &FileKind) -> &'static str {
         FileKind::Generator => "generator",
         FileKind::Effect => "effect",
         FileKind::Ndi => "ndi",
+        FileKind::Camera => "camera",
         FileKind::Videopong => "videopong",
     }
 }
@@ -353,6 +354,7 @@ fn source_text(s: &SourceKind) -> &'static str {
         SourceKind::Generator { .. } => "generator",
         SourceKind::Ndi { .. } => "NDI",
         SourceKind::Capture { .. } => "window capture",
+        SourceKind::Camera { .. } => "camera",
     }
 }
 

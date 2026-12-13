@@ -189,13 +189,14 @@ visuals:
 - video in:
   - NDI: built (TiXL, OBS with DistroAV, Godot, openFrameworks, other machines)
   - window capture: built (2026-12-13, inputs → windows; features.md "window capture")
-  - cameras and capture cards (V4L2, GStreamer v4l2src): webcams, HDMI capture cards, v4l2loopback
+  - cameras and capture devices: built (2026-12-13, inputs → cameras); open: a replugged device under another
+    /dev path matched by its name, Blackmagic DeckLink (own SDK, not V4L2)
   - GPU frame sharing: the lightest, needs each tool's support (section "GPU frame sharing")
 - one tempo: Ableton Link (TiXL, Hydra, Bitwig, Ableton, Pure Data, SuperCollider ... speak it; beat and phase
   shared on the network, nothing to set up); fallback MIDI clock / OSC where a tool has no Link (TiXL on Linux)
 - control: MIDI built; OSC "not for now" (features.md, control) would come back here: the common language of
   livecoding tools, Pure Data and TiXL; the control registry carries it
-- order: 1 window capture (built), 2 cameras / capture cards, 3 Ableton Link for the bpm, 4 OSC when a tool
+- order: 1 window capture (built), 2 cameras / capture cards (built), 3 Ableton Link for the bpm, 4 OSC when a tool
   in the suite needs it
 - the website story: "videoping, the last stage for your Linux tools"
 

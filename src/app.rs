@@ -117,6 +117,8 @@ pub struct App {
     /// "a window or screen…": the capture while the desktop's picker is open, and the slot it was
     /// dropped on (None = the first free slot)
     capture_pick: Option<(crate::capture::Capture, Option<usize>)>,
+    /// cameras and capture devices (started when the finder's inputs are first shown)
+    cam_mon: Option<crate::camera::Monitor>,
     finder_new_root: String,
     /// videopong.net in the finder: search, thumbnails, downloads
     vp: crate::videopong::Videopong,
@@ -446,6 +448,7 @@ impl App {
             finder_search: std::env::var("VIDEOPING_SELFTEST_FINDER").ok().filter(|_| std::env::var_os("VIDEOPING_SELFTEST").is_some()).unwrap_or_default(),
             finder_sel: None,
             capture_pick: None,
+            cam_mon: None,
             finder_new_root: String::new(),
             vp: Default::default(),
             vp_tex: HashMap::new(),
@@ -569,10 +572,22 @@ impl App {
                 SourceKind::Generator { path: path.to_path_buf(), params: isf::default_params(&info) }
             }
             FileKind::Ndi => SourceKind::Ndi { source: path.to_string_lossy().to_string() },
+            FileKind::Camera => {
+                let device = path.to_string_lossy().to_string();
+                let dev = self.cam_mon.get_or_insert_with(crate::camera::Monitor::new).devices().iter().find(|d| d.path == device).cloned();
+                SourceKind::Camera {
+                    name: dev.as_ref().map(|d| d.name.clone()).unwrap_or_else(|| device.clone()),
+                    mode: dev.as_ref().and_then(|d| crate::camera::auto_mode(&d.modes)),
+                    device,
+                    fill: false,
+                    crop: [0.0; 4],
+                }
+            }
             FileKind::Effect | FileKind::Videopong => return None,
         };
-        let name = match kind {
-            FileKind::Ndi => path.to_string_lossy().to_string(),
+        let name = match (&source, kind) {
+            (SourceKind::Camera { name, .. }, _) => name.clone(),
+            (_, FileKind::Ndi) => path.to_string_lossy().to_string(),
             // videopong downloads: "<title> [<id>].mp4" -> the title
             _ if path.parent() == Some(crate::videopong::clip_dir().as_path()) => {
                 let n = isf::display_name(path);
@@ -1031,6 +1046,7 @@ impl App {
                     r.render_instance(gl, pv, &mut fc);
                 }
             }
+            r.close_unused_cameras();
             crate::gfx::reset_state(gl);
         }
 
@@ -1551,9 +1567,10 @@ impl App {
         let search = self.finder_search.trim().to_lowercase();
         let hit = |name: &str| search.is_empty() || name.to_lowercase().contains(&search);
         let ndi: Vec<String> = self.ndi_finder.as_ref().map(|f| f.sources()).unwrap_or_default();
+        let cams: Vec<String> = self.cam_mon.as_mut().map(|m| m.devices().iter().map(|d| d.name.clone()).collect()).unwrap_or_default();
         let count = |k: &FileKind| -> usize {
             match k {
-                FileKind::Ndi => ndi.iter().filter(|n| hit(n)).count(),
+                FileKind::Ndi => ndi.iter().filter(|n| hit(n)).count() + cams.iter().filter(|c| hit(c)).count(),
                 // its own search (network): the results so far
                 FileKind::Videopong => self.vp.results.len(),
                 k => self.finder.iter().filter(|e| &e.kind == k && hit(&e.name)).count(),
@@ -1926,6 +1943,31 @@ impl App {
             }
         });
         ui.add_space(4.0);
+        // cameras and capture devices: like NDI sources (click = preview, double-click / drag = slot)
+        group(ui, "cameras");
+        let cams: Vec<crate::camera::Device> = self.cam_mon.get_or_insert_with(crate::camera::Monitor::new).devices().to_vec();
+        ui.indent("in_cam", |ui| {
+            if cams.is_empty() {
+                ui.label(egui::RichText::new("none connected (webcams, USB / HDMI capture devices)").weak());
+            }
+            for d in cams.iter().filter(|d| search.is_empty() || d.name.to_lowercase().contains(search)) {
+                let path = PathBuf::from(&d.path);
+                let selected = self.finder_sel.as_ref().is_some_and(|s| s.0 == path);
+                let label = if d.is_gray() { format!("{} · grey", d.name) } else { d.name.clone() };
+                let best = crate::camera::auto_mode(&d.modes).map(|m| m.label()).unwrap_or_default();
+                let r = ui
+                    .add(egui::Button::selectable(selected, label))
+                    .interact(Sense::click_and_drag())
+                    .on_hover_text(format!("{}\n{best}\n\nclick = preview, double-click = into the grid, drag = onto a slot", d.path));
+                r.dnd_set_drag_payload(Drag::File(path.clone(), FileKind::Camera));
+                if r.double_clicked() {
+                    *action = Some((path, FileKind::Camera, true));
+                } else if r.clicked() {
+                    *action = Some((path, FileKind::Camera, false));
+                }
+            }
+        });
+        ui.add_space(4.0);
         group(ui, "NDI");
         ui.indent("in_ndi", |ui| self.finder_ndi_list(ui, sources, search, action));
     }
@@ -2257,6 +2299,17 @@ impl App {
         let ndi_status = self.r.as_ref().and_then(|r| r.ndi_status.get(&id).copied());
         let cap_status = self.r.as_ref().and_then(|r| r.capture_status.get(&id).cloned());
         let mut repick = false;
+        let cam_status = self.r.as_ref().and_then(|r| r.camera_status.get(&id).cloned());
+        // the camera's modes (from the device list) and a mode picked in the detail
+        let cam_dev = self.s.find(id).and_then(|i| match &i.source {
+            SourceKind::Camera { device, .. } => Some(device.clone()),
+            _ => None,
+        });
+        let cam_modes: Vec<crate::camera::Mode> = match &cam_dev {
+            Some(d) => self.cam_mon.get_or_insert_with(crate::camera::Monitor::new).devices().iter().find(|x| x.path == *d).map(|x| x.modes.clone()).unwrap_or_default(),
+            None => vec![],
+        };
+        let mut cam_mode_set: Option<(String, crate::camera::Mode)> = None;
         let mut scrub = None;
         let mut open_doc: Option<PathBuf> = None;
         let mut fav_toggle: Option<(PathBuf, String, Vec<String>)> = None;
@@ -2287,6 +2340,36 @@ impl App {
                         }
                     }
                 }
+                SourceKind::Camera { device, name, mode, fill, crop } => {
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new("camera").strong());
+                        ui.label(name.as_str()).on_hover_text(device.as_str());
+                    });
+                    match &cam_status {
+                        Some(Ok(Some((w, h, fps)))) => ui.label(format!("{w}x{h} @ {fps:.0} fps")),
+                        Some(Ok(None)) => ui.label("no picture yet (no signal?)"),
+                        Some(Err(e)) if !e.is_empty() => ui.colored_label(Color32::RED, e),
+                        _ => ui.label("starts when it is shown"),
+                    };
+                    if !cam_modes.is_empty() {
+                        widgets::config_row(ui, "mode", |ui| {
+                            let cur = mode.as_ref().map(|m| m.label()).unwrap_or_else(|| "as the device starts".into());
+                            egui::ComboBox::from_id_salt(("cam_mode", id)).selected_text(cur).width(ui.available_width()).show_ui(ui, |ui| {
+                                if let Some(a) = crate::camera::auto_mode(&cam_modes) {
+                                    if ui.selectable_label(false, format!("best: {}", a.label())).clicked() {
+                                        cam_mode_set = Some((device.clone(), a));
+                                    }
+                                }
+                                for m in &cam_modes {
+                                    if ui.selectable_label(mode.as_ref() == Some(m), m.label()).clicked() {
+                                        cam_mode_set = Some((device.clone(), m.clone()));
+                                    }
+                                }
+                            });
+                        });
+                    }
+                    frame_controls(ui, fill, crop);
+                }
                 SourceKind::Capture { fill, crop, .. } => {
                     use crate::capture::State;
                     ui.horizontal(|ui| {
@@ -2303,25 +2386,7 @@ impl App {
                         Some((State::Failed(e), _)) => ui.colored_label(Color32::RED, e),
                         None => ui.label("starts when it is shown"),
                     };
-                    widgets::config_row(ui, "size", |ui| {
-                        if let Some(v) = widgets::choice_row(
-                            ui,
-                            fill,
-                            &[
-                                (false, "fit".into(), "all of the window, black bars where the shapes differ".into()),
-                                (true, "fill".into(), "the whole output, what sticks out is cut".into()),
-                            ],
-                        ) {
-                            *fill = v;
-                        }
-                    });
-                    for (i, side) in ["left", "top", "right", "bottom"].iter().enumerate() {
-                        // the parameters' slider look, without range brackets (a crop is not animated)
-                        widgets::config_row(ui, &format!("crop {side}"), |ui| {
-                            widgets::value_slider(ui, &mut crop[i], 0.0, 0.45, true)
-                                .on_hover_text("cut away this edge of the window (browser bars, title bars, a tool's own controls)");
-                        });
-                    }
+                    frame_controls(ui, fill, crop);
                 }
                 SourceKind::Generator { path, params } => {
                     if let Some(err) = r_ref.and_then(|r| r.shader_error(path)) {
@@ -2347,6 +2412,16 @@ impl App {
                         if let Some(name) = params_ui(ui, info, params, doc.as_deref(), Some(&favs), ("gen", id)) {
                             fav_toggle = Some((path.clone(), name, input_names(info)));
                         }
+                    }
+                }
+            }
+        }
+        // one device runs in one mode: every instance of it gets the new one
+        if let Some((dev, m)) = cam_mode_set {
+            for inst in self.s.slots.iter_mut().flatten() {
+                if let SourceKind::Camera { device, mode, .. } = &mut inst.source {
+                    if *device == dev {
+                        *mode = Some(m.clone());
                     }
                 }
             }
@@ -3484,6 +3559,28 @@ fn doc_buttons(ui: &mut Ui, d: &crate::shader_doc::Doc) -> bool {
     clicked
 }
 
+/// Fit / fill and crop of a live picture (window capture, camera).
+fn frame_controls(ui: &mut Ui, fill: &mut bool, crop: &mut [f32; 4]) {
+    widgets::config_row(ui, "size", |ui| {
+        if let Some(v) = widgets::choice_row(
+            ui,
+            fill,
+            &[
+                (false, "fit".into(), "all of the picture, black bars where the shapes differ".into()),
+                (true, "fill".into(), "the whole output, what sticks out is cut".into()),
+            ],
+        ) {
+            *fill = v;
+        }
+    });
+    for (i, side) in ["left", "top", "right", "bottom"].iter().enumerate() {
+        // the parameters' slider look, without range brackets (a crop is not animated)
+        widgets::config_row(ui, &format!("crop {side}"), |ui| {
+            widgets::value_slider(ui, &mut crop[i], 0.0, 0.45, true).on_hover_text("cut away this edge (browser bars, title bars, a tool's own controls, black borders)");
+        });
+    }
+}
+
 /// Type badge of a prepare slot.
 fn source_badge(src: &SourceKind) -> &'static str {
     match src {
@@ -3491,6 +3588,7 @@ fn source_badge(src: &SourceKind) -> &'static str {
         SourceKind::Generator { .. } => "∿",
         SourceKind::Ndi { .. } => "NDI",
         SourceKind::Capture { .. } => "▣",
+        SourceKind::Camera { .. } => "◉",
     }
 }
 
@@ -5014,6 +5112,27 @@ impl App {
             } else if secs > 5.5 && STEP.load(Ordering::Relaxed) == 3 {
                 STEP.store(2, Ordering::Relaxed);
                 eprintln!("selftest ai: brightness = {:.2} (expected 0.50); chat: {}", self.s.master.brightness, self.ai_selftest_summary(ai_tab::Which::Live));
+            }
+        }
+        // VIDEOPING_SELFTEST_CAMERA=<device>: that camera into slot 17 (selected) at 9 s (after the click
+        // script's "new"), its device list and status printed at 14 s
+        if let Ok(dev) = std::env::var("VIDEOPING_SELFTEST_CAMERA") {
+            use std::sync::atomic::{AtomicU8, Ordering};
+            static CAM: AtomicU8 = AtomicU8::new(0);
+            if secs > 9.0 && CAM.load(Ordering::Relaxed) == 0 {
+                CAM.store(1, Ordering::Relaxed);
+                for d in self.cam_mon.get_or_insert_with(crate::camera::Monitor::new).devices() {
+                    eprintln!("selftest camera: device {} {:?}, {} modes, best {:?}", d.path, d.name, d.modes.len(), crate::camera::auto_mode(&d.modes).map(|m| m.label()));
+                }
+                if let Some(inst) = self.new_instance_from_file(Path::new(&dev), &FileKind::Camera) {
+                    self.s.selected_instance = Some(inst.id);
+                    self.s.slots[16] = Some(inst);
+                }
+            }
+            if secs > 14.0 && CAM.load(Ordering::Relaxed) == 1 {
+                CAM.store(2, Ordering::Relaxed);
+                let id = self.s.slots[16].as_ref().map(|i| i.id).unwrap_or(0);
+                eprintln!("selftest camera: status {:?}", self.r.as_ref().and_then(|r| r.camera_status.get(&id).cloned()));
             }
         }
         // NDI input test: receive our own NDI output as soon as it is discovered

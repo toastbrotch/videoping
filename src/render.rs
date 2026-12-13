@@ -113,6 +113,8 @@ struct InstGpu {
     ndi_recv: Option<NdiReceiver>,
     /// window capture (kept while the instance exists: restarting it could bring up the picker)
     capture: Option<crate::capture::Capture>,
+    /// the last frame taken from its camera (cameras are shared: Renderer::cameras)
+    cam_seen: u64,
     player_error: Option<String>,
     upload: UploadTex,
     src: Target,
@@ -134,6 +136,7 @@ impl InstGpu {
             player: None,
             ndi_recv: None,
             capture: None,
+            cam_seen: 0,
             player_error: None,
             upload: UploadTex::new(gl),
             src: Target::new(gl, w, h),
@@ -220,6 +223,13 @@ pub struct Renderer {
     pub ndi_status: HashMap<u64, Option<(i32, i32, f32)>>,
     /// window captures: where each is, and (width, height, fps) while frames come
     pub capture_status: HashMap<u64, (crate::capture::State, Option<(i32, i32, f32)>)>,
+    /// open cameras by device, shared by every instance (and the preview) using it; closed 1 s after
+    /// nothing shows it any more (its light goes off, other programs can use it)
+    cameras: HashMap<String, (crate::camera::Camera, Instant)>,
+    /// a device that failed to open: the error, retried after 3 s (e.g. plugged in again)
+    camera_errors: HashMap<String, (String, Instant)>,
+    /// cameras: (width, height, fps) while frames come, or the error
+    pub camera_status: HashMap<u64, Result<Option<(i32, i32, f32)>, String>>,
     /// captures picked in the finder, handed to their new instance at its first frame
     pending_captures: HashMap<u64, crate::capture::Capture>,
     ndi_key: Option<String>,
@@ -267,6 +277,9 @@ impl Renderer {
             ndi_status: HashMap::new(),
             capture_status: HashMap::new(),
             pending_captures: HashMap::new(),
+            cameras: HashMap::new(),
+            camera_errors: HashMap::new(),
+            camera_status: HashMap::new(),
             ndi_key: None,
             clip_status: HashMap::new(),
             pending_scrub: vec![],
@@ -325,6 +338,8 @@ impl Renderer {
         self.clip_status.clear();
         self.ndi_status.clear();
         self.capture_status.clear();
+        self.camera_status.clear();
+        self.cameras.clear();
     }
 
     /// Compile again at the next use (the shader editor wrote the file).
@@ -704,6 +719,49 @@ impl Renderer {
                     }
                 }
             }
+            SourceKind::Camera { device, mode, fill, crop, .. } => {
+                // the device's camera, opened once (again with another mode)
+                let reopen = self.cameras.get(device.as_str()).is_some_and(|(c, _)| mode.as_ref().is_some_and(|m| *m != c.mode) || c.error.is_some());
+                if reopen {
+                    self.cameras.remove(device.as_str());
+                }
+                if !self.cameras.contains_key(device.as_str()) && self.camera_errors.get(device.as_str()).is_none_or(|(_, t)| t.elapsed().as_secs() >= 3) {
+                    match crate::camera::Camera::open(device, mode.as_ref()) {
+                        Ok(c) => {
+                            self.camera_errors.remove(device.as_str());
+                            self.cameras.insert(device.clone(), (c, Instant::now()));
+                        }
+                        Err(e) => {
+                            self.camera_errors.insert(device.clone(), (e, Instant::now()));
+                        }
+                    }
+                }
+                let g = self.insts.get_mut(&id).unwrap();
+                match self.cameras.get_mut(device.as_str()) {
+                    Some((c, used)) => {
+                        *used = Instant::now();
+                        c.poll();
+                        let up = &mut g.upload;
+                        if c.take_frame(&mut g.cam_seen, |f| up.upload(gl, f.w, f.h, f.stride, &f.data)).is_some() {
+                            g.has_frame = true;
+                        }
+                        self.camera_status.insert(id, match &c.error {
+                            Some(e) => Err(e.clone()),
+                            None => Ok(c.status()),
+                        });
+                    }
+                    None => {
+                        let e = self.camera_errors.get(device.as_str()).map(|e| e.0.clone()).unwrap_or_default();
+                        self.camera_status.insert(id, Err(e));
+                    }
+                }
+                if g.upload.w > 0 {
+                    let (tex, uw, uh) = (g.upload.tex, g.upload.w, g.upload.h);
+                    let src = std::mem::replace(&mut g.src, ph(&self.black));
+                    self.b.blit_full(gl, tex, uw, uh, &src, true, Alpha::Drop, *crop, *fill);
+                    self.insts.get_mut(&id).unwrap().src = src;
+                }
+            }
             SourceKind::Capture { token, fill, crop } => {
                 if g.capture.is_none() {
                     g.capture = Some(self.pending_captures.remove(&id).unwrap_or_else(|| crate::capture::Capture::start(token)));
@@ -995,6 +1053,12 @@ impl Renderer {
         }
     }
 
+    /// Once per frame: close the cameras nothing rendered for a second (not live, not selected, no
+    /// preview).
+    pub fn close_unused_cameras(&mut self) {
+        self.cameras.retain(|_, (_, used)| used.elapsed().as_millis() < 1000);
+    }
+
     /// A capture picked in the finder: used by instance `id` (instead of starting its own).
     pub fn adopt_capture(&mut self, id: u64, c: crate::capture::Capture) {
         self.pending_captures.insert(id, c);
@@ -1020,6 +1084,7 @@ impl Renderer {
             self.ndi_status.remove(&id);
             self.capture_status.remove(&id);
             self.pending_captures.remove(&id);
+            self.camera_status.remove(&id);
         }
         for g in self.insts.values_mut() {
             if g.last_active.elapsed().as_secs() > 10 {

@@ -73,6 +73,8 @@ pub enum FileKind {
     Effect,
     /// NDI source in the finder (the "path" carries the source name)
     Ndi,
+    /// a V4L2 device: webcam, capture device (the "path" is the device, /dev/videoN)
+    Camera,
     /// videopong.net (finder category only; a downloaded clip is a Clip)
     Videopong,
 }

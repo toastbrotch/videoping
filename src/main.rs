@@ -2,6 +2,7 @@
 
 mod ai;
 mod app;
+mod camera;
 mod capture;
 mod control;
 mod gfx;

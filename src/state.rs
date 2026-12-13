@@ -304,6 +304,28 @@ impl Default for ClipTransport {
     }
 }
 
+/// One way a camera can deliver pictures (camera.rs lists and opens them).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CameraMode {
+    pub w: i32,
+    pub h: i32,
+    /// frame rate as a fraction
+    pub fps_n: i32,
+    pub fps_d: i32,
+    /// "MJPEG" or a raw format (YUY2, NV12, GRAY8 …)
+    pub format: String,
+}
+
+impl CameraMode {
+    pub fn fps(&self) -> f32 {
+        self.fps_n as f32 / self.fps_d.max(1) as f32
+    }
+
+    pub fn label(&self) -> String {
+        format!("{}x{} @ {:.0} fps · {}", self.w, self.h, self.fps(), self.format)
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum SourceKind {
     /// mp4 clip with timeline
@@ -312,6 +334,21 @@ pub enum SourceKind {
     Generator { path: PathBuf, params: Vec<Param> },
     /// NDI input (live, no timeline)
     Ndi { source: String },
+    /// a camera or capture device (V4L2, live)
+    Camera {
+        /// the device (/dev/videoN)
+        device: String,
+        /// its name, as the system calls it
+        #[serde(default)]
+        name: String,
+        /// the mode it runs in (None: whatever the device starts with)
+        #[serde(default)]
+        mode: Option<CameraMode>,
+        #[serde(default)]
+        fill: bool,
+        #[serde(default)]
+        crop: [f32; 4],
+    },
     /// a window (or screen) of another program, through the desktop's screen-cast portal (live)
     Capture {
         /// the portal's restore token: the next start skips the picker where the desktop allows it
