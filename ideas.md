@@ -201,3 +201,13 @@ visuals:
 - built 2026-12-13 (features.md "window capture"); still open: zero-copy (DMA-BUF into GL instead of the copy
   through the CPU), a warning when the captured screen shows videoping's own output (a mirror loop), testing a
   window on another workspace and a real tool (TiXL)
+
+## ISF compatibility: what is left
+- checked 2026-12-14 against VIDVOX's own collection (github.com/Vidvox/ISF-Files, commit 395072d, the set STLT
+  ships): 316 of 327 shaders compile in videoping (VIDEOPING_SELFTEST_SHADERS; compiled only, not looked at)
+- IMPORTED images (ISF 2: image files next to the shader, bound as textures): Cursor, Cursor Overlay, Night
+  Vision, v002-CRT-Mask
+- old ISF 1 names as aliases: vv_FragNormCoord (= isf_FragNormCoord), _<image>_imgRect: Poly Glitch, Rotate,
+  Radial Replicate, Trail Mask
+- left as they are (bugs in the shaders that only macOS's lenient GLSL accepts): Line Group, Random Characters,
+  Tiny Date Time Overlay
