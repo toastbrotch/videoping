@@ -121,10 +121,6 @@ h3 { font-size: 20px; margin: 0 0 8px; }
 .badge.alpha { color: #f0c36a; border-color: rgba(240, 195, 106, .45); }
 .badge.claude { color: var(--accent2); border-color: rgba(201, 153, 197, .45); }
 .made { display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: start; margin-top: 34px; }
-.made .how { display: grid; gap: 14px; }
-.made .how div { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; }
-.made .how b { color: var(--text); }
-.made .how p { color: var(--muted); margin: 4px 0 0; font-size: 15.5px; }
 .nums { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .nums > div { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; }
 .nums .big { font-size: 34px; }
@@ -204,10 +200,6 @@ h3 { font-size: 20px; margin: 0 0 8px; }
 .specs dd { margin: 4px 0 0; }
 
 /* one place */
-.replace { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 34px; }
-.replace div { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; text-align: center; }
-.replace s { color: var(--muted); display: block; font-size: 14px; }
-.replace b { display: block; margin-top: 6px; }
 
 /* final */
 .final { text-align: center; }
@@ -229,14 +221,13 @@ footer .sp { margin-left: auto; }
   .specs { grid-template-columns: 1fr 1fr; }
   .specs div:nth-child(3n) { border-right: 1px solid var(--line); }
   .specs div:nth-child(2n) { border-right: 0; }
-  .replace { grid-template-columns: 1fr 1fr; }
   nav.top .links { display: none; }
   nav.top .btn { margin-left: auto; }
 }
 @media (max-width: 560px) {
   body { font-size: 16px; }
   .wrap { padding: 0 16px; }
-  .usps, .community, .safe, .specs, .replace, .sources { grid-template-columns: 1fr; }
+  .usps, .community, .safe, .specs, .sources { grid-template-columns: 1fr; }
   .specs div { border-right: 0 !important; }
   section { padding: 60px 0; }
   header.hero { padding-top: 44px; }
@@ -268,7 +259,8 @@ header.site a[aria-current] { color:#e9e7ec; border-bottom-color:#8b4a87; }
       <a href="#mapping">mapping</a>
       <a href="#videopong">videopong.net</a>
       <a href="#community">community</a>
-      <a href="#claude">made with Claude</a>
+      <a href="#safe">on stage</a>
+      <a href="#claude">facts</a>
     </div>
     <a class="btn small" href="#get">get videoping</a>
   </div>
@@ -631,104 +623,45 @@ header.site a[aria-current] { color:#e9e7ec; border-bottom-color:#8b4a87; }
 </section>
 
 <!-- ============================================================ claude -->
-<section id="claude">
-  <div class="wrap">
-    <div class="kicker">made with claude · early alpha</div>
-    <h2>Completely vibecoded with Claude.</h2>
-    <p class="sub">Not a single line of videoping was typed by hand. All of it — the code, the self-tests, the
-      manual, even this page — was written by <b>Claude</b>, Anthropic's AI, in Claude Code. The maker of
-      videopong.net directed it: what to build, how it has to feel on stage, and what was wrong — casually, in the
-      evenings, from the sofa.</p>
-    <div class="made">
-      <div class="how">
-        <div><b>A VJ describes</b><p>“the Twister should control the effect I just opened”, “the corner is hard to
-          catch”, “clear the controller when it quits” — in plain words, from real use.</p></div>
-        <div><b>Claude builds and tests</b><p>It writes the Rust, then proves it: unit tests, and self-tests that
-          drive the real program — simulated mouse clicks and keys, virtual MIDI controllers, mock AI servers,
-          pixel checks of the output.</p></div>
-        <div><b>Every decision is written down</b><p>The spec (features.md), the end-user manual and the
-          developer notes grow with every change, so nothing lives only in a chat.</p></div>
-      </div>
-      <div class="nums">
-        <div><div class="big">~18,000</div><span>lines of Rust</span></div>
-        <div><div class="big">0</div><span>lines typed by hand</span></div>
-        <div><div class="big">17.11.2026</div><span>first line</span></div>
-        <div><div class="big">3½ weeks</div><span>of evenings on the sofa, to everything on this page</span></div>
-      </div>
-    </div>
-    <div class="alphabox">
-      <h3>Early alpha — what that means</h3>
-      <ul>
-        <li>It is young: expect rough edges, missing pieces and things that change.</li>
-        <li>Tested on very few machines so far (Pop!_OS 24.04 on Intel Iris Xe and NVIDIA). Your setup may find
-          new bugs — please report them.</li>
-        <li>Packages: a .deb for Ubuntu / Debian / Pop!_OS 22.04 or newer, a tar.gz for other distributions;
-          or build it from source.</li>
-        <li>Sessions, profiles and presets are plain JSON; their format may still change between versions. Keep
-          backups of what matters.</li>
-      </ul>
-    </div>
-  </div>
-</section>
-
-<!-- ============================================================ show-safe -->
 <section id="safe">
   <div class="wrap">
-    <div class="kicker">show-safe</div>
+    <div class="kicker">built for the stage</div>
     <h2>Built by someone who plays live.</h2>
-    <p class="sub">The small things that decide whether a night goes well.</p>
     <div class="safe">
-      <div><h3>Know before it stutters</h3><p>GPU, VRAM and decoding meters on every clip and effect, an honest fps counter.</p></div>
-      <div><h3>The mix comes first</h3><p>When the GPU gets tight, preparing slows down first — the output keeps its priority.</p></div>
-      <div><h3>Nothing gets lost</h3><p>Autosave every 2 seconds, crash-safe recordings, presets saved by themselves.</p></div>
-      <div><h3>No accidents</h3><p>Quitting asks first. One instance only. MIDI LEDs always tell the truth.</p></div>
+      <div><h3>Know before it stutters</h3><p>Meters on every clip and effect, an honest fps counter.</p></div>
+      <div><h3>The mix comes first</h3><p>When the GPU gets tight, preparing slows down — never the output.</p></div>
+      <div><h3>Nothing gets lost</h3><p>Autosave every 2 seconds, crash-safe recordings.</p></div>
+      <div><h3>No accidents</h3><p>Quitting asks first. MIDI LEDs always tell the truth.</p></div>
     </div>
+    <p class="sub" style="margin-top:28px">Mapping, shader editor, 27,000 clips, MIDI learn and recording are built
+      in: no second tool to juggle.</p>
   </div>
 </section>
 
-<!-- ============================================================ one place -->
-<section class="alt">
+<!-- ============================================================ facts -->
+<section id="claude">
   <div class="wrap">
-    <div class="kicker">one program</div>
-    <h2>What you don't have to juggle anymore.</h2>
-    <div class="replace">
-      <div><s>a separate mapper</s><b>projection mapping tab</b></div>
-      <div><s>a shader IDE</s><b>shader editor + ai</b></div>
-      <div><s>footage browser tabs</s><b>videopong.net in the finder</b></div>
-      <div><s>a MIDI bridge</s><b>midi mapping + learn</b></div>
-      <div><s>a screen recorder</s><b>hardware REC</b></div>
-    </div>
-  </div>
-</section>
-
-<!-- ============================================================ specs -->
-<section id="specs">
-  <div class="wrap">
-    <div class="kicker">under the hood</div>
-    <h2>Fast because it's simple.</h2>
+    <div class="kicker">the facts</div>
+    <h2>What you get.</h2>
     <dl class="specs">
-      <div><dt>platform</dt><dd>Linux (Wayland / X11), written in Rust · .deb and tar.gz</dd></div>
-      <div><dt>rendering</dt><dd>OpenGL 3.3, GPU-only pipeline</dd></div>
-      <div><dt>shaders</dt><dd>ISF 2: multi-pass, persistent buffers, hot reload</dd></div>
-      <div><dt>mixer</dt><dd>3 layers · up to 16 effects each · 16 output effects</dd></div>
-      <div><dt>video</dt><dd>GStreamer with hardware decoding; any resolution, 25–60 fps</dd></div>
-      <div><dt>inputs</dt><dd>NDI · cameras and HDMI capture (V4L2) · window capture (PipeWire)</dd></div>
-      <div><dt>output</dt><dd>fullscreen on any screen · NDI out</dd></div>
-      <div><dt>recording</dt><dd>hardware H.264 (NVENC / VA-API), plays back in videoping</dd></div>
-      <div><dt>control</dt><dd>MIDI (any class-compliant device) · MCP · built-in ai</dd></div>
-      <div><dt>tempo</dt><dd>tap tempo, ½× / 2×, bpm-synced animation</dd></div>
+      <div><dt>platform</dt><dd>Linux (Wayland / X11) · .deb and tar.gz</dd></div>
+      <div><dt>inputs</dt><dd>clips · generators · NDI · cameras and HDMI capture · window capture</dd></div>
+      <div><dt>output</dt><dd>any screen · NDI out · hardware recording</dd></div>
+      <div><dt>control</dt><dd>any MIDI controller · MCP · built-in ai</dd></div>
+      <div><dt>mixer</dt><dd>3 layers · 16 effects each · 16 on the output</dd></div>
+      <div><dt>written in</dt><dd>Rust: steady frame times, no garbage-collector hiccups, one binary</dd></div>
     </dl>
-    <h3 style="margin:48px 0 0;font-size:26px">Why Rust</h3>
-    <div class="safe" style="margin-top:16px">
-      <div><h3>No hiccups</h3><p>No garbage collector that pauses the program at random: the frame times stay
-        steady, the output does not stutter in the middle of a drop.</p></div>
-      <div><h3>Fewer crashes</h3><p>The compiler checks memory and threads: whole kinds of crashes
-        (freed memory, two threads on the same data) do not compile — outside the few lines that talk to the
-        GPU and NDI directly.</p></div>
-      <div><h3>Native speed, one file</h3><p>Compiled to machine code, no runtime to install: one binary next to
-        GStreamer and the GPU driver.</p></div>
-      <div><h3>A strict second reviewer</h3><p>For code written by an AI the strict compiler is a gift: a mistake
-        shows up as a compile error on the desk, not as a crash on stage.</p></div>
+    <div class="made">
+      <div class="alphabox" style="margin-top:0">
+        <h3>Early alpha, made with Claude</h3>
+        <p>Every line was written by <b>Claude</b>, Anthropic's AI, directed by a VJ in the evenings. It is young:
+          tested on few machines, expect rough edges, and back up your sessions — their format may still change.
+          Found a bug? Please report it.</p>
+      </div>
+      <div class="nums">
+        <div><div class="big">0</div><span>lines typed by hand</span></div>
+        <div><div class="big">3½ weeks</div><span>of evenings on the sofa</span></div>
+      </div>
     </div>
   </div>
 </section>

@@ -1340,3 +1340,14 @@ Ideas that are not built yet are collected in [ideas.md](ideas.md).
 - timing: Speed::jump_beats(bpm) turns the rate into beats at the current bpm, so the instance's beat clock still
   fires the jump (FrameCtx::jump); the rate in seconds does not change with the bpm
 
+## website: four sections boiled down to two (2026-12-16)
+- the user: "made with claude", "show-safe", "one program" and "under the hood" boiled down to what a user of
+  the tool needs; decided: two sections
+- "built for the stage" (#safe): the four show-safe points (shorter), and "one program" as one line below them
+  (mapping, shader editor, 27,000 clips, MIDI learn, recording built in)
+- "the facts" (#claude, so old links still land there): specs cut to what decides "does it run for me"
+  (platform, inputs, output, control, mixer, written in Rust: one line instead of the "Why Rust" block; gone:
+  OpenGL, ISF details), then "Early alpha, made with Claude" as one paragraph and two numbers (0 lines typed by
+  hand, 3½ weeks of evenings); gone: the "how it is made" boxes, the line count, the first-line date
+- section menu: "on stage" and "facts" instead of "made with Claude"
+
