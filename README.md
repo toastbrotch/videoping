@@ -42,7 +42,8 @@ full of footage tabs, a MIDI bridge. videoping is one program, built for playing
 - **shader editor** with live preview, error lines mapped back to the file, and an AI that writes
   and fixes shaders
 - **ai tab**: tell it "fade layer 2 out slowly"; it acts, looks at the output and lists every change
-  with undo (Anthropic or any OpenAI-compatible API, your own key); also an MCP server
+  with undo (Anthropic or any OpenAI-compatible API with your own key, or your Claude Code with its MCP
+  servers); also an MCP server
 - **projection mapping**: slices with perspective-correct corner pin, soft masks, a test grid and
   presets per venue
 - **videopong.net built in**: search 27,000+ Creative Commons clips from the finder, preview, drag

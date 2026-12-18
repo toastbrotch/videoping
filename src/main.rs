@@ -4,6 +4,7 @@ mod ai;
 mod app;
 mod audio;
 mod camera;
+mod claude_code;
 mod capture;
 mod control;
 mod gfx;

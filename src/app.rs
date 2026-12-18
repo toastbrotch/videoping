@@ -167,6 +167,8 @@ pub struct App {
     /// MCP server (None: off) and a port that failed to open (not retried every frame)
     mcp: Option<crate::mcp::Server>,
     mcp_failed: Option<u16>,
+    /// where Claude Code is (looked up once, when the ai tab is first shown)
+    cc_exe: Option<Option<PathBuf>>,
     /// MIDI engine (generic, profiles; None while it is being polled)
     midi: Option<crate::midi::Midi>,
     /// control registry: values at the last control_changes() call (change notifications)
@@ -539,6 +541,7 @@ impl App {
             midi_confirm_delete: None,
             mcp: None,
             mcp_failed: None,
+            cc_exe: None,
             midi: Some(crate::midi::Midi::new()),
             control_snap: Default::default(),
             inst_clock: HashMap::new(),
@@ -5468,6 +5471,26 @@ impl App {
             } else if secs > 5.5 && STEP.load(Ordering::Relaxed) == 3 {
                 STEP.store(2, Ordering::Relaxed);
                 eprintln!("selftest ai: brightness = {:.2} (expected 0.50); chat: {}", self.s.master.brightness, self.ai_selftest_summary(ai_tab::Which::Live));
+            }
+        }
+        // VIDEOPING_SELFTEST_CLAUDE=<scripts/claude-mock.py> (with VIDEOPING_SELFTEST_MCP=<port>): the ai
+        // tab with the Claude Code provider; a message at 9 s, another program's tool skipped when it
+        // asks, videoping's `set` (brightness 0.5) through the MCP server; the chat printed at 13 s
+        if std::env::var_os("VIDEOPING_SELFTEST_CLAUDE").is_some() {
+            use std::sync::atomic::{AtomicU8, Ordering};
+            static STEP: AtomicU8 = AtomicU8::new(0);
+            let step = STEP.load(Ordering::Relaxed);
+            if step == 0 && secs > 9.0 {
+                STEP.store(1, Ordering::Relaxed);
+                self.cfg.ai_provider = "claude-code".into();
+                self.ai_selftest_send(ai_tab::Which::Live, "dim the output to half");
+            } else if step == 1 && secs > 10.0 && self.ai_selftest_decide(false) {
+                STEP.store(2, Ordering::Relaxed);
+            } else if step == 2 && secs > 13.0 {
+                STEP.store(3, Ordering::Relaxed);
+                eprintln!("selftest claude code: brightness = {:.2} (expected 0.50); chat: {}", self.s.master.brightness, self.ai_selftest_summary(ai_tab::Which::Live));
+                let args = std::fs::read_to_string(PathBuf::from(std::env::var("VIDEOPING_SELFTEST").unwrap_or_default()).join("claude-code/args.json")).unwrap_or_default();
+                eprintln!("selftest claude code: args {}", args.split_whitespace().collect::<Vec<_>>().join(" "));
             }
         }
         // VIDEOPING_SELFTEST_CAMERA=<device>: that camera into slot 17 (selected) at 9 s (after the click

@@ -961,10 +961,11 @@ assistant outside, like Claude Code, connected through the MCP server.</p>
 every tool call is listed in the chat with its result. The output preview is on the right.</p>
 <figure><img src="img/ai.png" width="1500" alt="the ai tab: provider, model, key; the chat with a set (undo) and a frame; output preview"></figure>
 <ul>
-  <li><b>Provider</b>: <span class="b on">Anthropic</span> (Claude) or <span class="b">OpenAI-compatible</span>:
+  <li><b>Provider</b>: <span class="b on">Anthropic</span> (Claude), <span class="b">OpenAI-compatible</span>:
     OpenAI, or a model on your own computer with <b>Ollama</b> (url
     <code>http://localhost:11434/v1</code>) or <b>LM Studio</b> (<code>http://localhost:1234/v1</code>).
-    Local models are free but often weak at using tools.</li>
+    Local models are free but often weak at using tools. Or <span class="b">local Claude Code</span>: see
+    below.</li>
   <li><b>model</b>: for Anthropic pick one with <span class="b">▾</span>
     (<code>claude-opus-5-5</code> is the default, <code>claude-haiku-5-5</code> the fastest and
     cheapest). <b>effort</b>: how much the model thinks before it answers; <i>low</i> is the
@@ -984,13 +985,58 @@ every tool call is listed in the chat with its result. The output preview is on 
   <li>The chat goes on when you switch to another tab. Every message costs API usage; the token
     count of the chat is at the bottom right.</li>
   <li>The ai tab is not limited by the MCP <i>read only</i> setting (that is for assistants from
-    outside); use <i>ask before changes</i> instead.</li>
+    outside; with the provider local Claude Code it does apply); use <i>ask before changes</i> instead.</li>
   <li><b>Shaders from strangers</b>: text inside a shader or its documentation could try to give the
     assistant orders ("turn on blackout"). The assistant is told to ignore such text and to tell you
     about it, but in a show with shaders you did not write, switch on <i>ask before changes</i>.</li>
 </ul>
 
 <h3>Connect an assistant from outside (Claude Code)</h3>
+<h3>Claude Code in the ai tab</h3>
+<p>If Claude Code is installed, choose <span class="b">local Claude Code</span> as the provider. The chat then
+runs in your own Claude Code:</p>
+<ul>
+  <li><b>No key</b>: it uses your Claude Code login (and its plan or account).</li>
+  <li><b>Other programs in the same chat</b>: the MCP servers you added to Claude Code for all folders
+    (<code>claude mcp add -s user …</code>) and your claude.ai connectors come along. Servers you added in
+    one folder only (the default of <code>claude mcp add</code>) are in <span class="b">servers ▾</span>:
+    tick the ones to bring. <code>/mcp</code> in the chat lists what it has. videoping's own server is
+    added by itself; the MCP server must be on (general config).</li>
+  <li><b>Safe in a show</b>: it gets no shell and no file tools. videoping's changes follow
+    <i>ask before changes</i>; a tool of another program always waits for
+    <span class="b">apply</span> / <span class="b">skip</span>.</li>
+  <li><b>model</b>: empty = Claude Code's default, or <code>opus</code>, <code>sonnet</code>,
+    <code>haiku</code>, <code>fable</code> (<span class="b">▾</span>); <b>effort</b> as above.</li>
+  <li>It is slower to answer than the direct Anthropic connection: good for preparing a set, the
+    direct connection is quicker for small things during a show.</li>
+  <li>It counts as an assistant from outside: <i>read only</i> in the general config stops its
+    changes too.</li>
+  <li>The ai of the shader editor needs Anthropic or OpenAI-compatible.</li>
+</ul>
+
+<h3>Other programs in the chat: clips made to order</h3>
+<p>Any program with an MCP server can work next to videoping in the same chat: a motion graphics or
+3D program renders a clip, an image program draws a logo, and the chat then puts the result on a
+layer. For example, to have clips rendered for the show with the motion graphics program
+<b>effectcraft</b>:</p>
+<ol>
+  <li>Make a folder for them and add it in the finder, e.g. <code>~/Videos/vj-clips</code>.</li>
+  <li>Add its MCP server to Claude Code for all folders, so the ai tab finds it, and allow it to
+    write into the clips folder (the folder must exist first, or the server does not start):
+    <pre>claude mcp add -s user effectcraft -- effectcraft-cli mcp \
+  --automation-read-root ~/Videos/vj-clips --automation-write-root ~/Videos/vj-clips</pre>
+    Other programs work the same way: <code>claude mcp add -s user &lt;name&gt; -- &lt;its command&gt;</code>;
+    many only write into folders you allow.</li>
+  <li>Start a new chat: switch the provider away and back. <code>/mcp</code> shows the server as
+    <i>connected</i> (<i>failed</i>: run the command in a terminal to see why).</li>
+  <li>Ask for a file, with the path: "make a 4 s loop of …, render it as h264 to
+    ~/Videos/vj-clips/name.mp4". Without the word "file" or a path, many programs only show a picture
+    in the chat.</li>
+  <li>Click <span class="b">apply</span> for each of its steps; the clip then shows up in the finder.</li>
+</ol>
+<p>Rendering takes the computer's power: during a show, render short clips or keep it for the
+preparation.</p>
+
 <ol>
   <li>Start videoping. The MCP server runs by itself (general config → <i>MCP server</i>, port 7466).</li>
   <li>Once, in a terminal:

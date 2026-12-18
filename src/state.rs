@@ -577,6 +577,12 @@ pub struct Config {
     pub ai_model_anthropic: String,
     #[serde(default)]
     pub ai_model_openai: String,
+    /// ai tab with Claude Code: its model alias ("" = Claude Code's default)
+    #[serde(default)]
+    pub ai_model_claude_code: String,
+    /// ai tab with Claude Code: MCP servers of other folders to bring along (names)
+    #[serde(default)]
+    pub ai_cc_servers: Vec<String>,
     /// api keys (this file is only readable by the user)
     #[serde(default)]
     pub ai_key_anthropic: String,
@@ -656,6 +662,8 @@ impl Default for Config {
             ai_provider: ai_provider(),
             ai_model_anthropic: ai_model(),
             ai_model_openai: String::new(),
+            ai_model_claude_code: String::new(),
+            ai_cc_servers: vec![],
             ai_key_anthropic: String::new(),
             ai_key_openai: String::new(),
             ai_url_anthropic: String::new(),

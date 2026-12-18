@@ -522,7 +522,7 @@ earlier idea, decided 2026-11-21:
   - openai-compatible: tools as functions; tool results as tool messages, images as a following user message
 - settings in the tab (stored in config.json, which is written with mode 0600 because of the keys): provider, model, key (password field, "show"), url (empty = official), ask before changes, images
   - key: paste (clipboard: eframe feature "clipboard" was missing, so paste worked in no text field; fixed 2026-11-22), "get a key" link to the Anthropic console, empty field = env ANTHROPIC_API_KEY / OPENAI_API_KEY (the hint shows "from ...")
-  - not possible: the Claude Code / claude.ai subscription login — that is for Anthropic's own apps; videoping needs an API key (billed per use in the console)
+  - not possible: the Claude Code / claude.ai subscription login — that is for Anthropic's own apps; videoping needs an API key (billed per use in the console); since 2026-12-18 the provider "local Claude Code" runs the chat in the user's own Claude Code instead (see "Claude Code in the ai tab")
 - every tool call is a line in the chat: name, arguments, result (4 lines, hover for all), the image of `frame` as a thumbnail; `set` has undo (the value before; the model is told with the next message)
 - "ask before changes" (default off): set / load_file / add_effect wait for apply / skip / apply all; reading tools never wait
 - the mcp "read only" setting does not apply to the ai tab (it is for clients from outside); status line shows "ai: ..." for its changes
@@ -531,6 +531,50 @@ earlier idea, decided 2026-11-21:
 - token count of the chat at the bottom right (input incl. cached)
 - self-test: VIDEOPING_SELFTEST_AI=<url of a mock server> (scratchpad mock: answers set + frame, then text) checks the whole loop without api cost
 - not built (in ideas.md: "streaming answers in the ai chats", "more for the ai tab"): streaming, a cheaper model for quick questions; images from the prepare preview / slots: built (the frame tool's source: output, preview, editor, "slot N")
+
+## Claude Code in the ai tab — decided + built 2026-12-18
+- the maker: "i want to have claude option" (parked before as "Claude Code as a provider in the ai tab"): a third
+  provider "local Claude Code" next to Anthropic and OpenAI-compatible; other programs come into the same chat through the
+  MCP servers the user added to Claude Code, and it runs on the user's Claude Code login (no API key in videoping;
+  the subscription login is for Anthropic's own apps, and Claude Code is one)
+- videoping starts `claude -p --input-format stream-json --output-format stream-json --verbose` and keeps it running
+  for the conversation (claude_code.rs); a reader thread turns each JSON line into events; the app picks them up at
+  a frame (cc_poll in ai_tab.rs)
+  - `--tools ""`: none of its own tools (no shell, no file edits, no web): only MCP tools
+  - `--mcp-config`: videoping's own server (http://127.0.0.1:<port>/mcp) is added, so it works without
+    `claude mcp add`; the user's servers for all folders (`-s user`) and claude.ai connectors come along
+  - servers added for one folder (`claude mcp add` without -s, the default) do not (it runs in its own folder):
+    the maker tested 2026-12-18, his deckcraft / vectorcraft were missing; "servers (n) ▾" in the second row lists
+    them (from ~/.claude.json: name, the folder; read at most every 5 s, never in the self-test), ticked ones
+    (config ai_cc_servers) are added to its MCP config; another choice starts it again with --resume
+  - the MCP config goes in a file (mode 0600, in its folder: mcp.json), not on the command line: server settings
+    may hold keys, and arguments are visible to every user of the machine
+  - `/mcp` typed in the chat: videoping lists the servers by name and status (from its start); Claude Code itself
+    only counts them in this mode ("5 MCP server(s): 3 connected …", a system/local_command message, which is now
+    shown as a note, like the output of other commands)
+  - `--permission-prompt-tool stdio`: every tool it wants asks videoping (`can_use_tool` control requests, checked
+    in Claude Code 2.1.317); videoping's tools follow "ask before changes" (reading never waits); tools of other
+    programs always wait for apply / skip / apply all (they can do anything); skip = deny with "the user did not
+    apply this change"
+  - `--system-prompt`: the MCP instructions + the chat text + a line about other programs' tools (instead of Claude
+    Code's coding prompt)
+  - `--model` (empty = Claude Code's default; ▾ opus, sonnet, haiku, fable), `--effort` (the ai tab's low / medium /
+    high); another model or effort starts it again with `--resume <session>` (the conversation goes on)
+  - runs in its own folder ~/.local/share/videoping/claude-code (its sessions are kept per folder; no CLAUDE.md of
+    a project); the self-test uses its own folder
+  - found in PATH, ~/.local/bin, ~/.claude/local, ~/.npm-global/bin, nvm's node folders, /usr/local/bin (a desktop
+    launcher's PATH often lacks them); the choice is greyed out when it is not installed
+- needs the MCP server on (the chat says so otherwise); it is an MCP client like any other: "read only" applies
+- the chat: its text, every tool call with its result and image (frame), undo for videoping's `set` (the value is
+  read when the call is announced, before it runs), a note at the start "Claude Code · model · MCP servers: …",
+  tokens from its result; stop = an interrupt request (the session stays), new chat = the process ends
+- the ai tab's second row for it: "uses your Claude Code login · no shell or file tools · tools of other programs
+  always ask", ask before changes; no key, url or images (it decides about images itself)
+- the shader editor's ai stays with Anthropic / OpenAI-compatible (its tools are inside the editor, not on MCP):
+  with Claude Code chosen it says so
+- self-test: VIDEOPING_SELFTEST_CLAUDE=scripts/claude-mock.py with VIDEOPING_SELFTEST_MCP=<port> (a stand-in that
+  speaks the same protocol: another program's tool skipped, videoping's `set` through the MCP server; nothing goes
+  to Anthropic); unit test of the event parsing
 
 ## videopong (videopong.net clips in the finder) — decided + built 2026-11-22
 - like the Resolume plugin ../ffgl/source/plugins/VideoPong: the public JSON API https://www.videopong.net/api (no key): /clip/search/<query>/<offset>/<count> (count max 50), /clip/random/<n>; answer {status: {error, errorstring}, data: [[clip, user], ...], count}; clip: id, title, duration, framerate, resolution, license, url_thumb (jpg), url_preview_mp4, url_videopong; user: name

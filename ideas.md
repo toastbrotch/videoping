@@ -177,6 +177,7 @@ visuals:
   has to think (writing shaders, planning a set); chosen automatically or by a switch next to the input
 
 ## Claude Code as a provider in the ai tab (other apps through its MCP servers)
+- built 2026-12-18 (features.md "Claude Code in the ai tab"); what is below is how it was planned
 - asked 2026-12-18: can the ai tab use other apps via MCP? today no: it knows only videoping's own tools; the
   other direction works (videoping is an MCP server, an outside agent like Claude Code combines it with other apps)
 - the idea: a third provider "Claude Code" next to Anthropic and OpenAI-compatible; videoping starts
@@ -304,3 +305,20 @@ visuals:
      is lost; a quick way to have them play at all
   3. our own path (above): the compressed blocks straight to the GPU; the most work, the only one that gives
      what VJs expect (many layers in high resolution, cheap scrubbing and backward); the real goal
+
+## contrast: brighter text, an option for it
+- the maker, 2026-12-18: the darkest text should be a bit brighter, everywhere: more contrast; or a general option
+  "contrast" that brightens the text and the background / button greys together
+- today: egui's dark visuals (`Visuals::dark()`, app.rs) plus greys written in place, `Color32::from_gray(..)` in
+  about 40 spots (app.rs 22, widgets.rs, shader_editor.rs, midi_tab.rs, mapping_tab.rs ...: finder counts at 110-120, top bar figures 150, weak text =
+  egui's weak_text_color), so a change now means hunting them down one by one
+- step 1: the greys in one place (a small palette in widgets.rs: text, weak text, faint text, background, panel,
+  button, button hover, unlit meter bar ...), every from_gray goes through it; then the darkest text a step brighter
+  (e.g. weak text and the 110-120 counts up to ~150-160); check against WCAG contrast (4.5:1 for small text on the
+  panel grey)
+- step 2: general config → display → "contrast" (normal / high, or a slider): high lifts the text greys and spreads
+  the backgrounds (darker panels, lighter buttons and borders), for bright rooms and tired eyes; applied to egui's
+  Visuals (text, widgets, panel fill, strokes) and the palette at once
+- the colors stay as they are: the layer colors (blue, green, orange), plum for selected, red for errors; only the
+  greys move
+- screenshots of the website and the manual are renewed after the change

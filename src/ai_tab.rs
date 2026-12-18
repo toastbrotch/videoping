@@ -10,6 +10,9 @@
 //!   tools wait for apply
 //! - the loops run on when another tab is open; at most MAX_ROUNDS requests per message
 //! - the conversations are not saved (a new start = new conversations)
+//! - provider "local Claude Code" (live chat only): the user's `claude` runs the conversation
+//!   (claude_code.rs) and reaches videoping through the MCP server; its events become the chat, its
+//!   permission questions apply / skip
 
 use super::*;
 use crate::ai::{self, Provider, Reply, Settings, ToolCall, ToolOut};
@@ -67,6 +70,10 @@ pub(super) enum Item {
     Error(String),
 }
 
+/// Added for Claude Code: it may also have tools of other programs.
+const CHAT_CC: &str = "Tools whose names do not start with mcp__videoping__ belong to other programs of the user (their MCP servers): \
+use them when the user asks for those programs. You have no shell and no file tools here.";
+
 #[derive(Default)]
 pub(super) struct AiChat {
     /// the conversation in the provider's format
@@ -91,12 +98,27 @@ pub(super) struct AiChat {
     /// frames to wait before the next tool call (the editor preview must render the new shader
     /// before `look`)
     hold: u8,
+    /// Claude Code: the running `claude`, since when it works on the turn, its session id (to go on
+    /// after a restart), its tool calls (id -> chat item), the permission question waiting for
+    /// apply / skip (request id, tool, input)
+    cc: Option<crate::claude_code::Session>,
+    cc_since: Option<Instant>,
+    cc_session: Option<String>,
+    cc_items: HashMap<String, usize>,
+    cc_ask: Option<(String, String, J)>,
+    /// its MCP servers and their status (from its start)
+    cc_servers: Vec<(String, String)>,
 }
 
 impl AiChat {
     pub fn busy(&self) -> bool {
-        self.waiting.is_some() || !self.pending.is_empty()
+        self.waiting.is_some() || !self.pending.is_empty() || self.cc_since.is_some()
     }
+}
+
+/// The provider setting is Claude Code.
+pub(super) fn is_claude_code(provider: &str) -> bool {
+    provider == "claude-code"
 }
 
 fn env_key(p: Provider) -> &'static str {
@@ -181,6 +203,14 @@ impl App {
         if text.is_empty() || self.chat(w).busy() {
             return;
         }
+        if is_claude_code(&self.cfg.ai_provider) {
+            if w == Which::Shader {
+                self.chat(w).view.push(Item::Error("the shader editor's ai needs Anthropic or OpenAI-compatible (ai tab): Claude Code can't reach the editor".into()));
+            } else {
+                self.cc_send(text);
+            }
+            return;
+        }
         let s = self.ai_settings(w);
         if s.model.is_empty() {
             self.chat(w).view.push(Item::Error("no model set (ai tab)".into()));
@@ -189,6 +219,12 @@ impl App {
         if s.provider == Provider::Anthropic && s.key.trim().is_empty() {
             self.chat(w).view.push(Item::Error("no Anthropic API key: paste it into \"key\" in the ai tab (\"get a key\" opens the Anthropic console), or set ANTHROPIC_API_KEY".into()));
             return;
+        }
+        if w == Which::Live && (self.ai.cc.is_some() || self.ai.cc_session.is_some()) {
+            // from Claude Code to another provider
+            self.ai.cc = None;
+            self.ai.cc_session = None;
+            self.ai.view.push(Item::Note("other provider: new conversation".into()));
         }
         let c = self.chat(w);
         // another provider: its own message format, a new conversation
@@ -216,8 +252,213 @@ impl App {
         self.ai_request(w);
     }
 
+    /// Claude Code: start it (or again with the same session after a change of model / effort), send.
+    fn cc_send(&mut self, text: String) {
+        let model = self.cfg.ai_model_claude_code.trim().to_string();
+        let effort = self.cfg.ai_effort.clone();
+        // /mcp: the servers by name (Claude Code itself only counts them here)
+        if text == "/mcp" {
+            let c = &mut self.ai;
+            c.view.push(Item::User(text));
+            c.input.clear();
+            let note = if c.cc.is_some() && !c.cc_servers.is_empty() {
+                let list: Vec<String> = c.cc_servers.iter().map(|(n, st)| format!("{n}: {st}")).collect();
+                format!("MCP servers of this chat: {}", list.join(" · "))
+            } else {
+                "the MCP servers show when Claude Code starts, with the first message".to_string()
+            };
+            c.view.push(Item::Note(note));
+            return;
+        }
+        let elsewhere = crate::claude_code::servers_elsewhere();
+        let extra: Vec<(String, J)> = self
+            .cfg
+            .ai_cc_servers
+            .iter()
+            .filter_map(|n| elsewhere.iter().find(|(m, _, _)| m == n).map(|(m, _, conf)| (m.clone(), conf.clone())))
+            .collect();
+        let names: Vec<String> = extra.iter().map(|x| x.0.clone()).collect();
+        if !self.cfg.mcp || self.mcp.is_none() {
+            self.ai.view.push(Item::Error("Claude Code reaches videoping through the MCP server: switch it on (general config → MCP)".into()));
+            return;
+        }
+        let Some(exe) = crate::claude_code::find() else {
+            self.ai.view.push(Item::Error("Claude Code is not installed (no `claude` found): see claude.com/claude-code".into()));
+            return;
+        };
+        if self.ai.cc.as_ref().is_some_and(|s| s.model != model || s.effort != effort || s.servers != names) {
+            self.ai.cc = None; // other settings: started again, the conversation goes on
+        }
+        if self.ai.provider.is_some() && !self.ai.msgs.is_empty() {
+            self.ai.msgs.clear();
+            self.ai.view.push(Item::Note("other provider: new conversation".into()));
+        }
+        self.ai.provider = None;
+        if self.ai.cc.is_none() {
+            let dir = match &self.selftest {
+                Some(_) => PathBuf::from(std::env::var("VIDEOPING_SELFTEST").unwrap_or_default()).join("claude-code"),
+                None => dirs::data_dir().unwrap_or_else(|| ".".into()).join("videoping").join("claude-code"),
+            };
+            let o = crate::claude_code::Options {
+                exe,
+                model,
+                effort,
+                system: format!("{}\n\n{CHAT}\n\n{CHAT_CC}", crate::mcp::INSTRUCTIONS),
+                mcp_port: self.cfg.mcp_port,
+                dir,
+                resume: self.ai.cc_session.clone(),
+                extra,
+            };
+            match crate::claude_code::Session::start(&o) {
+                Ok(s) => self.ai.cc = Some(s),
+                Err(e) => {
+                    self.ai.view.push(Item::Error(e));
+                    return;
+                }
+            }
+        }
+        let c = &mut self.ai;
+        let mut full = text.clone();
+        if !c.notes.is_empty() {
+            full = format!("[{}]\n{full}", c.notes.join("; "));
+            c.notes.clear();
+        }
+        c.view.push(Item::User(text));
+        c.input.clear();
+        c.apply_all = false;
+        match c.cc.as_mut().map(|s| s.send(&full)) {
+            Some(Ok(())) => c.cc_since = Some(Instant::now()),
+            Some(Err(e)) => c.view.push(Item::Error(e)),
+            None => {}
+        }
+    }
+
+    /// Claude Code: its events into the chat; tool permissions (ours by "ask before changes",
+    /// other programs' always asked).
+    fn cc_poll(&mut self, ctx: &egui::Context) {
+        let events = self.ai.cc.as_ref().map(|s| s.events()).unwrap_or_default();
+        for e in events {
+            use crate::claude_code::{is_ours, short_name, Event};
+            match e {
+                Event::Init { session, model, servers } => {
+                    let first = self.ai.cc_session.as_deref() != Some(session.as_str());
+                    self.ai.cc_session = Some(session);
+                    self.ai.cc_servers = servers.clone();
+                    if first {
+                        let list: Vec<String> = servers.iter().map(|(n, st)| if st == "connected" { n.clone() } else { format!("{n} ({st})") }).collect();
+                        self.ai.view.push(Item::Note(format!("Claude Code · {model} · MCP servers: {}", list.join(", "))));
+                    }
+                }
+                Event::Text(t) => self.ai.view.push(Item::Text(t)),
+                Event::Local(t) => self.ai.view.push(Item::Note(t)),
+                Event::ToolUse { id, name, input } => {
+                    let short = short_name(&name);
+                    // undo for videoping's `set`: the value before (asked before it runs)
+                    let undo = (is_ours(&name) && short == "set")
+                        .then(|| input["address"].as_str().map(String::from))
+                        .flatten()
+                        .and_then(|a| self.control_get(&a).map(|v| Undo::Set(a, v)));
+                    let call = ToolCall { id: id.clone(), name: short.clone(), input };
+                    let c = &mut self.ai;
+                    c.view.push(Item::Tool(ToolItem { name: short, args: call_text(&call), result: String::new(), error: false, undo, undone: false, image: None, asking: false }));
+                    c.cc_items.insert(id, c.view.len() - 1);
+                }
+                Event::ToolResult { id, text, is_error, png } => {
+                    let n = self.ai.view.len();
+                    let image = png.as_ref().and_then(|b| decode_png(b)).map(|img| ctx.load_texture(format!("aicc{n}"), img, Default::default()));
+                    let c = &mut self.ai;
+                    if let Some(Item::Tool(t)) = c.cc_items.get(&id).and_then(|&i| c.view.get_mut(i)) {
+                        t.result = text;
+                        t.error = is_error;
+                        t.image = image;
+                        if is_error {
+                            t.undo = None;
+                        }
+                    }
+                }
+                Event::Ask { request, tool, input } => {
+                    let needs = if is_ours(&tool) { self.cfg.ai_ask && changes(&short_name(&tool)) } else { true };
+                    let c = &mut self.ai;
+                    if needs && !c.apply_all {
+                        // the item of this call (the newest one of that tool)
+                        let short = short_name(&tool);
+                        let item = c.view.iter().rposition(|it| matches!(it, Item::Tool(t) if t.name == short && t.result.is_empty()));
+                        if let Some(Item::Tool(t)) = item.and_then(|i| c.view.get_mut(i)) {
+                            t.asking = true;
+                        }
+                        c.asking = item;
+                        c.decision = None;
+                        c.cc_ask = Some((request, tool, input));
+                    } else if let Some(s) = c.cc.as_mut() {
+                        if let Err(e) = s.answer(&request, true, &input, "") {
+                            c.view.push(Item::Error(e));
+                        }
+                    }
+                }
+                Event::Done { error, usage } => {
+                    let c = &mut self.ai;
+                    c.cc_since = None;
+                    c.usage.0 += usage.0;
+                    c.usage.1 += usage.1;
+                    if let Some(e) = error {
+                        c.view.push(Item::Error(format!("Claude Code: {e}")));
+                    }
+                }
+                Event::Exit(tail) => {
+                    let c = &mut self.ai;
+                    let was_busy = c.cc_since.take().is_some();
+                    c.cc = None;
+                    c.cc_ask = None;
+                    if was_busy || !tail.trim().is_empty() {
+                        let last = tail.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("it ended").to_string();
+                        c.view.push(Item::Error(format!("Claude Code stopped: {last}")));
+                    }
+                }
+            }
+        }
+        // apply / skip of a waiting permission question
+        let c = &mut self.ai;
+        if c.cc_ask.is_some() && (c.decision.is_some() || c.apply_all) {
+            let allow = c.apply_all || c.decision == Some(true);
+            c.decision = None;
+            let (request, _, input) = c.cc_ask.take().expect("checked");
+            if let Some(Item::Tool(t)) = c.asking.take().and_then(|i| c.view.get_mut(i)) {
+                t.asking = false;
+                if !allow {
+                    t.result = "skipped".into();
+                    t.error = true;
+                    t.undo = None;
+                }
+            }
+            if let Some(s) = c.cc.as_mut() {
+                if let Err(e) = s.answer(&request, allow, &input, "the user did not apply this change") {
+                    c.view.push(Item::Error(e));
+                }
+            }
+        }
+    }
+
     /// Stop: the request is dropped, waiting calls are answered "stopped".
     fn ai_stop(&mut self, w: Which) {
+        if w == Which::Live && self.ai.cc.is_some() {
+            let c = &mut self.ai;
+            if let Some((request, _, input)) = c.cc_ask.take() {
+                if let Some(s) = c.cc.as_mut() {
+                    let _ = s.answer(&request, false, &input, "stopped by the user");
+                }
+                if let Some(Item::Tool(t)) = c.asking.take().and_then(|i| c.view.get_mut(i)) {
+                    t.asking = false;
+                    t.result = "stopped".into();
+                }
+            }
+            if c.cc_since.take().is_some() {
+                if let Some(s) = c.cc.as_mut() {
+                    let _ = s.interrupt();
+                }
+                c.view.push(Item::Note("stopped".into()));
+            }
+            return;
+        }
         let c = self.chat(w);
         c.waiting = None;
         let p = c.provider.unwrap_or(Provider::Anthropic);
@@ -244,6 +485,9 @@ impl App {
     }
 
     fn ai_poll_one(&mut self, w: Which, gl: &glow::Context, ctx: &egui::Context) {
+        if w == Which::Live && self.ai.cc.is_some() {
+            self.cc_poll(ctx);
+        }
         let c = self.chat(w);
         if let Some((rx, _)) = &c.waiting {
             match rx.try_recv() {
@@ -368,6 +612,15 @@ impl App {
             _ => c.view.push(Item::Tool(item)),
         }
         c.outs.push(ToolOut { id: call.id, text, is_error: r.is_error, png });
+    }
+
+    /// Self-test: apply / skip, as the buttons do.
+    pub(super) fn ai_selftest_decide(&mut self, apply: bool) -> bool {
+        let asking = self.ai.asking.is_some();
+        if asking {
+            self.ai.decision = Some(apply);
+        }
+        asking
     }
 
     pub(super) fn ai_selftest_send(&mut self, w: Which, text: &str) {
@@ -540,8 +793,9 @@ impl App {
         });
         ui.horizontal(|ui| {
             let c = self.chat_ref(w);
-            let status = match &c.waiting {
-                Some((_, t)) => format!("thinking … {:.0} s", t.elapsed().as_secs_f32()),
+            let status = match c.waiting.as_ref().map(|x| x.1).or(c.cc_since) {
+                Some(_) if c.asking.is_some() => "waiting for apply / skip".into(),
+                Some(t) => format!("thinking … {:.0} s", t.elapsed().as_secs_f32()),
                 None if c.asking.is_some() => "waiting for apply / skip".into(),
                 None if c.hold > 0 || !c.pending.is_empty() => "working …".into(),
                 None => String::new(),
@@ -576,16 +830,45 @@ impl App {
         // ---- top: provider, model, key
         egui::Panel::top("ai_settings").show(ui, |ui| {
             ui.add_space(4.0);
+            let cc = is_claude_code(&self.cfg.ai_provider);
             ui.horizontal(|ui| {
                 let p = Provider::from_str(&self.cfg.ai_provider);
-                if widgets::choice(ui, p == Provider::Anthropic, "Anthropic").clicked() {
+                if widgets::choice(ui, !cc && p == Provider::Anthropic, "Anthropic").clicked() {
                     self.cfg.ai_provider = "anthropic".into();
                 }
-                if widgets::choice(ui, p == Provider::OpenAi, "OpenAI-compatible").on_hover_text("OpenAI, or a local server: Ollama (http://localhost:11434/v1), LM Studio (http://localhost:1234/v1) ...").clicked() {
+                if widgets::choice(ui, !cc && p == Provider::OpenAi, "OpenAI-compatible").on_hover_text("OpenAI, or a local server: Ollama (http://localhost:11434/v1), LM Studio (http://localhost:1234/v1) ...").clicked() {
                     self.cfg.ai_provider = "openai".into();
+                }
+                let found = self.cc_exe.get_or_insert_with(crate::claude_code::find).clone();
+                let tip = match &found {
+                    Some(p) => format!("your Claude Code ({}) runs the chat: your Claude Code login (no key here), and the MCP servers you added to it, so other programs are in the same chat", p.display()),
+                    None => "Claude Code is not installed (no `claude` found in PATH, ~/.local/bin or nvm)".into(),
+                };
+                let r = ui.add_enabled_ui(found.is_some() || cc, |ui| widgets::choice(ui, cc, "local Claude Code")).inner;
+                if r.on_hover_text(&tip).on_disabled_hover_text(&tip).clicked() {
+                    self.cfg.ai_provider = "claude-code".into();
                 }
                 ui.separator();
                 ui.label("model");
+                if cc {
+                    ui.add(egui::TextEdit::singleline(&mut self.cfg.ai_model_claude_code).desired_width(150.0).hint_text("Claude Code's default"));
+                    ui.menu_button("▾", |ui| {
+                        for m in std::iter::once("").chain(crate::claude_code::MODELS) {
+                            let label = if m.is_empty() { "default (Claude Code's)" } else { m };
+                            if ui.selectable_label(self.cfg.ai_model_claude_code == m, label).clicked() {
+                                self.cfg.ai_model_claude_code = m.into();
+                                ui.close();
+                            }
+                        }
+                    });
+                    ui.label("effort");
+                    for e in ["low", "medium", "high"] {
+                        if widgets::choice(ui, self.cfg.ai_effort == e, e).on_hover_text("how much it thinks: low = fastest").clicked() {
+                            self.cfg.ai_effort = e.into();
+                        }
+                    }
+                    return;
+                }
                 match p {
                     Provider::Anthropic => {
                         ui.add(egui::TextEdit::singleline(&mut self.cfg.ai_model_anthropic).desired_width(150.0));
@@ -609,6 +892,36 @@ impl App {
                     }
                 }
             });
+            if cc {
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new("uses your Claude Code login · no shell or file tools · tools of other programs always ask").weak())
+                        .on_hover_text("videoping starts `claude` in its own folder with videoping's MCP server added; MCP servers you added to Claude Code for all folders (claude mcp add -s user …) come along. It reaches videoping like any MCP client: \"read only\" in the general config applies to it too");
+                    ui.separator();
+                    let elsewhere = crate::claude_code::servers_elsewhere();
+                    let n = self.cfg.ai_cc_servers.iter().filter(|s| elsewhere.iter().any(|e| &e.0 == *s)).count();
+                    ui.menu_button(format!("servers ({n}) ▾"), |ui| {
+                        ui.label(egui::RichText::new("MCP servers you added to Claude Code in other folders; ticked ones come along").weak());
+                        if elsewhere.is_empty() {
+                            ui.label("none found");
+                        }
+                        for (name, dir, _) in &elsewhere {
+                            let mut on = self.cfg.ai_cc_servers.contains(name);
+                            if ui.checkbox(&mut on, name).on_hover_text(format!("added in {dir}")).changed() {
+                                self.cfg.ai_cc_servers.retain(|x| x != name);
+                                if on {
+                                    self.cfg.ai_cc_servers.push(name.clone());
+                                }
+                            }
+                        }
+                    })
+                    .response
+                    .on_hover_text("bring MCP servers of other folders into this chat (servers added for all folders, and your claude.ai connectors, come by themselves); /mcp in the chat lists what it has");
+                    ui.separator();
+                    ui.checkbox(&mut self.cfg.ai_ask, "ask before changes").on_hover_text("videoping's set / load / add effect wait for apply in the chat (for shows)");
+                });
+                ui.add_space(2.0);
+                return;
+            }
             ui.horizontal(|ui| {
                 let p = Provider::from_str(&self.cfg.ai_provider);
                 let (key, url, hint) = match p {
