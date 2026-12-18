@@ -151,16 +151,17 @@ visuals:
     is 1); so beat 1 is not detected, only the bpm and the beat phase
   - in videoping, two steps (the maker, 2026-12-18):
     1. audio input in the general config: a new group "audio" (device, channel, gain, on / off, level meter, latency
-       offset); pulsesrc / pipewiresrc, only listened to, never played; off by default
-    2. auto bpm: only when the audio input is on (else greyed out, hover says where to switch it on); an "auto"
+       offset); pulsesrc / pipewiresrc, only listened to, never played; off by default — built 2026-12-18
+       (features.md "audio"), without the latency offset: it belongs to the detector (step 2)
+    2. (built 2026-12-18, features.md "auto bpm", with the offset) auto bpm: only when the audio input is on (else greyed out, hover says where to switch it on); an "auto"
        switch on the global bpm tapper; the detected bpm and phase drive the 4 beat dots and everything that
        follows the bpm (clips and animations in bpm mode, jumpcut); ½x / 2x exist
-  - performance meter (the maker, 2026-12-18): the audio input and the beat detector get a resource meter like the
+  - performance meter (the maker, 2026-12-18; built 2026-12-18, both places): the audio input and the beat detector get a resource meter like the
     sources and effects (meter.rs, the grey level bars, off with the resource meters): CPU time of the analysis
     thread (ms per second, % of one core, measured with its thread CPU clock, cheap), shown in the audio group and
     next to "auto" on the bpm tapper; hover: CPU, audio buffer size / latency, dropped audio blocks; also in the MCP
     / ai `state`
-  - aligning beat 1: with auto on, the first beat dot is highlighted (a ring or "1" on it, so it reads as a button)
+  - aligning beat 1 (built 2026-12-18: a ring on the first dot): with auto on, the first beat dot is highlighted (a ring or "1" on it, so it reads as a button)
     and its hover says "press on the 1 to align the bar"; a press = now is beat 1 (the detector keeps the bpm and
     phase, only the count shifts); with auto off the dots stay as they are
   - how: onsets + tempo / beat tracking on the CPU (e.g. aubio, C, has tempo and beat tracking; or own: spectral

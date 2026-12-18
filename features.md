@@ -277,6 +277,8 @@ the prepare area uses two columns (see "layout of the tab live"):
 - drives jumpcut (clips and parameter ranges jump every N beats)
 - drives the speed of clips in bpm mode (beats per limited part)
 - drives the speed of animated parameter range sliders in bpm mode (beats per cycle)
+- auto bpm — decided + built 2026-12-18 (step 2 of the beat detector; the maker: "auto beat detection with
+  pressing the first circle to align it would be enough", "the bass is the beat"): see "auto bpm" under "audio"
 
 ## master (blackout, freeze, brightness)
 - one group in column 2, below the prepare grid, directly visible, no foldout
@@ -313,7 +315,7 @@ the prepare area uses two columns (see "layout of the tab live"):
 ## settings layout (output options, general config)
 - decided 2026-11-21: both are made of titled groups (thin frame, small grey title), labels in one column, controls aligned
   - output options: picture (resolution, frame rate) · screen (screen, connected, output window, fullscreen) · NDI (send + status, name, library folder) · GPU (renders on, NVIDIA)
-  - general config: display (resource meters) · recording (folder, add to finder) · MCP (server + status, port, read only, connect command)
+  - general config: display (resource meters) · recording (folder, add to finder) · audio (input, device, channel, gain, level; see "audio") · MCP (server + status, port, read only, connect command)
 - "NDI sending" is grey, not green (colors belong to the layers); errors stay red
 
 ## general config (fold open)
@@ -332,7 +334,7 @@ decided 2026-11-21: midi and mcp are two front ends to the same thing, so there 
 - control registry (src/control.rs): every controllable thing has a stable address, a kind and can be read and set
   - kinds: trigger (may still read a state, e.g. "is selected"), toggle, range (min..max, maybe whole numbers), choice; some addresses are read only
   - numbers in addresses count from 1, like the ui
-  - addresses: /master/blackout|freeze|brightness, /bpm (+ /bpm/tap|half|double), /record, /page, /layer/N/select|active|mix|mixtype|r|g|b|unload, /slot/N/load|select|state, /slot/N/fx/K/active|mix|mixtype|param/P, /slot/N/param/P (generator), /out/fx/K/...
+  - addresses: /master/blackout|freeze|brightness, /bpm (+ /bpm/tap|half|double|auto|one), /record, /page, /layer/N/select|active|mix|mixtype|r|g|b|unload, /slot/N/load|select|state, /slot/N/fx/K/active|mix|mixtype|param/P, /slot/N/param/P (generator), /out/fx/K/...
   - instances are addressed by their slot (decided 2026-11-21, was an internal instance id): /slot/9/... = slot 9 as in the grid (top-down per column, page 2 starts at 33); a binding to a slot controls whatever is in that slot
   - parameters are addressed by number (decided 2026-11-21, was the isf input name): /param/3 = the 3rd parameter, counted top-down like the parameter list in the ui (isf header order, image inputs left out); the names change constantly while shaders are developed, the number fits every shader and the twister ("the n-th parameter"); colors and events keep their number but are not controllable yet
   - aliases: /layer/N/fx/K/... and /layer/N/param/P reach whatever plays in layer N (the bhoreal effect pads); /page/slot/N/... = slot N of the page shown (the bhoreal follows the page)
@@ -706,7 +708,69 @@ earlier idea, decided 2026-11-21:
 - self-test: VIDEOPING_SELFTEST_DOC=<effect .fs> puts that effect first on the clip and opens its doc window (screenshot)
 
 ## audio
-- no audio: mp4 clips play without sound, no audio input / audio-reactive effects
+- no sound: mp4 clips play without sound, videoping plays no audio
+- audio input — decided + built 2026-12-18 (step 1 of the beat detector, ideas.md "audio analyzer"; the maker
+  reopened "no audio" for listening only): an input that is only listened to, never played; its level now, the
+  auto bpm next
+  - in the general config, group "audio": input on / off (default off) with status (rate, channels) and its
+    resource meter, device, channel (all mixed or one; shown when the device has more than one), gain (-24..+24 dB,
+    right-click 0 dB), level bar
+  - devices: GStreamer's device monitor (inputs and outputs, plugged / unplugged show up); an output is listened
+    to through its monitor, "<name> (what it plays)": music playing on the same laptop works without a cable;
+    "system default" = the input of the desktop's sound settings; a saved device that is not there shows
+    "(not connected)"
+  - opened with pulsesrc (plugins-good, already a dependency; PipeWire answers it through pipewire-pulse) by its
+    node name, which stays the same after a restart (PipeWire's serials, which pipewiresrc's target-object
+    takes, change); checked 2026-12-18: pipewiresrc on an output's monitor gave 1 channel, pulsesrc the real 2
+  - blocks of 10 ms (pulsesrc latency-time): the delay the analysis adds; F32 interleaved; handled in GStreamer's
+    streaming thread (no queue, no own thread); gain and channel change live (atomics), a new device reopens it
+  - errors (unplugged, refused): "not available" in red (hover: the error), tried again every 3 s
+  - level bar: -60..0 dB, peak (light grey, falls back 20 dB/s) over the RMS (dark grey), the peak's dB at the
+    end; red for a second when it touches full scale (clipping: turn the gain down; red = a problem, like errors)
+  - performance meter: CPU of the streaming thread (pulsesrc, conversion and the level all run in it), its
+    thread CPU clock over about a second, % of one core; the grey 3 bars like the other meters (< 2 % light,
+    < 10 % medium, else heavy), off with the resource meters; hover: CPU, block length, blocks, dropped blocks
+    (a DISCONT buffer after the first); measured 2026-12-18 (laptop, 44.1 kHz stereo): 0.8-0.9 % of one core
+  - MCP / ai `state`: one line (on / off, device, format, peak and RMS in dB, CPU, blocks, dropped)
+  - config.json: audio_on, audio_device, audio_channel, audio_gain_db (program settings, not the session)
+  - self-test: VIDEOPING_SELFTEST_AUDIO=1|<device key> (the input on; at 6 s the devices and the audio line are
+    printed); checked with a temporary null sink and a 440 Hz tone at 0.5 / 0.3: -6 / -10 dB peak, -9 dB RMS
+- auto bpm — decided + built 2026-12-18 (like Mind The Beat, https://mindthebeat.app/, but which beat is the 1 is
+  set by the user, not detected)
+  - the bpm row: TAP, **auto**, (its meter), 4 beat dots, slider, ½x, 2x; "auto" only with the audio input on
+    (greyed out, hover says where to switch it on); plum when on; "auto…" while it listens (not locked yet);
+    hover: what it hears (bpm, how sure)
+  - the 1: with auto on the first dot gets a ring (white on hover) and is a button: "press on the 1 of the bar:
+    the beat now becomes beat 1"; the nearest beat becomes 1, the count moves forward by whole beats, tempo and
+    phase stay
+  - the bpm stays a whole number (the slider, MIDI, tap); the beat clock is pulled softly (time constant ~¼ s,
+    never backwards) onto the beats it hears, so the rounding does not drift; tempo changes by auto make no undo step
+  - ½x / 2x in auto: what it hears times ½ / 2 (bpm_auto_mult, 0.25..4, saved with the session; e.g. it hears the
+    double time of the hi-hats); switching auto on starts at × 1
+  - TAP, the slider and a bpm set by MIDI / MCP end auto (by hand wins)
+  - offset (general config → audio, -300..+300 ms, default 0): moves the beats it hears; − = earlier (a
+    projector that lags behind the sound)
+  - MIDI / MCP: /bpm/auto (toggle), /bpm/one (trigger: beat 1 now); /bpm/half and /bpm/double follow auto;
+    `state` shows "bpm 128 (auto: hears 128.0 bpm, sure 78 %, beat 1 of 4)"
+  - session: bpm_auto, bpm_auto_mult; config: audio_offset_ms
+  - the detector (audio.rs) runs only while auto is on, in the audio input's streaming thread (the same meter):
+    1024-point FFT every 512 samples (~86 / s), spectral flux of the log magnitudes (ln(1 + |X|): stronger
+    compression let hi-hats weigh like the bass) as two onset curves: the bass (up to 200 Hz) and the whole
+    spectrum; the last 6 s of a curve minus its moving average (0.4 s); its autocorrelation over 60..200 bpm,
+    weighted towards 120 bpm (log-normal, 0.9 octaves) plus half the autocorrelation at the double period; finer
+    from the peaks at 2, 3, 4 beats' distance (one frame is ~11 ms); the beats: a comb at that tempo over the
+    last 4 s (newer beats weigh more); 5 estimates a second
+  - the bass is the beat (the maker): the bass curve decides; the whole spectrum only when the bass repeats
+    unclearly (confidence < 0.1) and the spectrum is clearly better; without that hi-hats on the off-beats put
+    the beats between the kicks and 85 bpm read as 170
+  - following: small changes smoothly (0.8 / 0.2), a new tempo when it came 4 times in a row (~0.8 s; tempo
+    jumps like 122 -> 140 without tapping); locked = held for 2 estimates and confidence > 0.08; silence = nothing
+  - unit tests (synthetic: a 60 Hz thump per beat, hi-hats on the off-beats, noise): 128 / 95 / 174 / 85 / 70 bpm
+    within 0.5 bpm and the beats within 30 ms, -26 dB quiet, a jump 122 -> 140, silence never locks
+  - self-test: VIDEOPING_SELFTEST_AUTOBPM=1 with _AUDIO (auto on at 9 s, from 13 s every 2 s the bpm line and the
+    beat clock against the heard beats, the first dot pressed once); 2026-12-18 with an 80 Hz tick at 128 bpm into
+    a null sink: 128.0 bpm, the clock within 0.01 beat (~5 ms) of the beats, CPU 0.8 % of one core
+  - not built: finding the 1 by itself (Mind The Beat uses a neural model); Ableton Link / MIDI clock out
 
 ## gpu (hybrid laptops)
 - the gpu in use is shown in the output options ("gpu: ...") and printed at start

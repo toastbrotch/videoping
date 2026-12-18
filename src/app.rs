@@ -119,6 +119,14 @@ pub struct App {
     capture_pick: Option<(crate::capture::Capture, Option<usize>)>,
     /// cameras and capture devices (started when the finder's inputs are first shown)
     cam_mon: Option<crate::camera::Monitor>,
+    /// audio inputs and outputs (started when the general config is first opened)
+    audio_mon: Option<crate::audio::Monitor>,
+    /// the audio input while it is on (general config, "audio")
+    audio: Option<crate::audio::Input>,
+    /// why the audio input could not be opened, and when it was tried (tried again every 3 s)
+    audio_err: Option<(String, Instant)>,
+    /// the level bar: peak (falls back slowly), when it last touched full scale, when it was updated
+    audio_peak: (f32, Option<Instant>, Instant),
     finder_new_root: String,
     /// videopong.net in the finder: search, thumbnails, downloads
     vp: crate::videopong::Videopong,
@@ -449,6 +457,10 @@ impl App {
             finder_sel: None,
             capture_pick: None,
             cam_mon: None,
+            audio_mon: None,
+            audio: None,
+            audio_err: None,
+            audio_peak: (0.0, None, Instant::now()),
             finder_new_root: String::new(),
             vp: Default::default(),
             vp_tex: HashMap::new(),
@@ -479,6 +491,10 @@ impl App {
                     ai_key_anthropic: if std::env::var_os("VIDEOPING_SELFTEST_AI").is_some() { "selftest".into() } else { String::new() },
                     grid_cols: grid.0,
                     grid_rows: grid.1,
+                    // VIDEOPING_SELFTEST_AUDIO: the audio input on (the system's default input)
+                    audio_on: std::env::var_os("VIDEOPING_SELFTEST_AUDIO").is_some(),
+                    // VIDEOPING_SELFTEST_AUDIO=<device key> opens that device ("1" = the default)
+                    audio_device: std::env::var("VIDEOPING_SELFTEST_AUDIO").ok().filter(|k| k != "1").unwrap_or_default(),
                     ..Default::default()
                 }
             } else {
@@ -821,6 +837,7 @@ impl App {
 
     fn tap(&mut self) {
         self.undo_absorb = true;
+        self.s.bpm_auto = false; // tapping takes over from auto bpm
         let now = Instant::now();
         if self.taps.last().is_some_and(|t| now.duration_since(*t).as_secs_f32() > 2.0) {
             self.taps.clear();
@@ -835,6 +852,53 @@ impl App {
             self.s.bpm = bpm.round().clamp(20.0, 300.0);
         }
         self.beat = self.beat.floor() + 1.0; // tap = downbeat
+    }
+
+    /// Auto bpm: the beat now (the nearest) becomes beat 1 of the bar. Only the count moves (forward,
+    /// by whole beats), tempo and phase stay.
+    fn bar_one(&mut self) {
+        let k = (self.beat.round() as i64).rem_euclid(4);
+        self.beat += ((4 - k) % 4) as f64;
+    }
+
+    /// Auto bpm is on and the audio input runs.
+    fn auto_active(&self) -> bool {
+        self.s.bpm_auto && self.cfg.audio_on && self.audio.as_ref().is_some_and(|a| a.error.is_none())
+    }
+
+    /// Auto bpm, once per video frame (after the beat clock moved on): the tempo from the beat detector
+    /// (rounded, bpm are whole), and the beat clock pulled softly onto the beats it hears (the
+    /// latency offset moves them).
+    fn auto_bpm(&mut self, dt: f32) {
+        let active = self.auto_active();
+        if let Some(a) = self.audio.as_ref() {
+            a.set_detect(active);
+        }
+        if !active {
+            return;
+        }
+        let Some(b) = self.audio.as_ref().and_then(|a| a.beat()).filter(|b| b.locked) else { return };
+        let mult = self.s.bpm_auto_mult;
+        let bpm = (b.bpm * mult).round().clamp(20.0, 300.0);
+        if bpm != self.s.bpm {
+            self.s.bpm = bpm;
+            self.undo_absorb = true; // no undo step for every tempo the music has
+        }
+        // the phase in the detector's beats (with ½x / 2x one clock beat is 2 / ½ of them)
+        let now = Instant::now();
+        let since = if now >= b.last { (now - b.last).as_secs_f64() } else { -(b.last - now).as_secs_f64() } - self.cfg.audio_offset_ms as f64 / 1000.0;
+        let target = (since * b.bpm as f64 / 60.0).rem_euclid(1.0);
+        let cur = (self.beat / mult as f64).rem_euclid(1.0);
+        let mut e = target - cur;
+        if e > 0.5 {
+            e -= 1.0;
+        } else if e < -0.5 {
+            e += 1.0;
+        }
+        // soft (about a quarter second), never backwards
+        let step = dt as f64 * self.s.bpm as f64 / 60.0;
+        let corr = (e * mult as f64 * (1.0 - (-(dt as f64) * 4.0).exp())).max(-0.8 * step);
+        self.beat += corr;
     }
 
     // ------------------------------------------------------------------ frame
@@ -888,6 +952,8 @@ impl App {
         self.video_frames += 1;
         let beat_prev = self.beat;
         self.beat += dt as f64 * self.s.bpm as f64 / 60.0;
+        self.auto_bpm(dt);
+        let r = self.r.as_mut().expect("the renderer was made above");
 
         // NDI discovery: start as soon as libndi can be loaded (retry every 5 s)
         if self.ndi_finder.is_none() && self.ndi_finder_try.is_none_or(|t| t.elapsed().as_secs() >= 5) {
@@ -1358,6 +1424,7 @@ impl App {
         match crate::control::set(&mut self.s, &self.infos, addr, value)? {
             crate::control::Effect::None => {}
             crate::control::Effect::Tap => self.tap(),
+            crate::control::Effect::BarOne => self.bar_one(),
             crate::control::Effect::Record(on) => {
                 if on != self.control_ext().recording {
                     self.rec_request = Some(on);
@@ -1791,6 +1858,93 @@ impl App {
 
     /// Once per frame: a window capture picked in the finder becomes an instance in the first free
     /// slot (selected, its page shown); cancelled or failed: the status line says so.
+    /// The audio input follows the general config: opened when on, closed when off, reopened when
+    /// the device changes; gain and channel are changed while it runs. After an error (unplugged,
+    /// refused) it is tried again every 3 s.
+    fn audio_sync(&mut self) {
+        let c = &self.cfg;
+        if !c.audio_on {
+            self.audio = None;
+            self.audio_err = None;
+            return;
+        }
+        if self.audio.as_ref().is_some_and(|a| a.key != c.audio_device || a.error.is_some()) {
+            if let Some(e) = self.audio.take().and_then(|mut a| a.error.take()) {
+                self.audio_err = Some((e, Instant::now()));
+            }
+        }
+        if self.audio.is_none() && self.audio_err.as_ref().is_none_or(|(_, t)| t.elapsed() > std::time::Duration::from_secs(3)) {
+            match crate::audio::Input::open(&c.audio_device, c.audio_channel, c.audio_gain_db) {
+                Ok(a) => {
+                    self.audio = Some(a);
+                    self.audio_err = None;
+                }
+                Err(e) => self.audio_err = Some((e, Instant::now())),
+            }
+        }
+        if let Some(a) = self.audio.as_mut() {
+            a.set_gain_db(c.audio_gain_db);
+            a.set_channel(c.audio_channel);
+            a.poll();
+            // the level bar: jumps up, falls back by 20 dB per second
+            let p = a.take_peak();
+            let dt = self.audio_peak.2.elapsed().as_secs_f32().min(0.5);
+            self.audio_peak.2 = Instant::now();
+            let fallen = self.audio_peak.0 * crate::audio::db_to_gain(-20.0 * dt);
+            self.audio_peak.0 = p.max(fallen);
+            if p >= 0.999 {
+                self.audio_peak.1 = Some(Instant::now());
+            }
+        } else {
+            self.audio_peak = (0.0, None, Instant::now());
+        }
+    }
+
+    /// The bpm for the MCP / ai state: the number, and what auto bpm does.
+    pub(crate) fn bpm_text(&self) -> String {
+        let auto = if !self.s.bpm_auto {
+            String::new()
+        } else if !self.auto_active() {
+            " (auto bpm on, but the audio input is off)".into()
+        } else {
+            match self.audio.as_ref().and_then(|a| a.beat()) {
+                Some(b) if b.locked => format!(
+                    " (auto: hears {:.1} bpm{}, sure {:.0} %, beat {} of 4)",
+                    b.bpm,
+                    if self.s.bpm_auto_mult != 1.0 { format!(" × {}", self.s.bpm_auto_mult) } else { String::new() },
+                    b.confidence * 100.0,
+                    (self.beat.rem_euclid(4.0)).floor() as u32 + 1
+                ),
+                _ => " (auto: listening)".into(),
+            }
+        };
+        format!("{}{auto}", self.s.bpm)
+    }
+
+    /// The audio input in one line (MCP / ai state, self-test).
+    pub(crate) fn audio_text(&self) -> String {
+        if !self.cfg.audio_on {
+            return "audio input: off".into();
+        }
+        let dev = if self.cfg.audio_device.is_empty() { "system default" } else { self.cfg.audio_device.as_str() };
+        match (&self.audio, &self.audio_err) {
+            (Some(a), _) => {
+                let st = a.stats();
+                let fmt = st.format.map(|(r, c, b)| format!("{r} Hz, {c} ch, blocks of {b:.0} ms")).unwrap_or("starting".into());
+                format!(
+                    "audio input: on ({dev}; {fmt}); level {:.0} dB peak, {:.0} dB rms; CPU {:.1} % of one core; {} blocks, {} dropped",
+                    crate::audio::to_db(self.audio_peak.0),
+                    crate::audio::to_db(st.rms),
+                    st.cpu_percent,
+                    st.blocks,
+                    st.dropped
+                )
+            }
+            (None, Some((e, _))) => format!("audio input: on ({dev}), not available: {e}"),
+            _ => format!("audio input: on ({dev}), starting"),
+        }
+    }
+
     fn capture_poll(&mut self) {
         use crate::capture::State;
         let Some(state) = self.capture_pick.as_ref().map(|c| c.0.state()) else { return };
@@ -2996,25 +3150,77 @@ impl App {
         ui.label("bpm");
         // one line: TAP, beat dots, bpm slider (takes the rest), ½x 2x
         ui.horizontal(|ui| {
-            if ui.add(egui::Button::new(egui::RichText::new("TAP").strong()).min_size(vec2(56.0, 28.0))).clicked() {
+            if ui
+                .add(egui::Button::new(egui::RichText::new("TAP").strong()).min_size(vec2(56.0, 28.0)))
+                .on_hover_text("tap the tempo (ends auto bpm)")
+                .clicked()
+            {
                 self.tap();
+            }
+            // auto bpm: only with the audio input on
+            let audio_ok = self.cfg.audio_on && self.audio.as_ref().is_some_and(|a| a.error.is_none());
+            let active = self.auto_active();
+            let beat = self.audio.as_ref().and_then(|a| a.beat());
+            let tip = if !audio_ok {
+                "auto bpm: the tempo from the audio input. Switch the input on first: general config → audio".to_string()
+            } else if !active {
+                "auto bpm: the tempo from the audio input (the bass is the beat)".to_string()
+            } else {
+                match beat {
+                    Some(b) if b.locked => format!(
+                        "auto bpm: hears {:.1} bpm{}, sure {:.0} %\npress the first dot on the 1 of the bar",
+                        b.bpm,
+                        if self.s.bpm_auto_mult != 1.0 { format!(" (× {})", self.s.bpm_auto_mult) } else { String::new() },
+                        (b.confidence * 100.0).min(100.0)
+                    ),
+                    _ => "auto bpm: listening …".to_string(),
+                }
+            };
+            let r = ui.add_enabled_ui(audio_ok, |ui| widgets::choice(ui, active, if active && !beat.is_some_and(|b| b.locked) { "auto…" } else { "auto" })).inner;
+            if r.on_hover_text(&tip).on_disabled_hover_text(&tip).clicked() {
+                self.s.bpm_auto = !active;
+                if self.s.bpm_auto {
+                    self.s.bpm_auto_mult = 1.0;
+                }
+            }
+            if active && self.cfg.meters {
+                if let Some(st) = self.audio.as_ref().map(|a| a.stats()) {
+                    let level = if st.cpu_percent < 2.0 { 1 } else if st.cpu_percent < 10.0 { 2 } else { 3 };
+                    widgets::meter(ui, level, &format!("audio input and beat detection: CPU {:.1} % of one core", st.cpu_percent));
+                }
             }
             let beat_in_bar = (self.beat.rem_euclid(4.0)).floor() as usize;
             let frac = self.beat.fract() as f32;
+            let mut one = false;
             for i in 0..4 {
-                let (rect, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
+                // auto bpm: the first dot is a button (ringed): press it on the 1 of the bar
+                let first = active && i == 0;
+                let (rect, resp) = ui.allocate_exact_size(vec2(14.0, 14.0), if first { Sense::click() } else { Sense::hover() });
                 let on = i == beat_in_bar;
                 let c = if on { ACCENT.gamma_multiply(1.0 - frac * 0.7) } else { Color32::from_gray(50) };
                 ui.painter().circle_filled(rect.center(), 5.0, c);
+                if first {
+                    let ring = if resp.hovered() { Color32::WHITE } else { Color32::from_gray(150) };
+                    ui.painter().circle_stroke(rect.center(), 6.5, egui::Stroke::new(1.2, ring));
+                    one |= resp.on_hover_text("press on the 1 of the bar: the beat now becomes beat 1").clicked();
+                }
+            }
+            if one {
+                self.bar_one();
             }
             let gap = ui.spacing().item_spacing.x;
             ui.spacing_mut().slider_width = fill_slider_width(ui, 2.0 * (widgets::BTN.x + gap));
-            ui.add(egui::Slider::new(&mut self.s.bpm, 20.0..=300.0).step_by(1.0).fixed_decimals(0)).on_hover_text("bpm");
-            if widgets::btn(ui, "½x").clicked() {
-                self.s.bpm = (self.s.bpm * 0.5).round().max(20.0);
+            let r = ui.add(egui::Slider::new(&mut self.s.bpm, 20.0..=300.0).step_by(1.0).fixed_decimals(0));
+            if r.changed() {
+                self.s.bpm_auto = false; // a tempo set by hand ends auto bpm
             }
-            if widgets::btn(ui, "2x").clicked() {
-                self.s.bpm = (self.s.bpm * 2.0).round().min(300.0);
+            r.on_hover_text(if active { "bpm (from the audio; moving it ends auto bpm)" } else { "bpm" });
+            let (h, d) = if active { ("½x what it hears", "2x what it hears") } else { ("half the bpm", "double the bpm") };
+            if widgets::btn(ui, "½x").on_hover_text(h).clicked() {
+                self.s.bpm_half();
+            }
+            if widgets::btn(ui, "2x").on_hover_text(d).clicked() {
+                self.s.bpm_double();
             }
         });
     }
@@ -3273,6 +3479,7 @@ impl App {
                 self.s.finder_roots.push(dir);
                 self.rescan_finder();
             }
+            self.config_audio(ui);
             widgets::config_group(ui, "MCP (AI control)", |ui| {
                 widgets::config_row(ui, "server", |ui| {
                     ui.checkbox(&mut self.cfg.mcp, "on").on_hover_text("lets Claude Code and other MCP clients read and control videoping (localhost only)");
@@ -3305,6 +3512,107 @@ impl App {
                 if let Err(e) = save_config(&self.cfg) {
                     self.set_status(e);
                 }
+            }
+        });
+    }
+
+    /// The "audio" group of the general config: the input (listened to, never played), its level
+    /// and its performance meter.
+    fn config_audio(&mut self, ui: &mut Ui) {
+        let devices: Vec<crate::audio::Device> = self.audio_mon.get_or_insert_with(crate::audio::Monitor::new).devices().to_vec();
+        let stats = self.audio.as_ref().map(|a| a.stats());
+        let meters = self.cfg.meters;
+        let (peak, clipped) = (self.audio_peak.0, self.audio_peak.1.is_some_and(|t| t.elapsed().as_secs_f32() < 1.0));
+        let err = self.audio_err.as_ref().map(|e| e.0.clone());
+        let c = &mut self.cfg;
+        widgets::config_group(ui, "audio", |ui| {
+            widgets::config_row(ui, "input", |ui| {
+                ui.checkbox(&mut c.audio_on, "on").on_hover_text("listens to an audio input (never plays it): its level now, the beat detection later");
+                if !c.audio_on {
+                    return;
+                }
+                match (&stats, &err) {
+                    (Some(st), _) => {
+                        let txt = match st.format {
+                            Some((rate, ch, _)) => format!("{} kHz · {ch} ch", rate as f32 / 1000.0),
+                            None => "starting".into(),
+                        };
+                        ui.label(egui::RichText::new(txt).weak().size(widgets::BTN_TEXT));
+                        if meters {
+                            let level = if st.cpu_percent < 2.0 { 1 } else if st.cpu_percent < 10.0 { 2 } else { 3 };
+                            let block = st.format.map(|f| format!("{:.0} ms", f.2)).unwrap_or("-".into());
+                            widgets::meter(
+                                ui,
+                                level,
+                                &format!(
+                                    "audio input: CPU {:.1} % of one core (capture, conversion, level)\n\
+                                     blocks of {block} (the delay it adds), {} blocks\n\
+                                     dropped: {}",
+                                    st.cpu_percent, st.blocks, st.dropped
+                                ),
+                            );
+                        }
+                    }
+                    (None, Some(e)) => {
+                        ui.colored_label(Color32::RED, "not available").on_hover_text(format!("{e}\n(tried again every 3 s)"));
+                    }
+                    _ => {}
+                }
+            });
+            widgets::config_row(ui, "device", |ui| {
+                let name_of = |key: &str| match devices.iter().find(|d| d.key == key) {
+                    _ if key.is_empty() => "system default".to_string(),
+                    Some(d) => d.name.clone(),
+                    None => format!("{key} (not connected)"),
+                };
+                egui::ComboBox::from_id_salt("audio_device")
+                    .selected_text(name_of(&c.audio_device))
+                    .width(ui.available_width())
+                    .truncate()
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut c.audio_device, String::new(), "system default")
+                            .on_hover_text("the input chosen in the desktop's sound settings");
+                        let mut was_monitor = false;
+                        for d in &devices {
+                            if d.monitor && !was_monitor {
+                                ui.separator();
+                                was_monitor = true;
+                            }
+                            let tip = if d.monitor { "what this output plays (e.g. music on this computer)" } else { "an input (microphone, line in, audio interface)" };
+                            ui.selectable_value(&mut c.audio_device, d.key.clone(), &d.name).on_hover_text(tip);
+                        }
+                    });
+            });
+            let chans = stats
+                .as_ref()
+                .and_then(|s| s.format.map(|f| f.1))
+                .or_else(|| devices.iter().find(|d| d.key == c.audio_device).map(|d| d.channels))
+                .unwrap_or(2);
+            if chans > 1 {
+                widgets::config_row(ui, "channel", |ui| {
+                    let label = |n: u32| if n == 0 { "all (mixed)".to_string() } else { format!("{n}") };
+                    egui::ComboBox::from_id_salt("audio_channel").selected_text(label(c.audio_channel)).show_ui(ui, |ui| {
+                        for n in 0..=chans {
+                            ui.selectable_value(&mut c.audio_channel, n, label(n));
+                        }
+                    });
+                });
+            }
+            widgets::config_row(ui, "gain", |ui| {
+                let r = widgets::value_slider(ui, &mut c.audio_gain_db, -24.0, 24.0, false).on_hover_text("gain in dB (right-click: 0 dB)");
+                if r.secondary_clicked() {
+                    c.audio_gain_db = 0.0;
+                }
+            });
+            widgets::config_row(ui, "offset", |ui| {
+                ui.add(egui::DragValue::new(&mut c.audio_offset_ms).range(-300.0..=300.0).speed(1.0).suffix(" ms").fixed_decimals(0))
+                    .on_hover_text("auto bpm: moves the beats it hears; − = earlier (e.g. a projector that lags behind the sound), + = later");
+            });
+            if c.audio_on {
+                widgets::config_row(ui, "level", |ui| {
+                    let rms = stats.as_ref().map(|s| s.rms).unwrap_or(0.0);
+                    widgets::level_bar(ui, peak, rms, clipped);
+                });
             }
         });
     }
@@ -3806,6 +4114,7 @@ impl eframe::App for App {
         self.maps.poll();
         self.vp_poll();
         self.capture_poll();
+        self.audio_sync();
         self.sync_fav_infos();
         if let Some(p) = self.edit_request.take() {
             self.shader_open(p);
@@ -5180,6 +5489,42 @@ impl App {
                 CAM.store(2, Ordering::Relaxed);
                 let id = self.s.slots[16].as_ref().map(|i| i.id).unwrap_or(0);
                 eprintln!("selftest camera: status {:?}", self.r.as_ref().and_then(|r| r.camera_status.get(&id).cloned()));
+            }
+        }
+        // VIDEOPING_SELFTEST_AUDIO: the audio input (on from the start) and its devices, printed at 6 s;
+        // VIDEOPING_SELFTEST_AUTOBPM=1: auto bpm on at 9 s (after the click script's "new"), every 2 s
+        // from 13 s the bpm line and how far the beat clock is from the ticks (needs _STAY >= 20)
+        if std::env::var_os("VIDEOPING_SELFTEST_AUDIO").is_some() {
+            use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+            static DONE: AtomicBool = AtomicBool::new(false);
+            static AUTO: AtomicU32 = AtomicU32::new(0);
+            if secs > 6.0 && !DONE.swap(true, Ordering::Relaxed) {
+                for d in self.audio_mon.get_or_insert_with(crate::audio::Monitor::new).devices() {
+                    eprintln!("selftest audio: device {:?} {:?}, {} ch{}", d.key, d.name, d.channels, if d.monitor { ", output" } else { "" });
+                }
+                eprintln!("selftest {}", self.audio_text());
+            }
+            if std::env::var_os("VIDEOPING_SELFTEST_AUTOBPM").is_some() {
+                let step = AUTO.load(Ordering::Relaxed);
+                if step == 0 && secs > 9.0 {
+                    AUTO.store(1, Ordering::Relaxed);
+                    self.s.bpm_auto = true;
+                }
+                if step >= 1 && secs > 11.0 + 2.0 * step as f32 {
+                    AUTO.store(step + 1, Ordering::Relaxed);
+                    if step == 3 {
+                        // the first dot pressed: the nearest beat becomes 1 (expected: bar position ~0 or ~3.9x)
+                        self.bar_one();
+                        eprintln!("selftest auto bpm: beat 1 set, bar position {:.2}", self.beat.rem_euclid(4.0));
+                    }
+                    let b = self.audio.as_ref().and_then(|a| a.beat());
+                    // the beat clock against the heard beats, in beats (0 = on them)
+                    let err = b.map(|b| {
+                        let e = (Instant::now().saturating_duration_since(b.last).as_secs_f64() * b.bpm as f64 / 60.0 - self.beat).rem_euclid(1.0);
+                        if e > 0.5 { e - 1.0 } else { e }
+                    });
+                    eprintln!("selftest auto bpm: bpm {}; clock vs heard beats {:?} beats; detector {:?}", self.bpm_text(), err.map(|e| (e * 1000.0).round() / 1000.0), b.map(|b| (b.bpm, b.confidence, b.locked)));
+                }
             }
         }
         // NDI input test: receive our own NDI output as soon as it is discovered

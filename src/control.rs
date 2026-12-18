@@ -9,6 +9,8 @@
 //! /master/brightness                         range 0..1
 //! /bpm                                       range 20..300 (whole bpm)
 //! /bpm/tap  /bpm/half  /bpm/double           trigger
+//! /bpm/auto                                  toggle (auto bpm from the audio input)
+//! /bpm/one                                   trigger (auto bpm: now is beat 1 of the bar)
 //! /record                                    toggle (needs the app: Effect::Record)
 //! /page                                      range 1..pages (whole numbers)
 //! /layer/N/select                            trigger, reads "is selected"
@@ -102,6 +104,8 @@ impl Value {
 pub enum Effect {
     None,
     Tap,
+    /// auto bpm: the beat now is the 1
+    BarOne,
     Record(bool),
 }
 
@@ -143,6 +147,8 @@ pub fn list(s: &Session, infos: &Infos) -> Vec<Desc> {
         d("/bpm/tap".into(), "tap", Kind::Trigger),
         d("/bpm/half".into(), "bpm ½x", Kind::Trigger),
         d("/bpm/double".into(), "bpm 2x", Kind::Trigger),
+        d("/bpm/auto".into(), "auto bpm", Kind::Toggle),
+        d("/bpm/one".into(), "auto bpm: beat 1 now", Kind::Trigger),
         d("/record".into(), "record", Kind::Toggle),
         d("/page".into(), "prepare page", Kind::Range { min: 1.0, max: s.pages() as f32, integer: true }),
     ];
@@ -408,7 +414,8 @@ pub fn get(s: &Session, infos: &Infos, ext: Ext, addr: &str) -> Option<Value> {
         ["master", "freeze"] => Some(Value::Bool(s.master.freeze)),
         ["master", "brightness"] => Some(Value::Num(if s.master.blackout { 0.0 } else { s.master.brightness })),
         ["bpm"] => Some(Value::Num(s.bpm)),
-        ["bpm", "tap" | "half" | "double"] => None,
+        ["bpm", "auto"] => Some(Value::Bool(s.bpm_auto)),
+        ["bpm", "tap" | "half" | "double" | "one"] => None,
         ["record"] => Some(Value::Bool(ext.recording)),
         ["page"] => Some(Value::Num((s.page + 1) as f32)),
         ["layer", n, field] => {
@@ -499,10 +506,16 @@ pub fn set(s: &mut Session, infos: &Infos, addr: &str, value: &Value) -> Result<
         ["master", "freeze"] => s.master.freeze = want_bool()?,
         // like the slider: pulling it up during a blackout ends the blackout (fade in)
         ["master", "brightness"] => s.master.set_brightness(want_num()?),
-        ["bpm"] => s.bpm = want_num()?.round().clamp(20.0, 300.0),
+        // a tempo set by hand ends auto bpm; ½x / 2x in auto correct what it hears
+        ["bpm"] => {
+            s.bpm = want_num()?.round().clamp(20.0, 300.0);
+            s.bpm_auto = false;
+        }
         ["bpm", "tap"] => return Ok(Effect::Tap),
-        ["bpm", "half"] => s.bpm = (s.bpm * 0.5).round().max(20.0),
-        ["bpm", "double"] => s.bpm = (s.bpm * 2.0).round().min(300.0),
+        ["bpm", "half"] => s.bpm_half(),
+        ["bpm", "double"] => s.bpm_double(),
+        ["bpm", "auto"] => s.bpm_auto = want_bool()?,
+        ["bpm", "one"] => return Ok(Effect::BarOne),
         ["record"] => return Ok(Effect::Record(want_bool()?)),
         ["page"] => s.page = (want_num()?.round() as usize).clamp(1, s.pages()) - 1,
         ["layer", n, field] => {

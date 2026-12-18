@@ -605,6 +605,20 @@ pub struct Config {
     pub grid_cols: usize,
     #[serde(default = "grid_rows")]
     pub grid_rows: usize,
+    /// audio input (listened to, never played; for the level and the beat detector)
+    #[serde(default)]
+    pub audio_on: bool,
+    /// pulse name of the device ("" = the system's default input; "<output>.monitor" = what it plays)
+    #[serde(default)]
+    pub audio_device: String,
+    /// 0 = all channels mixed, n = channel n
+    #[serde(default)]
+    pub audio_channel: u32,
+    #[serde(default)]
+    pub audio_gain_db: f32,
+    /// auto bpm: + = the beat clock later than the sound, - = earlier (a projector or screen that lags)
+    #[serde(default)]
+    pub audio_offset_ms: f32,
 }
 
 fn grid_cols() -> usize {
@@ -652,6 +666,11 @@ impl Default for Config {
             ai_images: true,
             grid_cols: GRID_COLS,
             grid_rows: GRID_ROWS,
+            audio_on: false,
+            audio_device: String::new(),
+            audio_channel: 0,
+            audio_gain_db: 0.0,
+            audio_offset_ms: 0.0,
         }
     }
 }
@@ -678,6 +697,12 @@ pub struct Session {
     pub layers: [Layer; NUM_LAYERS],
     pub selected_layer: usize,
     pub bpm: f32,
+    /// auto bpm: the tempo from the audio input's beat detector (needs the audio input on)
+    #[serde(default)]
+    pub bpm_auto: bool,
+    /// auto bpm: ½x / 2x on what it hears (e.g. 0.5 when it hears the hi-hats' double time)
+    #[serde(default = "one")]
+    pub bpm_auto_mult: f32,
     pub output_effects: Vec<EffectInst>,
     pub master: Master,
     pub output: OutputOptions,
@@ -753,6 +778,8 @@ impl Default for Session {
             layers: Default::default(),
             selected_layer: 0,
             bpm: 120.0,
+            bpm_auto: false,
+            bpm_auto_mult: 1.0,
             output_effects: vec![],
             master: Master::default(),
             output: OutputOptions::default(),
@@ -766,6 +793,24 @@ impl Default for Session {
 }
 
 impl Session {
+    /// ½x: the tempo, or in auto bpm what it hears
+    pub fn bpm_half(&mut self) {
+        if self.bpm_auto {
+            self.bpm_auto_mult = (self.bpm_auto_mult * 0.5).max(0.25);
+        } else {
+            self.bpm = (self.bpm * 0.5).round().max(20.0);
+        }
+    }
+
+    /// 2x: the tempo, or in auto bpm what it hears
+    pub fn bpm_double(&mut self) {
+        if self.bpm_auto {
+            self.bpm_auto_mult = (self.bpm_auto_mult * 2.0).min(4.0);
+        } else {
+            self.bpm = (self.bpm * 2.0).round().min(300.0);
+        }
+    }
+
     pub fn new_id(&mut self) -> u64 {
         let id = self.next_id;
         self.next_id += 1;

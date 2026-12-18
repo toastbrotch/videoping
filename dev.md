@@ -110,6 +110,8 @@ Useful env vars:
 | `VIDEOPING_SELFTEST_SHADERS=<folder>` | compile every `.fs` in that folder on the GPU, print ok (with the compile time) / FAIL per file, quit |
 | `VIDEOPING_SELFTEST_FINDER_CAT=effects\|generators\|inputs` | that finder category open instead of clips (screenshot of the shaders with their footprint) |
 | `VIDEOPING_SELFTEST_CAMERA=<device>` | that camera (e.g. /dev/video0) into slot 17 at 9 s; at 14 s the device list (modes, best mode) and its status (size @ fps or the error) are printed. Uses a real camera: its light goes on |
+| `VIDEOPING_SELFTEST_AUDIO=1\|<device key>` | the audio input on (1 = the system default, else that device, e.g. `<sink>.monitor`); at 6 s the device list and the audio line of the MCP state (format, peak / RMS, CPU, blocks, dropped) are printed. For a known signal: `pactl load-module module-null-sink sink_name=vp_selftest`, a tone into it (`gst-launch-1.0 audiotestsrc volume=0.5 is-live=true ! pulsesink device=vp_selftest`), `=vp_selftest.monitor` (expected: -6 dB peak), then `pactl unload-module` |
+| `VIDEOPING_SELFTEST_AUTOBPM=1` | with `_AUDIO=<device>` and `_STAY=24`: auto bpm on at 9 s; from 13 s every 2 s the bpm line and the beat clock against the heard beats (0 = on them), at 17 s the first dot pressed (bar position ~0). With the null sink: `audiotestsrc wave=ticks freq=80 tick-interval=468750000 volume=0.7 is-live=true` (128 bpm; expected 128.0 bpm, within ±0.02 beats) |
 | `VIDEOPING_SELFTEST_GRID=<cols>x<rows>` | the prepare grid size for the self-test (default 4x8; the user's config is never read for it) |
 | `VIDEOPING_SELFTEST_FOOTPRINT=<dir>[:<dir>]` | every `.fs` there for 3 s, as the resource meter sees it: a generator live in L1, an effect alone on the clip in L2; prints its GPU ms, % of a 60 fps frame and the meter's step (= its `FOOTPRINT`), then quits. Run on an integrated laptop GPU (the reference), with `VIDEOPING_SELFTEST_STAY` ≥ 2 + 3 × the number of shaders |
 | `VIDEOPING_SELFTEST_SAVEAS=1` | the clip effect is a copy of pixelate in the self-test folder; it gets an animated size (20..60 bounce), shape 1 and an Add mix at 70 %; real click on "save as…", Enter; prints the copy's DEFAULTs and VIDEOPING data, that the effect uses the copy, and the copy added again (same animation and mix, compiles); use `VIDEOPING_SELFTEST_STAY=9`; `=hold` keeps the dialog open until 6 s (in the screenshot) |
@@ -205,6 +207,10 @@ src/
   camera.rs    cameras / capture devices (V4L2): GStreamer device monitor (list, hotplug), modes from the
                caps (auto: most pixels at >= 25 fps), v4l2src -> decodebin -> appsink RGBA; the renderer
                opens each device once and shares it, closes it 1 s after nothing shows it
+  audio.rs     audio input (only listened to): GStreamer device monitor (inputs, outputs as "what it plays"),
+               pulsesrc by node name -> audioconvert F32 -> appsink, 10 ms blocks handled in the streaming
+               thread: level (peak / RMS), gain, channel, CPU of that thread (the performance meter); the beat
+               detector (auto bpm): spectral flux, bass curve, autocorrelation for the tempo, a comb for the beats
   capture.rs   window capture: the ScreenCast portal over D-Bus (gio: picker, restore token), then
                pipewiresrc -> appsink RGBA on its own thread (gstreamer1.0-pipewire); not self-tested:
                the desktop's picker needs a person (tested by hand on COSMIC)

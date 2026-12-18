@@ -39,7 +39,7 @@ Release: set `version` in Cargo.toml, write its section in CHANGELOG.md (the rel
   (`~/.local/share/videoping/`), the config and MIDI profiles (`~/.config/videoping/`), presets.
   The self-test keeps everything in its own folder.
 - **Never print `~/.config/videoping/config.json`:** it holds API keys.
-- Linux only (no Windows / macOS code paths). No audio (for now). In the ui, colors are reserved for
+- Linux only (no Windows / macOS code paths). No sound playback (an audio input only listens: `audio.rs`). In the ui, colors are reserved for
   the layer color code (blue, green, orange); the plum accent marks selected / active things.
 - Keep the user's existing ISF files unchanged; the shader pack is ours.
 

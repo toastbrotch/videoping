@@ -33,6 +33,8 @@ font as recommended packages). You need this step for the tar.gz or a build from
 - optional: the **NDI 6 runtime** for NDI output
 - optional: GStreamer's **PipeWire plugin** (`gstreamer1.0-pipewire`) for window capture (windows
   of other programs as an input)
+- audio input (optional, off at first): PulseAudio or PipeWire (with pipewire-pulse, the default on
+  current desktops); GStreamer's pulsesrc comes with the good plugins
 - MIDI controllers: ALSA (`libasound2`, installed on every desktop); class-compliant USB MIDI
   devices need no driver
 

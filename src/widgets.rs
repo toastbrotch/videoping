@@ -551,3 +551,23 @@ pub fn config_row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
         add(ui);
     });
 }
+
+/// An audio level: -60 .. 0 dB, the RMS as a dark grey fill, the peak as a light one, the dB of the
+/// peak at the right end; red when it touched full scale within the last second (clipping).
+pub fn level_bar(ui: &mut Ui, peak: f32, rms: f32, clipped: bool) -> egui::Response {
+    let (outer, resp) = ui.allocate_exact_size(vec2(ui.available_width().max(60.0), BAR_H), Sense::hover());
+    let track = outer.shrink2(vec2(2.0, 3.0));
+    let to_x = |v: f32| {
+        let db = crate::audio::to_db(v).max(-60.0);
+        track.left() + (db + 60.0) / 60.0 * track.width()
+    };
+    let p = ui.painter();
+    p.rect_filled(track, 2.0, ui.visuals().extreme_bg_color);
+    let peak_c = if clipped { Color32::from_rgb(200, 40, 40) } else { Color32::from_gray(150) };
+    p.rect_filled(Rect::from_min_max(track.min, pos2(to_x(peak), track.bottom())), 0.0, peak_c);
+    p.rect_filled(Rect::from_min_max(track.min, pos2(to_x(rms), track.bottom())), 0.0, Color32::from_gray(95));
+    let db = crate::audio::to_db(peak);
+    let txt = if db <= -60.0 { "silent".to_string() } else { format!("{db:.0} dB") };
+    p.text(outer.right_center() - vec2(6.0, 0.0), egui::Align2::RIGHT_CENTER, txt, egui::FontId::monospace(10.0), ui.visuals().text_color());
+    resp.on_hover_text("level after the gain: peak (light), loudness / RMS (dark); red = it reaches full scale, turn the gain down")
+}

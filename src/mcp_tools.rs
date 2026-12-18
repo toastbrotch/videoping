@@ -283,10 +283,11 @@ impl App {
             self.s.master.blackout,
             self.s.master.freeze,
             self.s.master.brightness * 100.0,
-            self.s.bpm,
+            self.bpm_text(),
             self.s.page + 1,
             self.s.pages()
         ));
+        o.push(self.audio_text());
         o.push("mixer (layer 1 on top):".into());
         for (li, l) in self.s.layers.iter().enumerate() {
             let what = l

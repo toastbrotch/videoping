@@ -2,6 +2,7 @@
 
 mod ai;
 mod app;
+mod audio;
 mod camera;
 mod capture;
 mod control;

@@ -49,7 +49,7 @@ full of footage tabs, a MIDI bridge. videoping is one program, built for playing
   onto a slot; downloads stay on your disk (for now the public 480×360 preview mp4, not the
   original file)
 - **output**: fullscreen on any screen, NDI out, hardware-encoded recording (NVENC / VA-API)
-- no audio, by design
+- no sound, by design: clips play silent; an audio input only listens: auto bpm from the music
 
 | | |
 |---|---|

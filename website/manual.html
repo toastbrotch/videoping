@@ -361,7 +361,7 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
     <li><b>record</b>: <span class="b">REC</span>.</li>
     <li><b>output options</b> (fold open): resolution, frame rate, screen, output window, NDI, GPU.</li>
     <li><b>general config</b> (fold open): resource meters, the size of the prepare grid (columns × rows,
-      1–8 each), recording folder, MCP server.</li>
+      1–8 each), recording folder, audio input, MCP server.</li>
   </ul>
   <figure><img src="img/prepare.png" width="337" alt="prepare grid with master, bpm and record"></figure>
 </div>
@@ -467,6 +467,14 @@ effects — all before anything is live. The preview shows the result.</p>
 <p><b>Tempo.</b> Tap <span class="b">TAP</span> on the beat a few times; the dots show the beat. The
 slider sets the bpm by hand (whole bpm only), <span class="b">½x</span> <span class="b">2x</span>
 halve and double it. The bpm drives clips and parameters in bpm mode, and jumpcuts in bpm mode.</p>
+
+<p><b>Auto bpm.</b> With the audio input on (general config → <i>audio</i>), <span class="b">auto</span>
+next to TAP takes the tempo from the music: the bass is the beat. It shows <i>auto…</i> while it
+listens and follows tempo changes by itself. The first beat dot then gets a ring: press it on the 1 of
+the bar, and the bar counts from there. <span class="b">½x</span> <span class="b">2x</span> correct what
+it hears (e.g. when it takes the hi-hats' double time). TAP or the slider switch it off: by hand wins.
+If the picture comes late (a projector that lags), move the beats earlier with <i>offset</i> in the
+audio settings. MIDI: <code>/bpm/auto</code>, <code>/bpm/one</code> (beat 1 now).</p>
 
 <!-- ================================================================== -->
 <h2 id="clips"><span class="n">4</span>Clips and parameters</h2>
@@ -1078,6 +1086,8 @@ dropped frames.</p>
   <li>on a prepare slot (bottom left): the whole instance, source plus its effects</li>
   <li>next to an effect name: that effect alone</li>
   <li>next to REC: the recording</li>
+  <li>next to the audio input (general config) and next to <i>auto</i> (bpm): the CPU the audio input
+    and the beat detection take</li>
   <li>only shown while something is actually rendered (live, selected or previewed)</li>
   <li>hover for the numbers: GPU time and its share of one frame, video memory, and for clips the
     decoder (hardware / software) and whether it keeps up</li>
@@ -1129,8 +1139,25 @@ mixer layers, output effects, bpm, master, output options, finder folders and fa
 </ul>
 
 <p><b>General config</b> (column 2): settings of the program itself, not part of a session — save,
-load and new do not touch it. Resource meters on / off, recording folder, MCP server (on / off, port,
-read only).</p>
+load and new do not touch it. Resource meters on / off, recording folder, audio input, MCP server
+(on / off, port, read only).</p>
+
+<p><b>Audio input</b> (general config → <i>audio</i>): videoping listens to an input, it never plays
+sound. It shows the level and gives the tempo to <b>auto bpm</b> (see Tempo).</p>
+<ul>
+  <li><b>input</b>: on / off (off at first). While it runs: sample rate and channels, and its resource
+    meter.</li>
+  <li><b>device</b>: <i>system default</i> (the input of your desktop's sound settings), a microphone,
+    line in or audio interface, or an output's <i>(what it plays)</i>: music playing on the same
+    computer, without a cable. Plugged devices show up by themselves.</li>
+  <li><b>channel</b>: all mixed, or one channel of a multichannel interface.</li>
+  <li><b>gain</b>: −24 to +24 dB; right-click sets 0 dB.</li>
+  <li><b>offset</b>: for auto bpm, −300 to +300 ms; − puts the beats earlier.</li>
+  <li><b>level</b>: peak (light) over the loudness (dark), in dB. Red means it reaches full scale: turn
+    the gain down.</li>
+  <li>An unplugged device shows <i>not available</i> in red (hover for why); videoping tries again every
+    3 seconds.</li>
+</ul>
 
 <p><b>Where files go</b></p>
 <table>

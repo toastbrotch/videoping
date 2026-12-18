@@ -3524,6 +3524,7 @@ dependencies = [
  "gstreamer-app",
  "gstreamer-video",
  "image",
+ "libc",
  "libloading 0.9.1",
  "midir",
  "png",
