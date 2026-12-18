@@ -141,10 +141,48 @@ visuals:
   detector feeding the bpm / tap; maybe ISF audio inputs (TYPE audio / audioFFT as a texture), which videoping
   skips today
 - against the decision "no audio" (section "audio" above): picking this up means reopening it
+- a lighter first step (the maker, 2026-12-18: maybe not VDMX's full feature set, something like Mind The Beat,
+  https://mindthebeat.app/, is enough): only the tempo, no bands
+  - what Mind The Beat does (Mac / Windows only, sends Ableton Link and MIDI clock to Resolume, VDMX ...): live bpm
+    that follows tempo jumps without tapping, the bar (which beat is 1), "detect" listens until it locks on,
+    one click on the beat that is 1 to correct it, ÷2 / ×2, a latency offset (±300 ms), input device + channel,
+    gain, level meter
+  - in videoping: an "auto" switch on the global bpm tapper; the audio input (pulsesrc / pipewiresrc, a device and
+    channel, gain) only listened to, never played; the detected bpm and beat 1 drive the 4 beat dots and everything
+    that follows the bpm (clips and animations in bpm mode, jumpcut); tap / the dots correct it (a click on a dot =
+    this beat is 1), ½x / 2x exist; a latency offset; the level meter next to it
+  - how: onsets + tempo / beat tracking on the CPU (e.g. aubio, C, has tempo and beat tracking; or own: spectral
+    flux + autocorrelation); finding beat 1 is the hard part (Mind The Beat uses a neural model); a small model
+    (ONNX) only if the simple way is not good enough
+  - Mind The Beat does not run on Linux and there is no ready app like it there (only libraries / command-line
+    tools like aubio's), so it belongs in videoping; Ableton Link in videoping (section "videoping as
+    the mixer of a Linux tool suite") would let it also send the tempo on, or take it from another tool
+  - the bands (VDMX) stay the bigger second step
 
 ## more for the ai tab
 - a cheaper model for quick questions ("what is on layer 2?", "set the bpm to 128"): the big model only when it
   has to think (writing shaders, planning a set); chosen automatically or by a switch next to the input
+
+## Claude Code as a provider in the ai tab (other apps through its MCP servers)
+- asked 2026-12-18: can the ai tab use other apps via MCP? today no: it knows only videoping's own tools; the
+  other direction works (videoping is an MCP server, an outside agent like Claude Code combines it with other apps)
+- the idea: a third provider "Claude Code" next to Anthropic and OpenAI-compatible; videoping starts
+  `claude -p --input-format stream-json --output-format stream-json` and keeps it running for the conversation
+  (or resumes its session), sends the chat messages in, shows its answers and tool calls (the JSON events) as chat
+  lines like today
+- what it brings: every MCP server added to Claude Code (videoping's own server is one of them, so our tools and
+  `frame` images come through it), other apps in one chat without an MCP client in videoping; the user's Claude
+  Code login instead of an API key (the gap in features.md "ai tab": a subscription login is only for Anthropic's
+  own apps, and Claude Code is one of them)
+- safety in a show: Claude Code can also edit files and run commands; started with a fixed list of allowed tools
+  (videoping's MCP tools plus servers the user picks; no file edits, no shell); "ask before changes" through its
+  permission prompt (a permission tool on our MCP server), shown as apply / skip in our chat
+- limits: slower than the direct API (start, more per turn): for preparing sets; quick live tweaks stay with the
+  direct API; the provider only shows when `claude` is installed
+- alternative: an own MCP client in videoping (local servers over stdio, HTTP ones like ours), their tools offered
+  next to ours, calls routed to their server; more work, independent of Claude Code; Anthropic's MCP connector in
+  the Messages API does not help (it reaches servers from Anthropic's side, not localhost)
+- fits "videoping as the mixer of a Linux tool suite": Claude Code as the hub, videoping as the mixer
 
 ## streaming answers in the ai chats
 - show the model's text while it is written (the Messages API's streaming), in the ai tab and the shader editor;
@@ -193,6 +231,7 @@ visuals:
   shared on the network, nothing to set up); fallback MIDI clock / OSC where a tool has no Link (TiXL on Linux)
 - control: MIDI built; OSC "not for now" (features.md, control) would come back here: the common language of
   livecoding tools, Pure Data and TiXL; the control registry carries it
+- one chat for all tools: Claude Code as a provider in the ai tab (section "Claude Code as a provider in the ai tab")
 - order: 1 window capture (built), 2 cameras / capture cards (built), 3 Ableton Link for the bpm, 4 OSC when a tool
   in the suite needs it
 - the website story: "videoping, the last stage for your Linux tools"
@@ -211,3 +250,44 @@ visuals:
   Radial Replicate, Trail Mask
 - left as they are (bugs in the shaders that only macOS's lenient GLSL accepts): Line Group, Random Characters,
   Tiny Date Time Overlay
+
+## record the prepare
+- REC for the selected prepare instance (its source with its effects), not the output: a slot becomes a clip
+- why: a heavy generator / effect stack baked into a clip costs only decoding when it plays live; record a
+  tweaking session; material to share (videopong.net upload, see above)
+- two ways (to decide): live (records while you play with it, real time) or bake (renders a length as fast as
+  the GPU can, at a fixed frame step: no dropped frames, also when the GPU is busy)
+- a length in beats (e.g. 16 beats at the current bpm) so the clip fits the tempo; a seamless loop only where the
+  source repeats (generators mostly do not)
+- while recording, the instance renders every frame at the output size (the prepare priority normally slows
+  preparing down under GPU pressure); the recorder as for the output (H.264, hardware encoder, crash-safe);
+  output REC and prepare REC at the same time = two encoder sessions (NVENC allows several)
+- the result in the recordings folder, and into the next free slot (ready to play)
+- open: alpha (H.264 has none: a transparent generator comes out on black; a codec with alpha would be needed),
+  where the button sits (prepare detail, next to L1 L2 L3), MIDI address (/sel/record?)
+
+## GPU codecs: HAP (and DXV)
+- checked 2026-12-17 (GStreamer 1.24, ffmpeg 6.1 on Pop!_OS 24.04): DXV and HAP do not play in videoping today;
+  gst-libav has avdec_dxv / avdec_hap, but without caps (unknown/unknown) and qtdemux exposes HAP only as
+  video/x-gst-fourcc-Hap1, so decodebin finds no decoder ("Missing decoder"); both live in .mov (ffmpeg refuses
+  HAP in mp4; DXV in mp4 is not a thing)
+- the point of these codecs: the frame stays compressed (DXT / BC) up to the GPU (glCompressedTexImage2D, S3TC
+  is in Mesa and NVIDIA), almost no CPU, many clips at once; decoding them to RGBA on the CPU would lose that
+- the maker: .mov is fine (no mp4 needed); HAP and DXV in .mov are the standards VJs use, so both belong in
+  videoping (a VJ's existing library is often DXV from Resolume)
+- HAP is open (Vidvox spec: snappy + DXT1 / DXT5 / BC7, HAP Q alpha), ffmpeg encodes it (`-c:v hap`), Resolume
+  plays it too: the first step (documented, testable with ffmpeg); DXV (Resolume's DXV3) has no public spec, but
+  ffmpeg's decoder (LGPL) shows the format: its own LZ-style compression around DXT1 / DXT5 / YCoCg blocks, so it
+  can take the same GPU path (compressed blocks up to the GPU); the second step; test files need ffmpeg 7+ or
+  Resolume's Alley
+- how: filesrc ! qtdemux ! appsink of the raw HAP packets, own snappy decompress (crate snap), upload as compressed
+  texture, a shader for YCoCg (HAP Q); the transport (rate seeks, backward, jumpcut) is built on playbin today and
+  would need the same for this path
+- three ways, compared:
+  1. patch the caps between qtdemux and avdec_hap / avdec_dxv: small, but fragile (the decoder likely needs the
+     codec details those caps would carry), guesswork against a GStreamer quirk
+  2. ffmpeg's decoders directly (libavcodec from Rust, only for these files): reliable, a second video library
+     next to GStreamer, and only plain playback: ffmpeg unpacks every frame to RGBA on the CPU, HAP's advantage
+     is lost; a quick way to have them play at all
+  3. our own path (above): the compressed blocks straight to the GPU; the most work, the only one that gives
+     what VJs expect (many layers in high resolution, cheap scrubbing and backward); the real goal
