@@ -147,13 +147,25 @@ visuals:
     that follows tempo jumps without tapping, the bar (which beat is 1), "detect" listens until it locks on,
     one click on the beat that is 1 to correct it, ÷2 / ×2, a latency offset (±300 ms), input device + channel,
     gain, level meter
-  - in videoping: an "auto" switch on the global bpm tapper; the audio input (pulsesrc / pipewiresrc, a device and
-    channel, gain) only listened to, never played; the detected bpm and beat 1 drive the 4 beat dots and everything
-    that follows the bpm (clips and animations in bpm mode, jumpcut); tap / the dots correct it (a click on a dot =
-    this beat is 1), ½x / 2x exist; a latency offset; the level meter next to it
+  - enough (the maker, 2026-12-18): auto beat detection, and a press on the first beat dot aligns it (this beat
+    is 1); so beat 1 is not detected, only the bpm and the beat phase
+  - in videoping, two steps (the maker, 2026-12-18):
+    1. audio input in the general config: a new group "audio" (device, channel, gain, on / off, level meter, latency
+       offset); pulsesrc / pipewiresrc, only listened to, never played; off by default
+    2. auto bpm: only when the audio input is on (else greyed out, hover says where to switch it on); an "auto"
+       switch on the global bpm tapper; the detected bpm and phase drive the 4 beat dots and everything that
+       follows the bpm (clips and animations in bpm mode, jumpcut); ½x / 2x exist
+  - performance meter (the maker, 2026-12-18): the audio input and the beat detector get a resource meter like the
+    sources and effects (meter.rs, the grey level bars, off with the resource meters): CPU time of the analysis
+    thread (ms per second, % of one core, measured with its thread CPU clock, cheap), shown in the audio group and
+    next to "auto" on the bpm tapper; hover: CPU, audio buffer size / latency, dropped audio blocks; also in the MCP
+    / ai `state`
+  - aligning beat 1: with auto on, the first beat dot is highlighted (a ring or "1" on it, so it reads as a button)
+    and its hover says "press on the 1 to align the bar"; a press = now is beat 1 (the detector keeps the bpm and
+    phase, only the count shifts); with auto off the dots stay as they are
   - how: onsets + tempo / beat tracking on the CPU (e.g. aubio, C, has tempo and beat tracking; or own: spectral
-    flux + autocorrelation); finding beat 1 is the hard part (Mind The Beat uses a neural model); a small model
-    (ONNX) only if the simple way is not good enough
+    flux + autocorrelation); finding beat 1 automatically is the hard part (Mind The Beat uses a neural model) and
+    not needed: the press on the first dot sets it
   - Mind The Beat does not run on Linux and there is no ready app like it there (only libraries / command-line
     tools like aubio's), so it belongs in videoping; Ableton Link in videoping (section "videoping as
     the mixer of a Linux tool suite") would let it also send the tempo on, or take it from another tool
