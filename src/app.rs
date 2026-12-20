@@ -1314,9 +1314,7 @@ impl App {
                     self.tab = t;
                 }
             }
-            ui.add_space(14.0);
             ui.separator();
-            ui.add_space(14.0);
             for (t, name, tip) in [
                 (Tab::Mapping, "projection mapping", "setup: slices and masks onto the stage"),
                 (Tab::Midi, "midi mapping", "setup: controllers and their profiles"),

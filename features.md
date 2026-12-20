@@ -316,7 +316,7 @@ the prepare area uses two columns (see "layout of the tab live"):
 - the maker: the ui was too cluttered with the settings, and the foldouts are against the concept (top: "reduce
   ui-clutter … foldout/tabs only when absolutely needed"); settings are set up before a show, not played, so they
   get a tab of their own and the playing tabs lose their foldouts
-- the tabs by use: live · shader editor · ai (the show), then, after a gap and a divider: projection mapping · midi
+- the tabs by use: live · shader editor · ai (the show), then, after a divider (spaced like the others in the top bar): projection mapping · midi
   mapping · config (the setup); a hover on each says which (before: live · projection mapping · shader editor ·
   midi mapping · ai)
 - nothing folds in it; columns by the window width (3 above ~1150 px, 2 above ~760, else 1), scrolls when needed:
