@@ -5,7 +5,7 @@ Collected here so nothing discussed gets lost. When one is picked up, it moves i
 (the spec) and becomes a decision there.
 
 ## priority (the maker, 2026-12-20)
-1. a "config" tab for all the settings
+1. ~~a "config" tab for all the settings~~ (built 2026-12-20)
 2. contrast: brighter text, an option for it
 3. record the prepare
 4. GPU codecs: HAP (and DXV)
@@ -274,6 +274,7 @@ The others in no order.
 - screenshots of the website and the manual are renewed after the change
 
 ## a "config" tab for all the settings
+- built 2026-12-20 (features.md "config tab"); what is below is how it was planned
 - the maker, 2026-12-20: move all configs and the folder settings into a new tab "config"
 - why (the maker): the ui is too cluttered with them, and the foldouts are against the concept (features.md, top:
   "reduce ui-clutter … foldout/tabs only when absolutely needed"); settings are not played, so they get a tab of

@@ -38,7 +38,7 @@ impl App {
 
     /// "read only" is for MCP clients from outside; the ai tab has "ask before changes" instead
     fn mcp_changes_refused(&self, from_ai: bool) -> Option<ToolResult> {
-        (self.cfg.mcp_read_only && !from_ai).then(|| ToolResult::error("videoping is set to read only for MCP (general config): changes are refused"))
+        (self.cfg.mcp_read_only && !from_ai).then(|| ToolResult::error("videoping is set to read only for MCP (config tab): changes are refused"))
     }
 
     /// One tool call (from an MCP client, or from the ai tab: from_ai).

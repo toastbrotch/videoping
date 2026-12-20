@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 /// The prepare grid's default size: 4 x 8 (mirrors the bhoreal's columns 2-5). The size in use is
-/// a global setting (config.json, "general config"): grid() / slots_per_page().
+/// a global setting (config.json, config tab): grid() / slots_per_page().
 pub const GRID_COLS: usize = 4;
 pub const GRID_ROWS: usize = 8;
 /// the largest grid: 8 x 8 (Launchpad, APC mini, Push)

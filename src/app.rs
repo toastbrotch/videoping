@@ -141,8 +141,6 @@ pub struct App {
     /// general config (not part of the session), saved when it changes
     cfg: Config,
     tab: Tab,
-    /// self-test screenshot: output options and general config folded open (VIDEOPING_SELFTEST_CONFIG)
-    selftest_open_config: bool,
     /// midi mapping tab: selected device (port), address, search
     midi_sel_port: Option<String>,
     /// undo: one history per tab (undo.rs): the live tab (the session), projection mapping (the
@@ -518,12 +516,12 @@ impl App {
             frame_times: Default::default(),
             frames_dropped: 0,
             last_drop: None,
-            selftest_open_config: std::env::var_os("VIDEOPING_SELFTEST_CONFIG").is_some(),
             tab: match std::env::var("VIDEOPING_SELFTEST_TAB").as_deref() {
                 Ok("midi") => Tab::Midi,
                 Ok("ai") => Tab::Ai,
                 Ok("shader") => Tab::Shader,
                 Ok("mapping") => Tab::Mapping,
+                Ok("config") => Tab::Config,
                 _ => Tab::Live,
             },
             midi_sel_port: None,
@@ -771,7 +769,7 @@ impl App {
             Tab::Live => Some((l(self.undo_live.undo_label()), l(self.undo_live.redo_label()))),
             Tab::Mapping => Some((l(self.undo_map.undo_label()), l(self.undo_map.redo_label()))),
             Tab::Midi => Some((l(self.undo_midi.undo_label()), l(self.undo_midi.redo_label()))),
-            Tab::Shader | Tab::Ai => None,
+            Tab::Shader | Tab::Ai | Tab::Config => None,
         }
     }
 
@@ -830,7 +828,7 @@ impl App {
                 }
                 out
             }
-            Tab::Shader | Tab::Ai => None,
+            Tab::Shader | Tab::Ai | Tab::Config => None,
         };
         match done {
             Some(label) => self.set_status(format!("{word}: {label}")),
@@ -1306,20 +1304,27 @@ impl App {
             ui.label(egui::RichText::new(env!("CARGO_PKG_VERSION")).weak().small())
                 .on_hover_text(concat!("videoping ", env!("CARGO_PKG_VERSION"), " (early alpha)\nGPL 3.0 or later; the shaders: CC BY-NC-SA 4.0"));
             ui.separator();
-            if widgets::choice(ui, self.tab == Tab::Live, "live").clicked() {
-                self.tab = Tab::Live;
+            // the tabs by use: what is played in a show, then (apart) what is set up before it
+            for (t, name, tip) in [
+                (Tab::Live, "live", "the show: prepare, layers, output"),
+                (Tab::Shader, "shader editor", "write and change shaders while they run"),
+                (Tab::Ai, "ai", "an assistant that plays videoping with you"),
+            ] {
+                if widgets::choice(ui, self.tab == t, name).on_hover_text(tip).clicked() {
+                    self.tab = t;
+                }
             }
-            if widgets::choice(ui, self.tab == Tab::Mapping, "projection mapping").clicked() {
-                self.tab = Tab::Mapping;
-            }
-            if widgets::choice(ui, self.tab == Tab::Shader, "shader editor").clicked() {
-                self.tab = Tab::Shader;
-            }
-            if widgets::choice(ui, self.tab == Tab::Midi, "midi mapping").clicked() {
-                self.tab = Tab::Midi;
-            }
-            if widgets::choice(ui, self.tab == Tab::Ai, "ai").clicked() {
-                self.tab = Tab::Ai;
+            ui.add_space(14.0);
+            ui.separator();
+            ui.add_space(14.0);
+            for (t, name, tip) in [
+                (Tab::Mapping, "projection mapping", "setup: slices and masks onto the stage"),
+                (Tab::Midi, "midi mapping", "setup: controllers and their profiles"),
+                (Tab::Config, "config", "setup: output, folders, recording, audio, MCP, ai connection"),
+            ] {
+                if widgets::choice(ui, self.tab == t, name).on_hover_text(tip).clicked() {
+                    self.tab = t;
+                }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 // the online manual, at the chapter of the tab you are in
@@ -1329,6 +1334,7 @@ impl App {
                     Tab::Shader => "editor",
                     Tab::Midi => "mapping",
                     Tab::Ai => "aitab",
+                    Tab::Config => "config",
                 };
                 let url = format!("{MANUAL_URL}#{chapter}");
                 if widgets::btn(ui, "help").on_hover_text(format!("open the manual in the browser\n{url}")).clicked() {
@@ -1339,7 +1345,7 @@ impl App {
                 let labels = self.undo_labels();
                 let (u, r) = labels.clone().unwrap_or((None, None));
                 let tip = |word: &str, l: &Option<String>, key: &str| match (&labels, l) {
-                    (None, _) => format!("{word}: this tab has its own (shader editor: Ctrl+Z in the text; ai: the undo next to each change)"),
+                    (None, _) => format!("{word}: this tab has its own (shader editor: Ctrl+Z in the text; ai: the undo next to each change; config: changes are not undone)"),
                     (Some(_), Some(l)) => format!("{word}: {l}  ({key})"),
                     (Some(_), None) => format!("nothing to {word} in this tab  ({key})"),
                 };
@@ -1580,37 +1586,9 @@ impl App {
             if (r.has_focus() || r.lost_focus()) && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 self.finder_search.clear();
             }
-            if widgets::btn(ui, "↻").on_hover_text("rescan folders").clicked() {
+            if widgets::btn(ui, "↻").on_hover_text("rescan the finder folders (which folders: config tab → finder)").clicked() {
                 self.rescan_finder();
             }
-        });
-        egui::CollapsingHeader::new("folders").default_open(false).show(ui, |ui| {
-            let mut remove = None;
-            for (i, r) in self.s.finder_roots.iter().enumerate() {
-                ui.horizontal(|ui| {
-                    if widgets::btn(ui, "×").clicked() {
-                        remove = Some(i);
-                    }
-                    ui.label(r.display().to_string());
-                });
-            }
-            if let Some(i) = remove {
-                self.s.finder_roots.remove(i);
-                self.rescan_finder();
-            }
-            ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut self.finder_new_root).hint_text("/path/to/folder").desired_width(field_width(ui, widgets::BTN.x + 8.0)));
-                if widgets::btn(ui, "add").clicked() {
-                    let p = PathBuf::from(self.finder_new_root.trim());
-                    if p.is_dir() {
-                        self.s.finder_roots.push(p);
-                        self.finder_new_root.clear();
-                        self.rescan_finder();
-                    } else {
-                        self.set_status("not a folder");
-                    }
-                }
-            });
         });
         ui.separator();
         let action = self.finder_list(ui);
@@ -1702,7 +1680,7 @@ impl App {
         let items: Vec<&FinderEntry> = all.iter().filter(|e| &e.kind == kind && (search.is_empty() || e.name.to_lowercase().contains(search))).collect();
         let mut fav_toggle: Option<PathBuf> = None;
         if items.is_empty() {
-            ui.label(egui::RichText::new(if search.is_empty() { "nothing in the finder folders" } else { "no hits" }).weak());
+            ui.label(egui::RichText::new(if search.is_empty() { "nothing in the finder folders (add folders: config tab → finder)" } else { "no hits" }).weak());
         }
         let favs: Vec<&FinderEntry> = items.iter().copied().filter(|e| self.s.finder_favs.contains(&e.path)).collect();
         if !favs.is_empty() {
@@ -2153,7 +2131,7 @@ impl App {
 
     fn finder_ndi_list(&mut self, ui: &mut Ui, sources: &[String], search: &str, action: &mut Option<(PathBuf, FileKind, bool)>) {
         if self.ndi_finder.is_none() {
-            ui.label(egui::RichText::new("libndi not loaded: set \"NDI library folder\" in the output options").weak());
+            ui.label(egui::RichText::new("libndi not loaded: set \"NDI library folder\" in the config tab → NDI").weak());
             return;
         }
         if sources.is_empty() {
@@ -2172,10 +2150,10 @@ impl App {
         }
     }
 
-    /// column 2: prepare grid, below it master, bpm, record, output options and general config
+    /// column 2: prepare grid, below it master, bpm, record (the settings are in the config tab)
     fn col_grid(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         // self-test screenshot of the settings: scrolled to the bottom
-        egui::ScrollArea::vertical().id_salt("gridcol").auto_shrink([false, false]).stick_to_bottom(self.selftest_open_config).show(ui, |ui| {
+        egui::ScrollArea::vertical().id_salt("gridcol").auto_shrink([false, false]).show(ui, |ui| {
             self.prepare_grid(ui, frame);
             ui.add_space(6.0);
             ui.separator();
@@ -2186,12 +2164,6 @@ impl App {
             ui.add_space(6.0);
             ui.separator();
             self.section_record(ui);
-            ui.add_space(6.0);
-            ui.separator();
-            self.section_output_options(ui);
-            ui.add_space(6.0);
-            ui.separator();
-            self.section_general_config(ui);
         });
     }
 
@@ -3165,7 +3137,7 @@ impl App {
             let active = self.auto_active();
             let beat = self.audio.as_ref().and_then(|a| a.beat());
             let tip = if !audio_ok {
-                "auto bpm: the tempo from the audio input. Switch the input on first: general config → audio".to_string()
+                "auto bpm: the tempo from the audio input. Switch the input on first: config tab → audio".to_string()
             } else if !active {
                 "auto bpm: the tempo from the audio input (the bass is the beat)".to_string()
             } else {
@@ -3338,7 +3310,74 @@ impl App {
         self.effect_stack(ui, Owner::Output);
     }
 
-    /// output options (column 2, below record)
+    /// output options (config tab, "output")
+    /// config tab: the finder's folders (saved with the session)
+    fn config_folders(&mut self, ui: &mut Ui) {
+        widgets::config_group(ui, "folders", |ui| {
+            let mut remove = None;
+            for (i, r) in self.s.finder_roots.iter().enumerate() {
+                ui.horizontal(|ui| {
+                    if widgets::btn(ui, "×").clicked() {
+                        remove = Some(i);
+                    }
+                    let t = r.display().to_string();
+                    ui.add(egui::Label::new(&t).truncate()).on_hover_text(t);
+                });
+            }
+            if let Some(i) = remove {
+                self.s.finder_roots.remove(i);
+                self.rescan_finder();
+            }
+            ui.horizontal(|ui| {
+                ui.add(egui::TextEdit::singleline(&mut self.finder_new_root).hint_text("/path/to/folder").desired_width(field_width(ui, widgets::BTN.x + 8.0)));
+                if widgets::btn(ui, "add").clicked() {
+                    let p = PathBuf::from(self.finder_new_root.trim());
+                    if p.is_dir() {
+                        self.s.finder_roots.push(p);
+                        self.finder_new_root.clear();
+                        self.rescan_finder();
+                    } else {
+                        self.set_status("not a folder");
+                    }
+                }
+            });
+        });
+    }
+
+    /// The config tab: everything that is set up before a show, all open (no foldouts), in columns
+    /// (3, 2 or 1 by the width): the output, videoping's own settings, the finder folders and the ai.
+    fn config_tab(&mut self, ui: &mut Ui) {
+        egui::CentralPanel::default().show(ui, |ui| {
+            egui::ScrollArea::vertical().id_salt("config").auto_shrink([false, false]).show(ui, |ui| {
+                let w = ui.available_width();
+                let (cols, slot): (usize, [usize; 4]) = if w > 1150.0 {
+                    (3, [0, 1, 2, 2])
+                } else if w > 760.0 {
+                    (2, [0, 1, 0, 1])
+                } else {
+                    (1, [0, 0, 0, 0])
+                };
+                let head = |ui: &mut Ui, t: &str, note: &str| {
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(t).strong().size(widgets::BTN_TEXT + 2.0));
+                        ui.label(egui::RichText::new(note).weak().small());
+                    });
+                };
+                ui.columns(cols, |c| {
+                    head(&mut c[slot[0]], "output", "saved with the session");
+                    self.section_output_options(&mut c[slot[0]]);
+                    head(&mut c[slot[1]], "videoping", "the same for every session");
+                    self.section_general_config(&mut c[slot[1]]);
+                    head(&mut c[slot[2]], "finder", "saved with the session");
+                    self.config_folders(&mut c[slot[2]]);
+                    head(&mut c[slot[3]], "ai", "the connection; model and effort are in the ai tab");
+                    self.config_ai(&mut c[slot[3]]);
+                });
+            });
+        });
+    }
+
     fn section_output_options(&mut self, ui: &mut Ui) {
         let screens = self.screens.clone();
         let gpu = self.gpu_name.clone();
@@ -3347,7 +3386,7 @@ impl App {
             Some(r) => Ok(r.ndi.as_ref().map(|n| n.lib_path.clone())),
             None => Ok(None),
         };
-        egui::CollapsingHeader::new("output options").default_open(self.selftest_open_config).show(ui, |ui| {
+        ui.vertical(|ui| {
             let o = &mut self.s.output;
             widgets::config_group(ui, "picture", |ui| {
                 widgets::config_row(ui, "resolution", |ui| {
@@ -3443,7 +3482,7 @@ impl App {
     /// General config: settings of the program, not of the session (own file, untouched by
     /// save / load / new).
     fn section_general_config(&mut self, ui: &mut Ui) {
-        egui::CollapsingHeader::new("general config").default_open(self.selftest_open_config).show(ui, |ui| {
+        ui.vertical(|ui| {
             let before = self.cfg.clone();
             widgets::config_group(ui, "display", |ui| {
                 widgets::config_row(ui, "meters", |ui| {
@@ -4104,6 +4143,7 @@ enum Tab {
     Ai,
     Shader,
     Mapping,
+    Config,
 }
 
 impl eframe::App for App {
@@ -4145,6 +4185,7 @@ impl eframe::App for App {
             Tab::Ai => self.ai_tab(ui, frame),
             Tab::Shader => self.shader_tab(ui, frame, &gl),
             Tab::Mapping => self.mapping_tab(ui, frame),
+            Tab::Config => self.config_tab(ui),
         }
 
         self.doc_windows(&ctx);

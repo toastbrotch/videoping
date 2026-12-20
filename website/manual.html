@@ -234,11 +234,12 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
 <figure><img src="img/topbar.png" width="1058" alt="top bar: name and version, tabs, totals, fps counter, session file, new / save / load, undo / redo, help"></figure>
 <ul>
   <li>The <b>version</b> (e.g. 0.0.2) next to the name; tell it when you report a problem.</li>
-  <li>Tabs: <span class="b on">live</span> (everything in this chapter),
-    <span class="b">midi mapping</span> (<a href="#mapping">MIDI controllers</a>) and
-    <span class="b">ai</span> (<a href="#aitab">the ai tab</a>), <span class="b">shader editor</span>
-    (<a href="#editor">Shader editor</a>) and <span class="b">projection mapping</span> (<a href="#projmap">projection
-    mapping</a>). The output keeps playing in every tab.</li>
+  <li>Tabs, in two groups. For the show: <span class="b on">live</span> (everything in this chapter),
+    <span class="b">shader editor</span> (<a href="#editor">Shader editor</a>) and <span class="b">ai</span>
+    (<a href="#aitab">the ai tab</a>). Apart from them, for the setup before the show:
+    <span class="b">projection mapping</span> (<a href="#projmap">projection mapping</a>),
+    <span class="b">midi mapping</span> (<a href="#mapping">MIDI controllers</a>) and <span class="b">config</span>
+    (<a href="#config">the config tab</a>). The output keeps playing in every tab.</li>
   <li>A status message appears for a few seconds (saved, loaded, recording to …).</li>
   <li><b>GPU · VRAM · CPU</b>: what videoping uses right now (see <a href="#performance">Performance</a>).</li>
   <li><b>fps counter</b> <code>measured / target fps</code>: grey = fine; white with ⚠ = the output does
@@ -258,7 +259,8 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
     <b>live</b>: everything in it (slots, parameters, effects, the mixer, master, bpm, output options, "new" and
     "load"), also what plays live: the output changes with the undo. <b>projection mapping</b>: the preset shown.
     <b>midi mapping</b>: the profile of the selected device. The <b>shader editor</b> has the text field's own
-    undo, the <b>ai</b> tab an undo next to each change.</li>
+    undo, the <b>ai</b> tab an undo next to each change. <b>config</b> has none of its own (an output option
+    changed there is undone in the live tab).</li>
   <li>One step is one finished action: a whole slider drag, a knob turned until it rests. Changes from a MIDI
     controller are undone like changes with the mouse.</li>
   <li>Not undone: REC, the bpm tap, blackout / freeze; where you look (page, selected slot) stays. 100 steps per
@@ -272,9 +274,9 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
       right stops it (or click the file again).</li>
     <li><b>search</b> filters the list; <span class="b">↻</span> rescans the folders (normally not
       needed: new files appear by themselves within 2 s).</li>
-    <li><b>folders</b>: the folders the finder shows; add one with its path, remove one with
-      <span class="b">×</span>. A new session starts with your Videos folder and the shader pack (and the
-      folder you started videoping in, unless that is your home folder).</li>
+    <li>Which folders the finder shows is set in the <a href="#config">config tab</a> → <i>finder</i>.
+      A new session starts with your Videos folder and the shader pack (and the folder you started
+      videoping in, unless that is your home folder).</li>
     <li>Five categories: <b>clips</b>, <b>generators</b>, <b>effects</b>, <b>inputs</b>
       (<a href="#capture">windows of other programs</a>, <a href="#cameras">cameras and capture devices</a> and NDI sources found automatically on the network) and <b>videopong.net</b> (below). Their headers always stay visible, with the number of
       files; one is open at a time and scrolls on its own. Click another header to switch: each keeps
@@ -292,7 +294,7 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
       <b>double click</b> = download into the first free slot, <b>drag</b> onto a slot = download into that
       slot (the row shows the progress). Downloaded clips get a <b>✓</b>, are stored in
       <code>~/Videos/videopong/</code> and then work like any clip, also offline. With the first
-      download that folder is added to the finder <b>folders</b>, so the downloads also show up under
+      download that folder is added to the finder folders (config tab → <i>finder</i>), so the downloads also show up under
       <b>clips</b>. <b>Only the public
       preview mp4 (480×360) is downloaded and played, not the original file</b>, whatever the clip's
       original resolution (the row's tooltip shows it); full-quality downloads need a videopong.net
@@ -343,7 +345,7 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
 <div class="side">
   <ul>
     <li><b>prepare grid</b>: 4 × 8 slots (the size of the Bhoreal's columns 2–5); another size, up to
-      8 × 8 for a Launchpad or an APC mini, in <b>general config → prepare grid</b>. More slots than fit:
+      8 × 8 for a Launchpad or an APC mini, in <b>config → prepare grid</b>. More slots than fit:
       <span class="b">+</span> adds a page, <span class="b">◀</span> <span class="b">▶</span> switch pages.
       A new size keeps every clip and its slot number; clips just fall onto other pages.
       Slots are counted top-down per column.
@@ -359,9 +361,6 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
     <li><b>bpm</b>: <span class="b">TAP</span>, the beat dots, the bpm slider,
       <span class="b">½x</span> <span class="b">2x</span>.</li>
     <li><b>record</b>: <span class="b">REC</span>.</li>
-    <li><b>output options</b> (fold open): resolution, frame rate, screen, output window, NDI, GPU.</li>
-    <li><b>general config</b> (fold open): resource meters, the size of the prepare grid (columns × rows,
-      1–8 each), recording folder, audio input, MCP server.</li>
   </ul>
   <figure><img src="img/prepare.png" width="337" alt="prepare grid with master, bpm and record"></figure>
 </div>
@@ -401,7 +400,7 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
 <!-- ================================================================== -->
 <h2 id="playing"><span class="n">3</span>Playing a set</h2>
 
-<p><b>Collect material.</b> Add your folders under <i>folders</i> in the finder. Drag clips,
+<p><b>Collect material.</b> Add your folders in the config tab → <i>finder</i>. Drag clips,
 generators and inputs (NDI sources, cameras, windows) into the prepare grid, or double-click them. Arrange slots by dragging
 them.</p>
 
@@ -468,7 +467,7 @@ effects — all before anything is live. The preview shows the result.</p>
 slider sets the bpm by hand (whole bpm only), <span class="b">½x</span> <span class="b">2x</span>
 halve and double it. The bpm drives clips and parameters in bpm mode, and jumpcuts in bpm mode.</p>
 
-<p><b>Auto bpm.</b> With the audio input on (general config → <i>audio</i>), <span class="b">auto</span>
+<p><b>Auto bpm.</b> With the audio input on (config → <i>audio</i>), <span class="b">auto</span>
 next to TAP takes the tempo from the music: the bass is the beat. It shows <i>auto…</i> while it
 listens and follows tempo changes by itself. The first beat dot then gets a ring: press it on the 1 of
 the bar, and the bar counts from there. <span class="b">½x</span> <span class="b">2x</span> correct what
@@ -546,7 +545,7 @@ change the same settings.</p>
 <p>videoping comes with 27 generators in the folder <code>isf-pack/generators/</code> of the repository,
 each with its <a href="#shaderdocs">documentation</a> (hover, or <span class="b">?</span>). videoping finds the
 pack by itself (installed: <code>/usr/share/videoping/isf-pack</code>; or the repository) and puts it into the
-finder of every new session. In an older session add it under <b>folders</b> in the finder. Below they are
+finder of every new session. In an older session add it in the config tab → <i>finder</i>. Below they are
 grouped by the kind of picture, A–Z within a group.</p>
 <table>
   <tr class="grp"><th colspan="2">Patterns &amp; lines <span>· flat and graphic</span></th></tr>
@@ -736,7 +735,7 @@ from the input itself. Changes show up within a second.</p>
 <!-- ================================================================== -->
 <h2 id="output"><span class="n">6</span>Output: screen, NDI, recording, mapping</h2>
 
-<p>Settings are in <b>output options</b> (column 2).</p>
+<p>Settings are in the <a href="#config">config tab</a> → <i>output</i>.</p>
 <ul>
   <li><b>resolution</b> and <b>frame rate</b> (25 / 30 / 50 / 60) of the output. Screen, NDI and
     recording all use them.</li>
@@ -756,12 +755,12 @@ from the input itself. Changes show up within a second.</p>
 <h3>Recording</h3>
 <ul>
   <li><span class="b">REC</span> (record box in column 2, below bpm) records the output — after
-    master, exactly what NDI sends — as an H.264 mp4 in the <b>recording folder</b> (general config,
+    master, exactly what NDI sends — as an H.264 mp4 in the <b>recording folder</b> (config tab,
     default <code>~/Videos/videoping</code>; hover REC to see it), named with date and time.</li>
   <li>While recording: <span class="b rec">● REC</span>, running time, file size and a resource
     meter.</li>
   <li>The file plays again in videoping with all transport modes (also backward and jumpcut). Add the
-    recording folder to the finder ("add to finder" in the general config) and drag a recording onto
+    recording folder to the finder ("add to finder" in the config tab) and drag a recording onto
     a slot.</li>
   <li>Recording continues through <i>new</i> and <i>load</i>; it stops when you change the output
     resolution, and is finished properly when you quit. If videoping crashes, the file still plays
@@ -959,9 +958,10 @@ assistant outside, like Claude Code, connected through the MCP server.</p>
 <h3 id="aitab">The ai tab</h3>
 <p>A chat inside videoping. Type what you want; the assistant uses the tools below directly, and
 every tool call is listed in the chat with its result. The output preview is on the right.</p>
-<figure><img src="img/ai.png" width="1500" alt="the ai tab: provider, model, key; the chat with a set (undo) and a frame; output preview"></figure>
+<figure><img src="img/ai.png" width="1500" alt="the ai tab: provider, model, effort; the chat with a set (undo) and a frame; output preview"></figure>
 <ul>
-  <li><b>Provider</b>: <span class="b on">Anthropic</span> (Claude), <span class="b">OpenAI-compatible</span>:
+  <li><b>Provider</b> (chosen in the <a href="#config">config tab</a> → <i>ai</i>, with key and url; its name
+    in the ai tab's top row leads there): <span class="b on">Anthropic</span> (Claude), <span class="b">OpenAI-compatible</span>:
     OpenAI, or a model on your own computer with <b>Ollama</b> (url
     <code>http://localhost:11434/v1</code>) or <b>LM Studio</b> (<code>http://localhost:1234/v1</code>).
     Local models are free but often weak at using tools. Or <span class="b">local Claude Code</span>: see
@@ -970,8 +970,8 @@ every tool call is listed in the chat with its result. The output preview is on 
     (<code>claude-opus-5-5</code> is the default, <code>claude-haiku-5-5</code> the fastest and
     cheapest). <b>effort</b>: how much the model thinks before it answers; <i>low</i> is the
     fastest, <i>high</i> for harder jobs.</li>
-  <li><b>key</b>: your API key. <span class="b">get a key</span> opens the Anthropic console (API keys →
-    create key); copy it and paste it into the field (Ctrl+V). It is stored in the general config
+  <li><b>key</b> (config tab → <i>ai</i>): your API key. <span class="b">get a key</span> opens the Anthropic console (API keys →
+    create key); copy it and paste it into the field (Ctrl+V). It is stored in the config
     file, readable only by you. Empty field = the environment variable <code>ANTHROPIC_API_KEY</code>
     (<code>OPENAI_API_KEY</code>), if set. <b>url</b>: empty = the provider's own server.</li>
   <li><b>Enter</b> sends, Shift+Enter makes a new line. <span class="b">stop</span> breaks off,
@@ -991,17 +991,17 @@ every tool call is listed in the chat with its result. The output preview is on 
     about it, but in a show with shaders you did not write, switch on <i>ask before changes</i>.</li>
 </ul>
 
-<h3>Connect an assistant from outside (Claude Code)</h3>
 <h3>Claude Code in the ai tab</h3>
-<p>If Claude Code is installed, choose <span class="b">local Claude Code</span> as the provider. The chat then
+<p>If Claude Code is installed, choose <span class="b">local Claude Code</span> as the provider (config tab →
+<i>ai</i>). The chat then
 runs in your own Claude Code:</p>
 <ul>
   <li><b>No key</b>: it uses your Claude Code login (and its plan or account).</li>
   <li><b>Other programs in the same chat</b>: the MCP servers you added to Claude Code for all folders
     (<code>claude mcp add -s user …</code>) and your claude.ai connectors come along. Servers you added in
-    one folder only (the default of <code>claude mcp add</code>) are in <span class="b">servers ▾</span>:
+    one folder only (the default of <code>claude mcp add</code>) are in config tab → <i>ai</i> → <span class="b">other folders ▾</span>:
     tick the ones to bring. <code>/mcp</code> in the chat lists what it has. videoping's own server is
-    added by itself; the MCP server must be on (general config).</li>
+    added by itself; the MCP server must be on (config tab).</li>
   <li><b>Safe in a show</b>: it gets no shell and no file tools. videoping's changes follow
     <i>ask before changes</i>; a tool of another program always waits for
     <span class="b">apply</span> / <span class="b">skip</span>.</li>
@@ -1009,7 +1009,7 @@ runs in your own Claude Code:</p>
     <code>haiku</code>, <code>fable</code> (<span class="b">▾</span>); <b>effort</b> as above.</li>
   <li>It is slower to answer than the direct Anthropic connection: good for preparing a set, the
     direct connection is quicker for small things during a show.</li>
-  <li>It counts as an assistant from outside: <i>read only</i> in the general config stops its
+  <li>It counts as an assistant from outside: <i>read only</i> in the config tab stops its
     changes too.</li>
   <li>The ai of the shader editor needs Anthropic or OpenAI-compatible.</li>
 </ul>
@@ -1038,10 +1038,11 @@ layer. For example, to have clips rendered for the show with the motion graphics
 preparation.</p>
 
 <ol>
-  <li>Start videoping. The MCP server runs by itself (general config → <i>MCP server</i>, port 7466).</li>
+<h3>Connect an assistant from outside (Claude Code)</h3>
+  <li>Start videoping. The MCP server runs by itself (config tab → <i>MCP</i>, port 7466).</li>
   <li>Once, in a terminal:
     <pre>claude mcp add --transport http videoping http://127.0.0.1:7466/mcp</pre>
-    (the same command is shown in the general config, for copying).</li>
+    (the same command is shown in the config tab, for copying).</li>
   <li>Ask Claude Code, e.g. "what is live in videoping?", "put rutt-etra on the output", "show me
     the output", "set layer 2 to luma key at 60 %".</li>
 </ol>
@@ -1063,7 +1064,7 @@ preparation.</p>
   <li>Files only from the finder folders: the tools can not load or read other files on the disk.</li>
   <li>Every change shows in the status line of the top bar, e.g. "mcp: /layer/1/mix = 0.5" (from the
     ai tab: "ai: …"); in the ai tab also in the chat, with undo.</li>
-  <li><b>read only (for shows)</b> in the general config: the assistant can still look, but every
+  <li><b>read only (for shows)</b> in the config tab: the assistant can still look, but every
     change is refused. Switch <i>MCP server</i> off to close it completely.</li>
 </ul>
 
@@ -1132,7 +1133,7 @@ dropped frames.</p>
   <li>on a prepare slot (bottom left): the whole instance, source plus its effects</li>
   <li>next to an effect name: that effect alone</li>
   <li>next to REC: the recording</li>
-  <li>next to the audio input (general config) and next to <i>auto</i> (bpm): the CPU the audio input
+  <li>next to the audio input (config tab) and next to <i>auto</i> (bpm): the CPU the audio input
     and the beat detection take</li>
   <li>only shown while something is actually rendered (live, selected or previewed)</li>
   <li>hover for the numbers: GPU time and its share of one frame, video memory, and for clips the
@@ -1140,7 +1141,7 @@ dropped frames.</p>
   <li>the top bar shows the totals: GPU time per frame, video memory, CPU; hover for RAM</li>
   <li>"heavy" means: this item alone takes 40 % or more of a frame at your frame rate, uses a lot of
     video memory, or (clips) the decoder does not keep up</li>
-  <li>switch the meters off in the general config if you do not want to see them</li>
+  <li>switch the meters off in the config tab if you do not want to see them</li>
 </ul>
 
 <div class="note">
@@ -1162,7 +1163,7 @@ dropped frames.</p>
   <li>Lower the output <b>resolution</b> or <b>frame rate</b>.</li>
   <li>A clip decoding in software (hover the meter) at high resolution costs a lot of CPU; convert it
     to H.264 so the graphics card can decode it.</li>
-  <li>On a laptop with two graphics cards, try the NVIDIA card (output options → GPU).</li>
+  <li>On a laptop with two graphics cards, try the NVIDIA card (config → GPU).</li>
   <li>On Wayland the desktop itself can limit the frame rate (see <a href="#trouble">Troubleshooting</a>).</li>
 </ul>
 
@@ -1184,11 +1185,23 @@ mixer layers, output effects, bpm, master, output options, finder folders and fa
     Finder folders, favorites and output options stay (that is your setup, not your set).</li>
 </ul>
 
-<p><b>General config</b> (column 2): settings of the program itself, not part of a session — save,
-load and new do not touch it. Resource meters on / off, recording folder, audio input, MCP server
-(on / off, port, read only).</p>
+<h3 id="config">The config tab</h3>
+<p>Everything you set up before a show, all in view (nothing folds), in columns:</p>
+<figure><img src="img/config.png" width="1500" alt="the config tab: output, videoping, finder and ai"></figure>
+<ul>
+  <li><b>output</b> (saved with the session): picture (resolution, frame rate), screen (which screen,
+    output window, fullscreen), NDI (send, name, library folder), GPU (see <a href="#output">Output</a>).</li>
+  <li><b>videoping</b> (the program's own settings, the same for every session: save, load and new do not
+    touch them): display (resource meters, the size of the prepare grid), recording folder, audio input
+    (below), MCP server (on / off, port, read only, the connect command).</li>
+  <li><b>finder</b> (saved with the session): the folders the finder shows; add one with its path,
+    remove one with <span class="b">×</span>.</li>
+  <li><b>ai</b>: the connection of the <a href="#aitab">ai tab</a> and the shader editor's ai: provider,
+    key, url; for local Claude Code the MCP servers of other folders. Model, effort and <i>ask before
+    changes</i> stay in the ai tab, to change during a show.</li>
+</ul>
 
-<p><b>Audio input</b> (general config → <i>audio</i>): videoping listens to an input, it never plays
+<p><b>Audio input</b> (config → <i>audio</i>): videoping listens to an input, it never plays
 sound. It shows the level and gives the tempo to <b>auto bpm</b> (see Tempo).</p>
 <ul>
   <li><b>input</b>: on / off (off at first). While it runs: sample rate and channels, and its resource
@@ -1209,7 +1222,7 @@ sound. It shows the level and gives the tempo to <b>auto bpm</b> (see Tempo).</p
 <table>
   <tr><th>what</th><th>where</th></tr>
   <tr><td>autosave</td><td><code>~/.local/share/videoping/autosave.json</code></td></tr>
-  <tr><td>general config (incl. the ai tab settings and API keys, readable only by you)</td><td><code>~/.config/videoping/config.json</code></td></tr>
+  <tr><td>config: the program's settings (incl. the ai settings and API keys, readable only by you)</td><td><code>~/.config/videoping/config.json</code></td></tr>
   <tr><td>window and column layout</td><td><code>~/.local/share/videoping/</code></td></tr>
   <tr><td>sessions (save / load)</td><td>the path in the top bar, default <code>~/videoping-session.json</code></td></tr>
   <tr><td>recordings</td><td>recording folder, default <code>~/Videos/videoping/</code></td></tr>
@@ -1237,10 +1250,10 @@ shader when its file changes, so you can edit a shader in a text editor while it
 
   <dt>NDI does not work ("libndi not found").</dt>
   <dd>Install the NDI runtime (<a href="install.html">installation guide</a>, section 2), or set the folder with
-    <code>libndi.so.6</code> in output options → NDI library folder.</dd>
+    <code>libndi.so.6</code> in config → NDI → library folder.</dd>
 
   <dt>Wrong graphics card.</dt>
-  <dd>The top bar status and output options → GPU show which card renders. On a hybrid laptop tick
+  <dd>The top bar status and config → GPU show which card renders. On a hybrid laptop tick
     "render on NVIDIA GPU" (applies after a restart) or start with <code>videoping --nvidia</code>.</dd>
 
   <dt>A shader shows a red ⚠.</dt>
@@ -1255,7 +1268,7 @@ shader when its file changes, so you can edit a shader in a text editor while it
     Intel / AMD the VA-API GStreamer plugins (<a href="install.html">installation guide</a>, section 1).</dd>
 
   <dt>A recording does not appear in the finder.</dt>
-  <dd>Add the recording folder to the finder: general config → "add to finder".</dd>
+  <dd>Add the recording folder to the finder: config → recording → "add to finder".</dd>
 
   <dt>A MIDI controller does not appear.</dt>
   <dd>Check whether Linux sees it: <code>amidi -l</code> in a terminal should list it. If not, but
@@ -1273,7 +1286,7 @@ shader when its file changes, so you can edit a shader in a text editor while it
     until the next start.</dd>
 
   <dt>The AI assistant can not reach videoping (MCP).</dt>
-  <dd>videoping must be running, with <i>MCP server</i> on in the general config. "port not free" there
+  <dd>videoping must be running, with the MCP server on in the config tab. "port not free" there
     means another program uses 7466: choose another port and add the server again with that port
     (<code>claude mcp add …:PORT/mcp</code>). In Claude Code, <code>/mcp</code> shows whether it is
     connected.</dd>

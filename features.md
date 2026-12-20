@@ -53,7 +53,7 @@ everything below belongs to the tab "live".
 | column | content |
 |---|---|
 | 1 finder | finder preview, finder |
-| 2 prepare grid | slot grid (default 4x8, see "prepare grid size"), below it: master (blackout, freeze, brightness), global bpm tapper, record, output options, general config |
+| 2 prepare grid | slot grid (default 4x8, see "prepare grid size"), below it: master (blackout, freeze, brightness), global bpm tapper, record (the settings: "config tab") |
 | 3 prepare detail | prepare preview pinned on top, below it (scrolls): clip interface, effect stack; default width ~30% of the window |
 | 4 mixer + output | main output preview pinned on top, below it (scrolls): mixer (3 layers), output effects; takes the remaining width |
 
@@ -300,8 +300,8 @@ the prepare area uses two columns (see "layout of the tab live"):
   - r, g, b channel
 
 
-## output options (fold open)
-  - placed in column 2, below record
+## output options
+  - placed in the config tab, column "output" (until 2026-12-20: folded in column 2, below record)
   - resolution: fullHD (default)
   - frame rate: 25 / 30 / 50 / 60 (default 60) for screen and NDI output
     - video (instances, mixer, output, NDI) is rendered at this rate, the ui repaints at the display rate
@@ -312,14 +312,39 @@ the prepare area uses two columns (see "layout of the tab live"):
   - ndi name
   - NDI library folder (folder with libndi.so.6, saved; empty = default places)
 
+## config tab — decided + built 2026-12-20
+- the maker: the ui was too cluttered with the settings, and the foldouts are against the concept (top: "reduce
+  ui-clutter … foldout/tabs only when absolutely needed"); settings are set up before a show, not played, so they
+  get a tab of their own and the playing tabs lose their foldouts
+- the tabs by use: live · shader editor · ai (the show), then, after a gap and a divider: projection mapping · midi
+  mapping · config (the setup); a hover on each says which (before: live · projection mapping · shader editor ·
+  midi mapping · ai)
+- nothing folds in it; columns by the window width (3 above ~1150 px, 2 above ~760, else 1), scrolls when needed:
+  - output (saved with the session): the output options, all of them, fullscreen and screen included (the maker:
+    they are set up before the show, so no shortcut stays in the live tab)
+  - videoping (the same for every session): the general config (display with the prepare grid size, recording,
+    audio, MCP)
+  - finder (saved with the session): the finder folders (before: a foldout "folders" in the finder)
+  - ai: the connection (provider, key, url; local Claude Code: the servers of other folders) — the maker chose
+    "connection only": model, effort, ask before changes and images stay in the ai tab, changed during a show;
+    the ai tab's top row names the provider, a click leads to the config tab
+- each column header says where it is kept ("saved with the session" / "the same for every session")
+- no undo of its own (like the ai tab): an output option or finder folder changed there is part of the session,
+  so the live tab's undo still takes it back
+- help in the config tab opens the manual at "the config tab"
+- the self-test VIDEOPING_SELFTEST_CONFIG (fold the settings open) is gone: VIDEOPING_SELFTEST_TAB=config;
+  screenshot website/img/config.png
+- the foldouts left: an effect's "other parameters" (the favorites concept) and the midi tab's "what the addresses
+  mean" (help)
+
 ## settings layout (output options, general config)
 - decided 2026-11-21: both are made of titled groups (thin frame, small grey title), labels in one column, controls aligned
   - output options: picture (resolution, frame rate) · screen (screen, connected, output window, fullscreen) · NDI (send + status, name, library folder) · GPU (renders on, NVIDIA)
   - general config: display (resource meters) · recording (folder, add to finder) · audio (input, device, channel, gain, level; see "audio") · MCP (server + status, port, read only, connect command)
 - "NDI sending" is grey, not green (colors belong to the layers); errors stay red
 
-## general config (fold open)
-- placed in column 2, below the output options
+## general config
+- placed in the config tab, column "videoping" (until 2026-12-20: folded in column 2, below the output options)
 - settings of the program itself, not of a session: own file `~/.config/videoping/config.json`; save / load / new do not change it
 - resource meters on/off (default on): to compare the overhead or switch them off for a show
 - recording folder (empty = `~/Videos/videoping`); "add to finder" adds it to the finder folders, so recordings can be dropped onto a slot
@@ -544,7 +569,7 @@ earlier idea, decided 2026-11-21:
   - `--mcp-config`: videoping's own server (http://127.0.0.1:<port>/mcp) is added, so it works without
     `claude mcp add`; the user's servers for all folders (`-s user`) and claude.ai connectors come along
   - servers added for one folder (`claude mcp add` without -s, the default) do not (it runs in its own folder):
-    the maker tested 2026-12-18, his deckcraft / vectorcraft were missing; "servers (n) ▾" in the second row lists
+    the maker tested 2026-12-18, his deckcraft / vectorcraft were missing; "servers (n) ▾" in the second row (since 2026-12-20: config tab → ai, "other folders (n) ▾") lists
     them (from ~/.claude.json: name, the folder; read at most every 5 s, never in the self-test), ticked ones
     (config ai_cc_servers) are added to its MCP config; another choice starts it again with --resume
   - the MCP config goes in a file (mode 0600, in its folder: mcp.json), not on the command line: server settings

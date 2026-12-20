@@ -88,7 +88,7 @@ Useful env vars:
 | `VIDEOPING_SELFTEST_L1=clip` | clip in layer 1 over the generator (several brightness levels, for key checks) |
 | `VIDEOPING_SELFTEST_L1AMOUNT=<0..100>` | mix of layer 1 in % (luma fade check with `_L1MIX=lk\|ilk`) |
 | `VIDEOPING_SELFTEST_MIDI=1` | a virtual MIDI device "vp-selftest pads" (ALSA, Bhoreal profile; named so that no other running videoping picks it up) presses pads (select L3, load the copy of the generator, blackout, effect off), the LED feedback is checked, then cc 20 is learned onto /master/freeze and used, the orientation is calibrated, and a virtual "vp-selftest twister" turns and pushes encoder 1 (/fav/1: the clip's color-adjust brightness, starred in memory only); the mouse script is off |
-| `VIDEOPING_SELFTEST_TAB=midi` | start in the midi mapping tab (screenshot of the tab; with `_MIDI` the virtual device is selected) |
+| `VIDEOPING_SELFTEST_TAB=midi` | start in the midi mapping tab (screenshot of the tab; with `_MIDI` the virtual device is selected); also `shader`, `ai`, `mapping`, `config` (the settings, screenshot config.png) |
 | `VIDEOPING_SELFTEST_MCP=<port>` | MCP server on that port (otherwise off in the self-test); `_MCP_RO=1`: read only |
 | `VIDEOPING_SELFTEST_STAY=<seconds>` | keep the self-test open that long (for calls from outside, e.g. `scripts/mcp-test.sh <port> <outdir>`) |
 | `VIDEOPING_SELFTEST_CONTROL=1` | at 2 s: drive the session through the control registry (6 sets incl. a layer alias and an invalid address), print the result and the reported changes |
@@ -97,7 +97,6 @@ Useful env vars:
 | `VIDEOPING_SELFTEST_UNDO=1` | with `_MAP=1`: a parameter change, undo, redo; an effect removed, undo; a mapping slice moved, undo in the mapping tab; prints the values and that the clip kept playing (the midi self-test checks undo in the midi mapping tab) |
 | `VIDEOPING_SELFTEST_SESSION=<json>` | that session instead of the built-in test session, without the mouse script (screenshots) |
 | `VIDEOPING_SELFTEST_SHOT_AT=<seconds>` | take the screenshot later than at 4.5 s (e.g. until an NDI source shows); the self-test stays open 2 s longer |
-| `VIDEOPING_SELFTEST_CONFIG=1` | output options and general config folded open, column 2 scrolled to the bottom (screenshot of the settings) |
 | `VIDEOPING_SELFTEST_AI=<url>` | the ai tab talks to a mock Anthropic server at that url (key "selftest"); at 2 s it sends a message, at 5.5 s it prints the brightness and the chat. The mock (`scripts/ai-mock-live.py <port> <log>`) answers with `set /master/brightness 0.5` + `frame`, then a text (see features.md "ai tab") |
 | `VIDEOPING_SELFTEST_FINDER=<search>` | two favorites (color-adjust, trails) and that search typed into the finder (screenshot of the accordion / search; empty = favorites only) |
 | `VIDEOPING_SELFTEST_QUIT=1` | the quit question is active in the self-test: at 2 s the window's close is requested, at 3 s it must still run with the question open; then it quits (mouse script off) |

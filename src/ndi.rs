@@ -213,7 +213,7 @@ pub fn lib(lib_dir: &str) -> Result<Arc<Lib>, String> {
             Err(_) => {}
         }
     }
-    Err("libndi.so.6 not found: set \"NDI library folder\" in the output options (folder that contains libndi.so.6) or install the NDI runtime (see install.md)".into())
+    Err("libndi.so.6 not found: set \"NDI library folder\" in the config tab → NDI (folder that contains libndi.so.6) or install the NDI runtime (see install.md)".into())
 }
 
 /// Already loaded (without trying to load it)?

@@ -201,3 +201,5 @@ im, _ = shot("midi", {"VIDEOPING_SELFTEST_MIDI": "1", "VIDEOPING_SELFTEST_TAB": 
 save(pal(im.crop((0, 0, W, 1000)).resize((1500, 500), Image.LANCZOS)), "midi.png")
 im, _ = shot("mapping", {"VIDEOPING_SELFTEST_MAP": "grid", "VIDEOPING_SELFTEST_TAB": "mapping"})
 save(pal(im.crop((0, 0, 1800, H)).resize((900, 909), Image.LANCZOS)), "mapping.png")
+im, _ = shot("config", {"VIDEOPING_SELFTEST_TAB": "config"})
+save(pal(im.crop((0, 0, W, 1300)).resize((1500, 650), Image.LANCZOS)), "config.png")

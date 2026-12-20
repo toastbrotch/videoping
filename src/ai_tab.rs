@@ -279,7 +279,7 @@ impl App {
             .collect();
         let names: Vec<String> = extra.iter().map(|x| x.0.clone()).collect();
         if !self.cfg.mcp || self.mcp.is_none() {
-            self.ai.view.push(Item::Error("Claude Code reaches videoping through the MCP server: switch it on (general config → MCP)".into()));
+            self.ai.view.push(Item::Error("Claude Code reaches videoping through the MCP server: switch it on (config tab → MCP)".into()));
             return;
         }
         let Some(exe) = crate::claude_code::find() else {
@@ -825,28 +825,21 @@ impl App {
         egui::Panel::right("ai_out").resizable(true).default_size(420.0).size_range(240.0..=900.0).show(ui, |ui| {
             self.output_preview(ui, frame);
             ui.add_space(6.0);
-            ui.label(egui::RichText::new("The assistant uses the same tools as the MCP server: it reads the state, sets addresses, loads files, adds effects and looks at the output. These settings also serve the ai of the shader editor.").weak());
+            ui.label(egui::RichText::new("The assistant uses the same tools as the MCP server: it reads the state, sets addresses, loads files, adds effects and looks at the output. Which ai, its key and url: config tab → ai.").weak());
         });
-        // ---- top: provider, model, key
+        // ---- top: which ai (set in the config tab), model, effort, ask (changed during a show)
         egui::Panel::top("ai_settings").show(ui, |ui| {
             ui.add_space(4.0);
             let cc = is_claude_code(&self.cfg.ai_provider);
             ui.horizontal(|ui| {
                 let p = Provider::from_str(&self.cfg.ai_provider);
-                if widgets::choice(ui, !cc && p == Provider::Anthropic, "Anthropic").clicked() {
-                    self.cfg.ai_provider = "anthropic".into();
-                }
-                if widgets::choice(ui, !cc && p == Provider::OpenAi, "OpenAI-compatible").on_hover_text("OpenAI, or a local server: Ollama (http://localhost:11434/v1), LM Studio (http://localhost:1234/v1) ...").clicked() {
-                    self.cfg.ai_provider = "openai".into();
-                }
-                let found = self.cc_exe.get_or_insert_with(crate::claude_code::find).clone();
-                let tip = match &found {
-                    Some(p) => format!("your Claude Code ({}) runs the chat: your Claude Code login (no key here), and the MCP servers you added to it, so other programs are in the same chat", p.display()),
-                    None => "Claude Code is not installed (no `claude` found in PATH, ~/.local/bin or nvm)".into(),
+                let name = match (cc, p) {
+                    (true, _) => "local Claude Code",
+                    (_, Provider::Anthropic) => "Anthropic",
+                    (_, Provider::OpenAi) => "OpenAI-compatible",
                 };
-                let r = ui.add_enabled_ui(found.is_some() || cc, |ui| widgets::choice(ui, cc, "local Claude Code")).inner;
-                if r.on_hover_text(&tip).on_disabled_hover_text(&tip).clicked() {
-                    self.cfg.ai_provider = "claude-code".into();
+                if widgets::btn(ui, name).on_hover_text("the ai this chat runs on, its key and url: config tab → ai").clicked() {
+                    self.tab = super::Tab::Config;
                 }
                 ui.separator();
                 ui.label("model");
@@ -861,95 +854,38 @@ impl App {
                             }
                         }
                     });
+                } else {
+                    match p {
+                        Provider::Anthropic => {
+                            ui.add(egui::TextEdit::singleline(&mut self.cfg.ai_model_anthropic).desired_width(150.0));
+                            ui.menu_button("▾", |ui| {
+                                for m in ai::ANTHROPIC_MODELS {
+                                    if ui.selectable_label(self.cfg.ai_model_anthropic == m, m).clicked() {
+                                        self.cfg.ai_model_anthropic = m.into();
+                                        ui.close();
+                                    }
+                                }
+                            });
+                        }
+                        Provider::OpenAi => {
+                            ui.add(egui::TextEdit::singleline(&mut self.cfg.ai_model_openai).desired_width(150.0).hint_text("e.g. gpt-5, qwen3"));
+                        }
+                    }
+                }
+                if cc || p == Provider::Anthropic {
                     ui.label("effort");
                     for e in ["low", "medium", "high"] {
-                        if widgets::choice(ui, self.cfg.ai_effort == e, e).on_hover_text("how much it thinks: low = fastest").clicked() {
+                        if widgets::choice(ui, self.cfg.ai_effort == e, e).on_hover_text("how much the model thinks in this chat: low = fastest and cheapest (the shader editor has its own setting)").clicked() {
                             self.cfg.ai_effort = e.into();
                         }
                     }
-                    return;
                 }
-                match p {
-                    Provider::Anthropic => {
-                        ui.add(egui::TextEdit::singleline(&mut self.cfg.ai_model_anthropic).desired_width(150.0));
-                        ui.menu_button("▾", |ui| {
-                            for m in ai::ANTHROPIC_MODELS {
-                                if ui.selectable_label(self.cfg.ai_model_anthropic == m, m).clicked() {
-                                    self.cfg.ai_model_anthropic = m.into();
-                                    ui.close();
-                                }
-                            }
-                        });
-                        ui.label("effort");
-                        for e in ["low", "medium", "high"] {
-                            if widgets::choice(ui, self.cfg.ai_effort == e, e).on_hover_text("how much the model thinks in this chat: low = fastest and cheapest (the shader editor has its own setting)").clicked() {
-                                self.cfg.ai_effort = e.into();
-                            }
-                        }
-                    }
-                    Provider::OpenAi => {
-                        ui.add(egui::TextEdit::singleline(&mut self.cfg.ai_model_openai).desired_width(150.0).hint_text("e.g. gpt-5, qwen3"));
-                    }
-                }
-            });
-            if cc {
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("uses your Claude Code login · no shell or file tools · tools of other programs always ask").weak())
-                        .on_hover_text("videoping starts `claude` in its own folder with videoping's MCP server added; MCP servers you added to Claude Code for all folders (claude mcp add -s user …) come along. It reaches videoping like any MCP client: \"read only\" in the general config applies to it too");
-                    ui.separator();
-                    let elsewhere = crate::claude_code::servers_elsewhere();
-                    let n = self.cfg.ai_cc_servers.iter().filter(|s| elsewhere.iter().any(|e| &e.0 == *s)).count();
-                    ui.menu_button(format!("servers ({n}) ▾"), |ui| {
-                        ui.label(egui::RichText::new("MCP servers you added to Claude Code in other folders; ticked ones come along").weak());
-                        if elsewhere.is_empty() {
-                            ui.label("none found");
-                        }
-                        for (name, dir, _) in &elsewhere {
-                            let mut on = self.cfg.ai_cc_servers.contains(name);
-                            if ui.checkbox(&mut on, name).on_hover_text(format!("added in {dir}")).changed() {
-                                self.cfg.ai_cc_servers.retain(|x| x != name);
-                                if on {
-                                    self.cfg.ai_cc_servers.push(name.clone());
-                                }
-                            }
-                        }
-                    })
-                    .response
-                    .on_hover_text("bring MCP servers of other folders into this chat (servers added for all folders, and your claude.ai connectors, come by themselves); /mcp in the chat lists what it has");
-                    ui.separator();
-                    ui.checkbox(&mut self.cfg.ai_ask, "ask before changes").on_hover_text("videoping's set / load / add effect wait for apply in the chat (for shows)");
-                });
-                ui.add_space(2.0);
-                return;
-            }
-            ui.horizontal(|ui| {
-                let p = Provider::from_str(&self.cfg.ai_provider);
-                let (key, url, hint) = match p {
-                    Provider::Anthropic => (&mut self.cfg.ai_key_anthropic, &mut self.cfg.ai_url_anthropic, ai::ANTHROPIC_URL),
-                    Provider::OpenAi => (&mut self.cfg.ai_key_openai, &mut self.cfg.ai_url_openai, ai::OPENAI_URL),
-                };
-                ui.label("key");
-                let from_env = key.trim().is_empty() && std::env::var(env_key(p)).is_ok_and(|v| !v.trim().is_empty());
-                let key_hint = if from_env {
-                    format!("from {}", env_key(p))
-                } else if p == Provider::OpenAi {
-                    "not needed for local servers".into()
-                } else {
-                    "paste your key: sk-ant-...".into()
-                };
-                ui.add(egui::TextEdit::singleline(key).password(!self.ai.show_key).desired_width(220.0).hint_text(key_hint))
-                    .on_hover_text(format!("stored in ~/.config/videoping/config.json (readable by you only); empty = the environment variable {}", env_key(p)));
-                if widgets::choice(ui, self.ai.show_key, "show").clicked() {
-                    self.ai.show_key = !self.ai.show_key;
-                }
-                if p == Provider::Anthropic {
-                    ui.hyperlink_to("get a key", "https://console.anthropic.com/settings/keys").on_hover_text("Anthropic console → API keys → create key (usage is billed to that account)");
-                }
-                ui.label("url");
-                ui.add(egui::TextEdit::singleline(url).desired_width(220.0).hint_text(hint));
                 ui.separator();
-                ui.checkbox(&mut self.cfg.ai_ask, "ask before changes").on_hover_text("set / load / add effect wait for apply in the chat (for shows)");
-                ui.checkbox(&mut self.cfg.ai_images, "images").on_hover_text("send output frames to the model (some local models cannot take images)");
+                let tip = if cc { "videoping's set / load / add effect wait for apply in the chat (for shows); tools of other programs always ask" } else { "set / load / add effect wait for apply in the chat (for shows)" };
+                ui.checkbox(&mut self.cfg.ai_ask, "ask before changes").on_hover_text(tip);
+                if !cc {
+                    ui.checkbox(&mut self.cfg.ai_images, "images").on_hover_text("send output frames to the model (some local models cannot take images)");
+                }
             });
             ui.add_space(2.0);
         });
@@ -966,6 +902,98 @@ impl App {
                 "Ask for something, e.g. \"what is playing?\", \"make layer 2 slowly fade out\", \"load a synthwave generator into layer 3\". The assistant changes videoping directly; every change is listed here.",
             );
         });
+        if self.cfg != before && self.selftest.is_none() {
+            if let Err(e) = save_config(&self.cfg) {
+                self.set_status(e);
+            }
+        }
+    }
+
+    /// The config tab's "ai" group: which ai, its key and url; for local Claude Code the servers of other
+    /// folders. Model, effort and "ask before changes" stay in the ai tab (changed during a show).
+    pub(super) fn config_ai(&mut self, ui: &mut Ui) {
+        let before = self.cfg.clone();
+        let cc = is_claude_code(&self.cfg.ai_provider);
+        let p = Provider::from_str(&self.cfg.ai_provider);
+        widgets::config_group(ui, "connection", |ui| {
+            widgets::config_row(ui, "provider", |ui| {
+                if widgets::choice(ui, !cc && p == Provider::Anthropic, "Anthropic").clicked() {
+                    self.cfg.ai_provider = "anthropic".into();
+                }
+                if widgets::choice(ui, !cc && p == Provider::OpenAi, "OpenAI-compatible").on_hover_text("OpenAI, or a local server: Ollama (http://localhost:11434/v1), LM Studio (http://localhost:1234/v1) ...").clicked() {
+                    self.cfg.ai_provider = "openai".into();
+                }
+            });
+            widgets::config_row(ui, "", |ui| {
+                let found = self.cc_exe.get_or_insert_with(crate::claude_code::find).clone();
+                let tip = match &found {
+                    Some(p) => format!("your Claude Code ({}) runs the chat: your Claude Code login (no key here), and the MCP servers you added to it, so other programs are in the same chat", p.display()),
+                    None => "Claude Code is not installed (no `claude` found in PATH, ~/.local/bin or nvm)".into(),
+                };
+                let r = ui.add_enabled_ui(found.is_some() || cc, |ui| widgets::choice(ui, cc, "local Claude Code")).inner;
+                if r.on_hover_text(&tip).on_disabled_hover_text(&tip).clicked() {
+                    self.cfg.ai_provider = "claude-code".into();
+                }
+            });
+            if cc {
+                widgets::config_row(ui, "servers", |ui| {
+                    let elsewhere = crate::claude_code::servers_elsewhere();
+                    let n = self.cfg.ai_cc_servers.iter().filter(|s| elsewhere.iter().any(|e| &e.0 == *s)).count();
+                    ui.menu_button(format!("other folders ({n}) ▾"), |ui| {
+                        ui.label(egui::RichText::new("MCP servers you added to Claude Code in other folders; ticked ones come along").weak());
+                        if elsewhere.is_empty() {
+                            ui.label("none found");
+                        }
+                        for (name, dir, _) in &elsewhere {
+                            let mut on = self.cfg.ai_cc_servers.contains(name);
+                            if ui.checkbox(&mut on, name).on_hover_text(format!("added in {dir}")).changed() {
+                                self.cfg.ai_cc_servers.retain(|x| x != name);
+                                if on {
+                                    self.cfg.ai_cc_servers.push(name.clone());
+                                }
+                            }
+                        }
+                    })
+                    .response
+                    .on_hover_text("bring MCP servers of other folders into the chat (servers added for all folders, and your claude.ai connectors, come by themselves); /mcp in the chat lists what it has");
+                });
+                widgets::config_row(ui, "", |ui| {
+                    ui.label(egui::RichText::new("uses your Claude Code login · no shell or file tools").weak())
+                        .on_hover_text("videoping starts `claude` in its own folder with videoping's MCP server added; MCP servers you added to Claude Code for all folders (claude mcp add -s user …) come along. It reaches videoping like any MCP client: \"read only\" (MCP) applies to it too");
+                });
+                return;
+            }
+            let (key, url, hint) = match p {
+                Provider::Anthropic => (&mut self.cfg.ai_key_anthropic, &mut self.cfg.ai_url_anthropic, ai::ANTHROPIC_URL),
+                Provider::OpenAi => (&mut self.cfg.ai_key_openai, &mut self.cfg.ai_url_openai, ai::OPENAI_URL),
+            };
+            let show_key = &mut self.ai.show_key;
+            widgets::config_row(ui, "key", |ui| {
+                let from_env = key.trim().is_empty() && std::env::var(env_key(p)).is_ok_and(|v| !v.trim().is_empty());
+                let key_hint = if from_env {
+                    format!("from {}", env_key(p))
+                } else if p == Provider::OpenAi {
+                    "not needed for local servers".into()
+                } else {
+                    "paste your key: sk-ant-...".into()
+                };
+                let w = (ui.available_width() - widgets::BTN.x - 8.0).max(80.0);
+                ui.add(egui::TextEdit::singleline(key).password(!*show_key).desired_width(w).hint_text(key_hint))
+                    .on_hover_text(format!("stored in ~/.config/videoping/config.json (readable by you only); empty = the environment variable {}", env_key(p)));
+                if widgets::choice(ui, *show_key, "show").clicked() {
+                    *show_key = !*show_key;
+                }
+            });
+            if p == Provider::Anthropic {
+                widgets::config_row(ui, "", |ui| {
+                    ui.hyperlink_to("get a key", "https://console.anthropic.com/settings/keys").on_hover_text("Anthropic console → API keys → create key (usage is billed to that account)");
+                });
+            }
+            widgets::config_row(ui, "url", |ui| {
+                ui.add(egui::TextEdit::singleline(url).desired_width(ui.available_width() - 8.0).hint_text(hint));
+            });
+        });
+        ui.label(egui::RichText::new("The same connection serves the ai of the shader editor (Anthropic or OpenAI-compatible).").weak().small());
         if self.cfg != before && self.selftest.is_none() {
             if let Err(e) = save_config(&self.cfg) {
                 self.set_status(e);
