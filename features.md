@@ -115,7 +115,7 @@ finder finds these:
   - search ("search all") covers all categories: the headers show the hits (accent when > 0); when the open category has no hit, a category with hits opens; Esc in the field clears it
   - folders as groups: inside a category the files are grouped by the folder they are in (shown from the finder folder's name on, e.g. "clips/loops/abstract", with the number of files); groups are collapsible, open by default when a category has 3 or fewer, always open while searching; a folder with one file and a category with one folder show the files without a header
   - favorites: ☆ appears left of a file on hover, a click pins it (★, accent) under "★ favorites" on top of its category (it stays in its folder too); saved in the session, kept by "new" (like the finder folders)
-  - later: "in use" marker (files in the grid / live), clip thumbnails, recently used
+  - later: clip thumbnails, recently used
 - nested finder folders (a folder inside another finder folder): every file is listed once (2026-11-22)
 - the finder folders are watched: every 2 s the known folders are checked (modification time only, cheap); a new, deleted or renamed file (e.g. a finished recording, copied clips) appears without a manual refresh
 - videopong clips (decided 2026-11-22, see "videopong")
@@ -753,7 +753,7 @@ earlier idea, decided 2026-11-21:
 
 ## audio
 - no sound: mp4 clips play without sound, videoping plays no audio
-- audio input — decided + built 2026-12-18 (step 1 of the beat detector, ideas.md "audio analyzer"; the maker
+- audio input — decided + built 2026-12-18 (step 1 of the beat detector; the maker
   reopened "no audio" for listening only): an input that is only listened to, never played; its level now, the
   auto bpm next
   - in the general config, group "audio": input on / off (default off) with status (rate, channels) and its

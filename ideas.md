@@ -45,7 +45,7 @@ Collected here so nothing discussed gets lost. When one is picked up, it moves i
   1–16 on /fav/1–16)
 
 ## finder
-- "in use" marker (files in the grid / live), clip thumbnails, recently used (see "finder")
+- clip thumbnails, recently used (see "finder")
 
 ## videopong.net
 - login for the full-quality download (now only the 480x360 preview mp4)
@@ -102,75 +102,8 @@ Collected here so nothing discussed gets lost. When one is picked up, it moves i
 - NDI library folder out of the session into the general config (open point of the security check)
 
 ## distribution
-- GitHub Actions on every push (not only on a release tag): build, unit tests, `cargo audit`
 - more packages besides the .deb and tar.gz of every release: Flatpak (Flathub; sandbox permissions for folders,
   MIDI, NDI), rpm when someone asks; AppImage rather not (bundling GStreamer with VA-API / NVENC is fragile)
-
-## patch-bay for videosignals
-
-removed from the app and from the plan, kept here only as an idea.
-
-goal: route video signals between any points, mainly backwards for feedback loops.
-
-- sources (tap points):
-  - each prepare entry (post effects)
-  - each mixer-layer (post)
-  - each output effect (post)
-  - global output
-- destinations: anything that takes a video input
-  - extra image inputs of isf effects (e.g. displace, mask, feedback)
-  - a "patch" source as clip/generator in the prepare lane (like an NDI source)
-- a signal routed backwards (to an earlier point in the chain) is the previous frame (1 frame delay) -> this makes feedback possible without endless loops
-
-visuals:
-- a small dropdown "source" at every video input (effect image input, patch clip) -> no extra clutter, routing is visible where it is used
-- no matrix overview (not needed)
-- no node-graph with cables (too much clutter)
-- patch indicator (small icon + source name, e.g. "⇄ L2") on the folded effect row / prepare slot that gets its input from the patch-bay, so patches are visible without folding out
-- no extra panic button: panic = global blackout + global freeze (see mixer / bhoreal)
-- not mapped to midi
-
-## audio analyzer
-- like VDMX5's "Audio Analysis" plugin (https://docs.vidvox.net/vdmx/vdmx_plugins.html#audio-analysis): an audio
-  input (a device, one channel or the sum of all), a gain, any number of frequency filters (center + range, dragged
-  in a spectrum preview; add / remove / rename; gain and smoothing each), presets of filter sets, on / off to save
-  CPU; every filter is a data source that drives any parameter
-- in videoping: the input from PipeWire / PulseAudio (GStreamer pulsesrc / pipewiresrc), an FFT, the filters as
-  control addresses (e.g. /audio/band/N, /audio/level), so MIDI, MCP and the ai can read them, and a slider can
-  follow a band like it follows the bpm (a new animation mode: attack / release, range lo..hi); maybe a beat
-  detector feeding the bpm / tap; maybe ISF audio inputs (TYPE audio / audioFFT as a texture), which videoping
-  skips today
-- against the decision "no audio" (section "audio" above): picking this up means reopening it
-- a lighter first step (the maker, 2026-12-18: maybe not VDMX's full feature set, something like Mind The Beat,
-  https://mindthebeat.app/, is enough): only the tempo, no bands
-  - what Mind The Beat does (Mac / Windows only, sends Ableton Link and MIDI clock to Resolume, VDMX ...): live bpm
-    that follows tempo jumps without tapping, the bar (which beat is 1), "detect" listens until it locks on,
-    one click on the beat that is 1 to correct it, ÷2 / ×2, a latency offset (±300 ms), input device + channel,
-    gain, level meter
-  - enough (the maker, 2026-12-18): auto beat detection, and a press on the first beat dot aligns it (this beat
-    is 1); so beat 1 is not detected, only the bpm and the beat phase
-  - in videoping, two steps (the maker, 2026-12-18):
-    1. audio input in the general config: a new group "audio" (device, channel, gain, on / off, level meter, latency
-       offset); pulsesrc / pipewiresrc, only listened to, never played; off by default — built 2026-12-18
-       (features.md "audio"), without the latency offset: it belongs to the detector (step 2)
-    2. (built 2026-12-18, features.md "auto bpm", with the offset) auto bpm: only when the audio input is on (else greyed out, hover says where to switch it on); an "auto"
-       switch on the global bpm tapper; the detected bpm and phase drive the 4 beat dots and everything that
-       follows the bpm (clips and animations in bpm mode, jumpcut); ½x / 2x exist
-  - performance meter (the maker, 2026-12-18; built 2026-12-18, both places): the audio input and the beat detector get a resource meter like the
-    sources and effects (meter.rs, the grey level bars, off with the resource meters): CPU time of the analysis
-    thread (ms per second, % of one core, measured with its thread CPU clock, cheap), shown in the audio group and
-    next to "auto" on the bpm tapper; hover: CPU, audio buffer size / latency, dropped audio blocks; also in the MCP
-    / ai `state`
-  - aligning beat 1 (built 2026-12-18: a ring on the first dot): with auto on, the first beat dot is highlighted (a ring or "1" on it, so it reads as a button)
-    and its hover says "press on the 1 to align the bar"; a press = now is beat 1 (the detector keeps the bpm and
-    phase, only the count shifts); with auto off the dots stay as they are
-  - how: onsets + tempo / beat tracking on the CPU (e.g. aubio, C, has tempo and beat tracking; or own: spectral
-    flux + autocorrelation); finding beat 1 automatically is the hard part (Mind The Beat uses a neural model) and
-    not needed: the press on the first dot sets it
-  - Mind The Beat does not run on Linux and there is no ready app like it there (only libraries / command-line
-    tools like aubio's), so it belongs in videoping; Ableton Link in videoping (section "videoping as
-    the mixer of a Linux tool suite") would let it also send the tempo on, or take it from another tool
-  - the bands (VDMX) stay the bigger second step
 
 ## more for the ai tab
 - a cheaper model for quick questions ("what is on layer 2?", "set the bpm to 128"): the big model only when it
@@ -322,3 +255,36 @@ visuals:
 - the colors stay as they are: the layer colors (blue, green, orange), plum for selected, red for errors; only the
   greys move
 - screenshots of the website and the manual are renewed after the change
+
+## a "config" tab for all the settings
+- the maker, 2026-12-20: move all configs and the folder settings into a new tab "config"
+- why (the maker): the ui is too cluttered with them, and the foldouts are against the concept (features.md, top:
+  "reduce ui-clutter … foldout/tabs only when absolutely needed"); settings are not played, so they get a tab of
+  their own and the playing tabs lose their foldouts
+- decided by the maker, 2026-12-20: all the output options move too, fullscreen and screen included: they are
+  set up before the show, not touched during it (no shortcut left in the live tab)
+- the tabs rearranged by use (the maker, 2026-12-20): **performance** first: live · shader editor · ai; then
+  **setup**: projection mapping · midi mapping · config (today: live · projection mapping · shader editor ·
+  midi mapping · ai); the two groups apart in the top bar (a gap or a thin divider, no labels needed)
+- in the config tab nothing folds: every group open, one below the other (or in columns), like the rest of the ui
+- the foldouts this removes: "output options", "general config" (app.rs, section_output_options / the general
+  config) and the finder's "folders" (app.rs); the ones that stay are not settings: "other parameters" of an effect
+  (the favorites concept), the midi tab's "what the addresses mean" (help; could become a hover or the manual)
+- today they are spread out: live tab, column 2, below master / bpm / record: "output options" (part of the
+  session) and "general config" (meters, prepare grid, recording folder, MCP server, audio input; not
+  part of the session); the finder's "folders" (finder roots, part of the session); the ai tab's provider, key,
+  model, effort, ask before changes, servers; the shader editor shares the ai settings
+- what it brings: the live tab gets shorter and stays about playing, without foldouts; one place to look before a show
+  (screen, audio, MIDI, MCP); room for options that have no home yet (contrast, see above)
+- groups, one per heading (or a list on the left): output (screens, fullscreen, NDI out, size), audio, prepare
+  grid, folders (finder folders + the recording folder), ai (provider, key, model …), MCP server,
+  display (meters, later contrast)
+- to decide:
+  - session vs. program settings: output options and finder folders travel with the session, general config does
+    not; the tab shows both, marked (e.g. a "saved with the session" note per group), or they become one kind
+  - the ai settings: all in the config tab, or only the key / url there and model / effort stay next to the chat
+    (changed during a show)
+  - midi tab and mapping tab keep their own settings (profiles, slices): they are a workspace, not a setting
+  - undo: config changes are not undone today (general config); output options are part of the live undo
+- the self-test (VIDEOPING_SELFTEST_CONFIG folds the groups open for screenshots) and the manual's
+  "general config" sections move with it; screenshots renewed
