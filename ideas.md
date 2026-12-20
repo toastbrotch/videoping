@@ -4,6 +4,15 @@ videoping ideas
 Collected here so nothing discussed gets lost. When one is picked up, it moves into features.md
 (the spec) and becomes a decision there.
 
+## priority (the maker, 2026-12-20)
+1. a "config" tab for all the settings
+2. contrast: brighter text, an option for it
+3. record the prepare
+4. GPU codecs: HAP (and DXV)
+5. more mix layers
+
+The others in no order.
+
 ## text input for ISF shaders
 - ISF has no text input; videoping's addition, compatible with other ISF hosts: an image input with extra keys,
   e.g. `{ "NAME": "textImage", "TYPE": "image", "TEXT": "thank you\nberlin", "FONT_SIZE": 120, "ALIGN": "center" }`
@@ -30,6 +39,14 @@ Collected here so nothing discussed gets lost. When one is picked up, it moves i
      (built, features.md "favorite parameters"); without favorites nothing, as today. Open: only the source's
      favorites or also its effects' (start: the source); a cap per layer (e.g. 3 rows, the rest under "more")
      so three layers fit; whether a clip's timeline can be "unstarred" too
+  4. (the maker, 2026-12-20) every layer shows its favorite parameters (any kind: sliders, choices, checkboxes,
+     colors, points …, each with its usual control): those of its generator and of its effects; a clip layer the
+     same with its effects' favorites (a clip has no parameters of its own), plus its timeline as today. So
+     every layer works alike: what is starred is in the mixer. The same parameters in the same order as
+     `/fav/N` reaches for the selected layer (generator, then effects, switched-off effects left out; the mix
+     star counts), so the screen and the Twister's knobs match. Open: a cap per layer so three layers fit, and
+     what happens above it (scroll, "+N more", or the knobs only); an effect's name in front of its parameters
+     or only the parameter names; controls that need room (a point, a color) in a compact form
 
 ## more mix layers
 - more than the 3 layers of today (state::NUM_LAYERS); e.g. a setting like the prepare grid size, or simply 4-6
