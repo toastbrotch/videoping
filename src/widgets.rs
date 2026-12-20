@@ -7,6 +7,53 @@ use egui::{pos2, vec2, Color32, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
 /// chosen to sit in the hue gap furthest away from the layer colors (blue, green, orange).
 pub const ACCENT: Color32 = Color32::from_rgb(0x8B, 0x4A, 0x87);
 
+/// Contrast of the greys (config tab → display): false = normal, true = high.
+static HIGH_CONTRAST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn high_contrast() -> bool {
+    HIGH_CONTRAST.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Every grey the ui paints itself goes through here: `v` is the grey as designed for normal
+/// contrast. With high contrast the foreground greys (text, icons, lines, outlines: 75 and up) move
+/// 40 % of the way to white; the dark fills stay, so the steps between them stay too.
+/// The colors (layers, plum, red) never go through it.
+pub fn gray(v: u8) -> Color32 {
+    if high_contrast() && v >= 75 {
+        Color32::from_gray(v + ((255 - v) as f32 * 0.4) as u8)
+    } else {
+        Color32::from_gray(v)
+    }
+}
+
+/// egui's own greys (panels, text, weak text, buttons, separators) for the contrast; called at the
+/// start and whenever the setting changes.
+pub fn apply_contrast(ctx: &egui::Context, high: bool) {
+    HIGH_CONTRAST.store(high, std::sync::atomic::Ordering::Relaxed);
+    ctx.global_style_mut(|s| {
+        let v = &mut s.visuals;
+        let d = egui::Visuals::dark();
+        let g = Color32::from_gray;
+        // the darkest text (hints, counts, notes): egui's weak text is the text at 60 % (~84 on the
+        // panel grey 18, 2.5 : 1); now 128 (4.7 : 1, WCAG AA for small text), high 170 (8 : 1)
+        v.weak_text_color = Some(if high { g(170) } else { g(128) });
+        v.panel_fill = if high { g(12) } else { g(18) };
+        v.extreme_bg_color = if high { g(4) } else { g(8) };
+        v.window_fill = if high { g(20) } else { d.window_fill };
+        let w = &mut v.widgets;
+        w.noninteractive.fg_stroke.color = if high { g(205) } else { d.widgets.noninteractive.fg_stroke.color };
+        w.noninteractive.bg_stroke.color = if high { g(100) } else { d.widgets.noninteractive.bg_stroke.color };
+        w.inactive.fg_stroke.color = if high { g(240) } else { d.widgets.inactive.fg_stroke.color };
+        w.inactive.weak_bg_fill = if high { g(62) } else { d.widgets.inactive.weak_bg_fill };
+        w.inactive.bg_fill = if high { g(74) } else { d.widgets.inactive.bg_fill };
+        w.hovered.weak_bg_fill = if high { g(80) } else { d.widgets.hovered.weak_bg_fill };
+        w.hovered.bg_fill = if high { g(88) } else { d.widgets.hovered.bg_fill };
+        w.hovered.bg_stroke.color = if high { g(200) } else { d.widgets.hovered.bg_stroke.color };
+        w.open.fg_stroke.color = if high { g(240) } else { d.widgets.open.fg_stroke.color };
+        w.open.bg_stroke.color = if high { g(100) } else { d.widgets.open.bg_stroke.color };
+    });
+}
+
 /// Minimum size of every button (= the R G B buttons).
 pub const BTN: egui::Vec2 = vec2(30.0, 18.0);
 /// Text size of buttons.
@@ -241,7 +288,7 @@ fn slider_impl(ui: &mut Ui, a: &mut AnimParam, min: f32, max: f32, integer: bool
     let p = ui.painter();
     let track = rect.shrink2(vec2(0.0, 3.0));
     p.rect_filled(track, 2.0, ui.visuals().extreme_bg_color);
-    p.rect_filled(Rect::from_min_max(pos2(xs, track.top()), pos2(xe, track.bottom())), 0.0, Color32::from_gray(62));
+    p.rect_filled(Rect::from_min_max(pos2(xs, track.top()), pos2(xe, track.bottom())), 0.0, gray(62));
     let vx = to_x(a.value);
     if let Some(c) = fill {
         p.rect_filled(Rect::from_min_max(pos2(xs, track.top()), pos2(vx.max(xs), track.bottom())), 0.0, c);
@@ -347,7 +394,7 @@ pub fn timeline(ui: &mut Ui, t: &mut ClipTransport, position: f64, duration: Opt
     let track = rect.shrink2(vec2(0.0, 3.0));
     p.rect_filled(track, 2.0, ui.visuals().extreme_bg_color);
     // limited part: neutral grey (colors are reserved for the layer color-code)
-    p.rect_filled(Rect::from_min_max(pos2(xs, track.top()), pos2(xe, track.bottom())), 0.0, Color32::from_gray(62));
+    p.rect_filled(Rect::from_min_max(pos2(xs, track.top()), pos2(xe, track.bottom())), 0.0, gray(62));
     b.paint(p);
     if let Some(d) = duration {
         let x = to_x((position / d.max(1e-3)) as f32);
@@ -447,7 +494,7 @@ fn anim_mix_controls(ui: &mut Ui, mix: &mut Mix, anim: &mut Option<AnimParam>, c
             }
             if let Some((on, r, resp)) = star_r {
                 if on || resp.hovered() || s.hovered() {
-                    let c = if on { ACCENT } else if resp.hovered() { Color32::from_gray(200) } else { Color32::from_gray(90) };
+                    let c = if on { ACCENT } else if resp.hovered() { gray(200) } else { gray(90) };
                     ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, if on { "★" } else { "☆" }, egui::FontId::proportional(13.0), c);
                 }
                 starred = resp.on_hover_text(if on { "remove the mix from the favorites" } else { "favorite: the mix joins the favorites (/fav on a controller)" }).clicked();
@@ -490,14 +537,14 @@ pub const METER_SIZE: Vec2 = vec2(13.0, 11.0);
 /// Resource meter: 3 grey bars like a signal meter, `level` 1..3 of them lit
 /// (grey only: colors are reserved for the layers).
 pub fn paint_meter(p: &egui::Painter, rect: Rect, level: u8) {
-    paint_meter_in(p, rect, level, Color32::from_gray(225), Color32::from_gray(75));
+    paint_meter_in(p, rect, level, gray(225), gray(75));
 }
 
 /// A shader's FOOTPRINT (light / medium / heavy, from its header): the meter's three bars, lit in
 /// grey, as what to expect before it runs.
 pub fn footprint(ui: &mut Ui, level: u8, tip: &str) -> egui::Response {
     let (rect, r) = ui.allocate_exact_size(METER_SIZE, Sense::hover());
-    paint_meter_in(ui.painter(), rect, level, Color32::from_gray(175), Color32::from_gray(55));
+    paint_meter_in(ui.painter(), rect, level, gray(175), gray(55));
     r.on_hover_text(tip)
 }
 
@@ -563,9 +610,9 @@ pub fn level_bar(ui: &mut Ui, peak: f32, rms: f32, clipped: bool) -> egui::Respo
     };
     let p = ui.painter();
     p.rect_filled(track, 2.0, ui.visuals().extreme_bg_color);
-    let peak_c = if clipped { Color32::from_rgb(200, 40, 40) } else { Color32::from_gray(150) };
+    let peak_c = if clipped { Color32::from_rgb(200, 40, 40) } else { gray(150) };
     p.rect_filled(Rect::from_min_max(track.min, pos2(to_x(peak), track.bottom())), 0.0, peak_c);
-    p.rect_filled(Rect::from_min_max(track.min, pos2(to_x(rms), track.bottom())), 0.0, Color32::from_gray(95));
+    p.rect_filled(Rect::from_min_max(track.min, pos2(to_x(rms), track.bottom())), 0.0, gray(95));
     let db = crate::audio::to_db(peak);
     let txt = if db <= -60.0 { "silent".to_string() } else { format!("{db:.0} dB") };
     p.text(outer.right_center() - vec2(6.0, 0.0), egui::Align2::RIGHT_CENTER, txt, egui::FontId::monospace(10.0), ui.visuals().text_color());

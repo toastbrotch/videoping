@@ -568,7 +568,7 @@ impl App {
                 Color32::WHITE,
             );
         }
-        let dim = Color32::from_gray(150);
+        let dim = widgets::gray(150);
         for (i, s) in m2.slices.iter().enumerate() {
             let on = new_sel == Some(Sel::Slice(i));
             let c = if on { ACCENT } else { dim };
@@ -587,7 +587,7 @@ impl App {
         }
         for (i, k) in m2.masks.iter().enumerate() {
             let on = new_sel == Some(Sel::Mask(i));
-            let c = if on { Color32::from_gray(240) } else { Color32::from_gray(120) };
+            let c = if on { widgets::gray(240) } else { widgets::gray(120) };
             let pts: Vec<egui::Pos2> = k.points.iter().map(|q| to_screen(rout, *q)).collect();
             painter.add(egui::Shape::closed_line(pts.clone(), egui::Stroke::new(if on { 1.5 } else { 1.0 }, c)));
             if on {

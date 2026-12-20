@@ -559,6 +559,9 @@ pub struct Config {
     /// resource meters (GPU time, VRAM, clip decoding) on slots, effects and in the top bar
     #[serde(default = "yes")]
     pub meters: bool,
+    /// high contrast: brighter text and lines, darker panels (config tab → display)
+    #[serde(default)]
+    pub high_contrast: bool,
     /// folder for recordings (empty = ~/Videos/videoping)
     #[serde(default)]
     pub record_dir: String,
@@ -655,6 +658,7 @@ impl Default for Config {
     fn default() -> Self {
         Config {
             meters: true,
+            high_contrast: false,
             record_dir: String::new(),
             mcp: true,
             mcp_port: mcp_port(),

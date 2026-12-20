@@ -1037,8 +1037,8 @@ layer. For example, to have clips rendered for the show with the motion graphics
 <p>Rendering takes the computer's power: during a show, render short clips or keep it for the
 preparation.</p>
 
-<ol>
 <h3>Connect an assistant from outside (Claude Code)</h3>
+<ol>
   <li>Start videoping. The MCP server runs by itself (config tab → <i>MCP</i>, port 7466).</li>
   <li>Once, in a terminal:
     <pre>claude mcp add --transport http videoping http://127.0.0.1:7466/mcp</pre>
@@ -1192,7 +1192,8 @@ mixer layers, output effects, bpm, master, output options, finder folders and fa
   <li><b>output</b> (saved with the session): picture (resolution, frame rate), screen (which screen,
     output window, fullscreen), NDI (send, name, library folder), GPU (see <a href="#output">Output</a>).</li>
   <li><b>videoping</b> (the program's own settings, the same for every session: save, load and new do not
-    touch them): display (resource meters, the size of the prepare grid), recording folder, audio input
+    touch them): display (<b>contrast</b>: <i>normal</i> or <i>high</i> — brighter text and lines, darker
+    panels, for bright rooms; resource meters; the size of the prepare grid), recording folder, audio input
     (below), MCP server (on / off, port, read only, the connect command).</li>
   <li><b>finder</b> (saved with the session): the folders the finder shows; add one with its path,
     remove one with <span class="b">×</span>.</li>

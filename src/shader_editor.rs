@@ -251,9 +251,9 @@ const BUILTINS: &[&str] = &[
 pub fn highlight(text: &str, size: f32) -> LayoutJob {
     let font = egui::FontId::monospace(size);
     let fmt = |c: Color32| egui::TextFormat { font_id: font.clone(), color: c, ..Default::default() };
-    let plain = Color32::from_gray(205);
-    let comment = Color32::from_gray(110);
-    let kw = Color32::from_gray(245);
+    let plain = widgets::gray(205);
+    let comment = widgets::gray(125);
+    let kw = widgets::gray(245);
     let ty = Color32::from_rgb(196, 150, 192); // light accent
     let builtin = Color32::from_rgb(170, 170, 200);
     let num = Color32::from_rgb(214, 196, 160);
@@ -692,7 +692,7 @@ impl App {
             // unsaved changes question
             if let Some(p) = self.shed.pending.clone() {
                 ui.horizontal(|ui| {
-                    ui.colored_label(Color32::from_gray(230), format!("unsaved changes in {}:", self.shed.name()));
+                    ui.colored_label(widgets::gray(230), format!("unsaved changes in {}:", self.shed.name()));
                     if widgets::btn(ui, "save").clicked() {
                         save = true;
                     }
@@ -726,7 +726,7 @@ impl App {
                 _ => None,
             };
             if let Some(m) = msg {
-                ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, m, egui::FontId::proportional(11.0), Color32::GRAY);
+                ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, m, egui::FontId::proportional(11.0), widgets::gray(160));
             }
             if let Some(i) = &info {
                 let base = self.shed.base.and_then(|id| self.s.find(id)).map(|b| format!(" on {}", b.name)).unwrap_or_default();
@@ -788,7 +788,7 @@ impl App {
                 } else if self.shed.changed_at.is_some() {
                     ui.label(egui::RichText::new("…").weak());
                 } else if errors.is_empty() {
-                    ui.label(egui::RichText::new("compiles ✓").color(Color32::from_gray(170)));
+                    ui.label(egui::RichText::new("compiles ✓").color(widgets::gray(170)));
                 }
                 for (line, text) in &errors {
                     let t = match line {
@@ -830,7 +830,7 @@ impl App {
                     // line numbers (error lines marked)
                     let mut nums = LayoutJob::default();
                     for l in 1..=n_lines {
-                        let c = if err_lines.contains(&l) { Color32::from_rgb(230, 110, 110) } else { Color32::from_gray(90) };
+                        let c = if err_lines.contains(&l) { Color32::from_rgb(230, 110, 110) } else { widgets::gray(115) };
                         nums.append(&format!("{l:>4}\n"), 0.0, egui::TextFormat { font_id: font.clone(), color: c, ..Default::default() });
                     }
                     ui.add(egui::Label::new(nums).selectable(false));

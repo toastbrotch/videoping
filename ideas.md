@@ -6,7 +6,7 @@ Collected here so nothing discussed gets lost. When one is picked up, it moves i
 
 ## priority (the maker, 2026-12-20)
 1. ~~a "config" tab for all the settings~~ (built 2026-12-20)
-2. contrast: brighter text, an option for it
+2. ~~contrast: brighter text, an option for it~~ (built 2026-12-20)
 3. record the prepare
 4. GPU codecs: HAP (and DXV)
 5. more mix layers
@@ -257,6 +257,7 @@ The others in no order.
      what VJs expect (many layers in high resolution, cheap scrubbing and backward); the real goal
 
 ## contrast: brighter text, an option for it
+- built 2026-12-20 (features.md "contrast"); what is below is how it was planned
 - the maker, 2026-12-18: the darkest text should be a bit brighter, everywhere: more contrast; or a general option
   "contrast" that brightens the text and the background / button greys together
 - today: egui's dark visuals (`Visuals::dark()`, app.rs) plus greys written in place, `Color32::from_gray(..)` in

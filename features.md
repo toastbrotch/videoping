@@ -312,6 +312,21 @@ the prepare area uses two columns (see "layout of the tab live"):
   - ndi name
   - NDI library folder (folder with libndi.so.6, saved; empty = default places)
 
+## contrast — decided + built 2026-12-20
+- the maker (2026-12-18): the darkest text should be a bit brighter, everywhere; or an option "contrast" for the
+  text and the background / button greys together; both built
+- every grey the ui paints itself goes through `widgets::gray(v)` (about 50 places: app.rs, widgets.rs, the
+  tabs); egui's own greys (panels, text, weak text, buttons, separators) are set in `widgets::apply_contrast`
+- normal (the default), a step brighter than before: the weak text (hints, notes, counts; egui draws it as the
+  text at 60 %, ~84 on the panel grey 18, 2.5 : 1) is now 128 (4.7 : 1, WCAG AA for small text); the finder's
+  counts 110 / 120 → 130 / 135, the shader editor's comments 110 → 125 and line numbers 90 → 115
+- high (config tab → videoping → display → contrast: normal / high): the foreground greys (75 and up: text,
+  icons, lines, outlines) move 40 % of the way to white (text 140 → 205, weak text 170, 8 : 1); panels darker
+  (18 → 12), buttons lighter (50 → 62), separators and frames lighter (60 → 100); for bright rooms and tired eyes
+- the colors stay: the layer colors, plum for selected, red for errors never go through it
+- applied at once, no restart; saved in the config (`high_contrast`), not in the session
+- self-test: VIDEOPING_SELFTEST_CONTRAST=high
+
 ## config tab — decided + built 2026-12-20
 - the maker: the ui was too cluttered with the settings, and the foldouts are against the concept (top: "reduce
   ui-clutter … foldout/tabs only when absolutely needed"); settings are set up before a show, not played, so they

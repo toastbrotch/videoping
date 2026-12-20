@@ -50,7 +50,7 @@ impl App {
             for (port, _) in &devices {
                 ui.horizontal(|ui| {
                     let (r, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
-                    let c = if m.active(port) { ACCENT } else { Color32::from_gray(60) };
+                    let c = if m.active(port) { ACCENT } else { widgets::gray(60) };
                     ui.painter().circle_filled(r.center(), 4.0, c);
                     let sel = self.midi_sel_port.as_deref() == Some(port.as_str());
                     if ui.selectable_label(sel, crate::midi::port_base(port)).on_hover_text(port).clicked() {
@@ -109,7 +109,7 @@ impl App {
                 // always plum: full when it can start (or is learning), dimmed while something is missing
                 let live = learning.is_some() || ready;
                 let fill = if live { ACCENT } else { ACCENT.gamma_multiply(0.45) };
-                let color = if live { widgets::readable_on(ACCENT) } else { Color32::from_gray(200) };
+                let color = if live { widgets::readable_on(ACCENT) } else { widgets::gray(200) };
                 let btn = egui::Button::new(egui::RichText::new(text).strong().size(15.0).color(color)).fill(fill).min_size(size).truncate();
                 let r = ui.add(btn).on_hover_text(tip.as_str());
                 let r = if live { r } else { r.on_hover_cursor(egui::CursorIcon::NotAllowed) };

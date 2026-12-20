@@ -475,6 +475,8 @@ impl App {
             cfg: if std::env::var_os("VIDEOPING_SELFTEST").is_some() {
                 Config {
                     meters: std::env::var_os("VIDEOPING_SELFTEST_NOMETERS").is_none(),
+                    // VIDEOPING_SELFTEST_CONTRAST=high: the screenshot with high contrast
+                    high_contrast: std::env::var("VIDEOPING_SELFTEST_CONTRAST").is_ok_and(|v| v == "high"),
                     // the self-test folder only when the self-test records; otherwise the default
                     // (shown in the record box, nothing is written there)
                     record_dir: if std::env::var_os("VIDEOPING_SELFTEST_REC").is_some() {
@@ -1239,10 +1241,10 @@ impl App {
                 ui.label(format!("the output stops{}{}.", if window { ": the output window closes" } else { "" }, if ndi { if window { ", NDI ends" } else { ": NDI ends" } } else { "" }));
             }
             if rec {
-                ui.label(egui::RichText::new("a recording is running: it is finished and saved.").color(Color32::from_gray(235)));
+                ui.label(egui::RichText::new("a recording is running: it is finished and saved.").color(widgets::gray(235)));
             }
             if editor {
-                ui.label(egui::RichText::new(format!("the shader editor has unsaved changes ({}): they are lost.", self.shed.name())).color(Color32::from_gray(235)));
+                ui.label(egui::RichText::new(format!("the shader editor has unsaved changes ({}): they are lost.", self.shed.name())).color(widgets::gray(235)));
             }
             ui.label(egui::RichText::new("the session is saved by itself and comes back at the next start.").weak());
             ui.add_space(8.0);
@@ -1402,7 +1404,7 @@ impl App {
         let bad = low || recent_drop;
         let txt = format!("{}{measured:>3} / {target} fps", if bad { "⚠ " } else { "" });
         let rich = egui::RichText::new(txt).monospace().size(widgets::BTN_TEXT);
-        let rich = if bad { rich.strong().color(Color32::WHITE) } else { rich.color(Color32::from_gray(150)) };
+        let rich = if bad { rich.strong().color(Color32::WHITE) } else { rich.color(widgets::gray(150)) };
         ui.label(rich).on_hover_text(format!(
             "output frame rate: measured over the last second / target\nframes dropped since start: {}\n\
              on Wayland the compositor can limit this below the target (see install.md)",
@@ -1486,7 +1488,7 @@ impl App {
         if let Some((used, total)) = p.gpu_mem {
             tip.push_str(&format!("\nGPU memory (all programs): {} of {}", meter::mb(used), meter::mb(total)));
         }
-        ui.label(egui::RichText::new(txt).monospace().size(widgets::BTN_TEXT).color(Color32::from_gray(150))).on_hover_text(tip);
+        ui.label(egui::RichText::new(txt).monospace().size(widgets::BTN_TEXT).color(widgets::gray(150))).on_hover_text(tip);
     }
 
     /// Level 1..3 and tooltip of an instance (source + its active effects), None when it is not rendered.
@@ -1565,14 +1567,14 @@ impl App {
                 Some((_, FileKind::Effect)) => "select an instance in prepare to preview this effect",
                 _ => "click something in the finder",
             };
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, msg, egui::FontId::proportional(11.0), Color32::GRAY);
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, msg, egui::FontId::proportional(11.0), widgets::gray(160));
         }
         // stop the preview: × top right like everywhere else (also: click the previewed file again)
         if self.finder_sel.is_some() {
             let br = Rect::from_min_size(rect.right_top() + vec2(-22.0, 4.0), vec2(18.0, 18.0));
             let r = ui.interact(br, ui.scope_id().with("preview_stop"), Sense::click()).on_hover_text("stop the preview (or click the file again)");
             ui.painter().rect_filled(br, 3.0, Color32::from_black_alpha(if r.hovered() { 220 } else { 150 }));
-            ui.painter().text(br.center(), egui::Align2::CENTER_CENTER, "×", egui::FontId::proportional(14.0), if r.hovered() { Color32::RED } else { Color32::GRAY });
+            ui.painter().text(br.center(), egui::Align2::CENTER_CENTER, "×", egui::FontId::proportional(14.0), if r.hovered() { Color32::RED } else { widgets::gray(160) });
             if r.clicked() {
                 self.finder_sel = None;
             }
@@ -1639,14 +1641,14 @@ impl App {
         for (ci, (title, kind)) in FINDER_CATS.iter().enumerate() {
             let open = self.s.finder_cat.as_deref() == Some(*title);
             let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), header_h), Sense::click());
-            let bg = if open { Color32::from_gray(48) } else if resp.hovered() { Color32::from_gray(40) } else { Color32::from_gray(32) };
+            let bg = if open { widgets::gray(48) } else if resp.hovered() { widgets::gray(40) } else { widgets::gray(32) };
             ui.painter().rect_filled(rect, 2.0, bg);
             let txt = format!("{} {title}", if open { "▾" } else { "▸" });
-            let fg = if open { Color32::from_gray(230) } else { Color32::from_gray(180) };
+            let fg = if open { widgets::gray(230) } else { widgets::gray(180) };
             ui.painter().text(rect.left_center() + vec2(6.0, 0.0), egui::Align2::LEFT_CENTER, txt, egui::FontId::proportional(13.0), fg);
             // the number of files, or of hits while searching (accent = hits there)
             let n = counts[ci];
-            let nc = if !search.is_empty() && n > 0 { ACCENT } else { Color32::from_gray(120) };
+            let nc = if !search.is_empty() && n > 0 { ACCENT } else { widgets::gray(135) };
             ui.painter().text(rect.right_center() - vec2(6.0, 0.0), egui::Align2::RIGHT_CENTER, n.to_string(), egui::FontId::monospace(11.0), nc);
             if resp.clicked() {
                 // the open one closes again (all closed = only the headers)
@@ -1702,8 +1704,8 @@ impl App {
             let open = !search.is_empty() || *self.s.finder_open.get(&key).unwrap_or(&(groups.len() <= 3));
             let label = format!("{} {g}  ", if open { "▾" } else { "▸" });
             let mut job = egui::text::LayoutJob::default();
-            job.append(&label, 0.0, egui::TextFormat { font_id: egui::FontId::proportional(widgets::BTN_TEXT), color: Color32::from_gray(170), ..Default::default() });
-            job.append(&idx.len().to_string(), 0.0, egui::TextFormat { font_id: egui::FontId::monospace(10.0), color: Color32::from_gray(110), ..Default::default() });
+            job.append(&label, 0.0, egui::TextFormat { font_id: egui::FontId::proportional(widgets::BTN_TEXT), color: widgets::gray(170), ..Default::default() });
+            job.append(&idx.len().to_string(), 0.0, egui::TextFormat { font_id: egui::FontId::monospace(10.0), color: widgets::gray(130), ..Default::default() });
             let r = ui.add(egui::Button::new(job).frame(false)).on_hover_text(format!("{} files in {g}", idx.len()));
             if r.clicked() && search.is_empty() {
                 self.s.finder_open.insert(key, !open);
@@ -1757,7 +1759,7 @@ impl App {
                 });
             let row_hover = star_r.hovered() || r.hovered();
             if fav || row_hover {
-                let c = if fav { ACCENT } else if star_r.hovered() { Color32::from_gray(200) } else { Color32::from_gray(90) };
+                let c = if fav { ACCENT } else if star_r.hovered() { widgets::gray(200) } else { widgets::gray(90) };
                 ui.painter().text(star.center(), egui::Align2::CENTER_CENTER, if fav { "★" } else { "☆" }, egui::FontId::proportional(12.0), c);
             }
             if star_r.on_hover_text(if fav { "remove from favorites" } else { "favorite: pinned on top" }).clicked() {
@@ -2036,12 +2038,12 @@ impl App {
                         ui.painter().image(t.id(), r, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
                     }
                     None => {
-                        ui.painter().rect_filled(r, 2.0, Color32::from_gray(30));
+                        ui.painter().rect_filled(r, 2.0, widgets::gray(30));
                     }
                 }
                 ui.vertical(|ui| {
                     let mark = if cached { "✓ " } else { "" };
-                    ui.label(egui::RichText::new(format!("{mark}{}", c.title)).color(if selected { Color32::WHITE } else { Color32::from_gray(210) }));
+                    ui.label(egui::RichText::new(format!("{mark}{}", c.title)).color(if selected { Color32::WHITE } else { widgets::gray(210) }));
                     let sub = match &progress {
                         Some(p) => format!("downloading {p}"),
                         None => format!("{} s · {} · {}", c.duration, c.author, c.license),
@@ -2051,7 +2053,7 @@ impl App {
             });
             let r = ui.interact(row.response.rect, ui.scope_id().with(("vp", &c.id)), Sense::click_and_drag());
             if selected || r.hovered() {
-                ui.painter().rect_stroke(row.response.rect, 2.0, egui::Stroke::new(1.0, if selected { ACCENT } else { Color32::from_gray(80) }), egui::StrokeKind::Outside);
+                ui.painter().rect_stroke(row.response.rect, 2.0, egui::Stroke::new(1.0, if selected { ACCENT } else { widgets::gray(80) }), egui::StrokeKind::Outside);
             }
             let r = r.on_hover_text(format!("{}\nby {} · {} s · original {} · license {}\n{}\n\nclick = preview, double click = into the grid, drag = onto a slot{}", c.title, c.author, c.duration, c.resolution, c.license, c.page, if cached { "\ndownloaded: ".to_string() + &local.display().to_string() } else { String::new() }));
             r.dnd_set_drag_payload(Drag::Videopong(c.clone()));
@@ -2076,7 +2078,7 @@ impl App {
 
     fn finder_ndi(&mut self, ui: &mut Ui, sources: &[String], search: &str, action: &mut Option<(PathBuf, FileKind, bool)>) {
         let group = |ui: &mut Ui, t: &str| {
-            ui.label(egui::RichText::new(t).color(Color32::from_gray(170)).size(widgets::BTN_TEXT));
+            ui.label(egui::RichText::new(t).color(widgets::gray(170)).size(widgets::BTN_TEXT));
         };
         // windows: one entry; double-click or drop on a slot = the desktop's picker, then the window
         // in the first free slot / that slot
@@ -2219,10 +2221,10 @@ impl App {
                     // type badge top left: ▶ clip, ∿ generator, NDI (neutral grey: colors belong to the layers)
                     {
                         let font = egui::FontId::proportional(11.0);
-                        let galley = ui.painter().layout_no_wrap(badge.to_string(), font, Color32::from_gray(210));
+                        let galley = ui.painter().layout_no_wrap(badge.to_string(), font, widgets::gray(210));
                         let br = Rect::from_min_size(thumb_rect.left_top() + vec2(2.0, 2.0), galley.size() + vec2(6.0, 2.0));
                         ui.painter().rect_filled(br, 2.0, Color32::from_black_alpha(170));
-                        ui.painter().galley(br.min + vec2(3.0, 1.0), galley, Color32::from_gray(210));
+                        ui.painter().galley(br.min + vec2(3.0, 1.0), galley, widgets::gray(210));
                     }
                     // resource meter bottom left of the thumbnail (only while rendered)
                     if let Some((level, tip)) = usage {
@@ -2265,7 +2267,7 @@ impl App {
                     if live.is_none() && (resp.hovered() || ui.rect_contains_pointer(rect)) {
                         let xr = Rect::from_min_size(rect.right_top() + vec2(-16.0, rect.height() - 16.0), vec2(16.0, 16.0));
                         let xresp = ui.interact(xr, ui.scope_id().with(("slotx", slot)), Sense::click());
-                        let c = if xresp.hovered() { Color32::RED } else { Color32::GRAY };
+                        let c = if xresp.hovered() { Color32::RED } else { widgets::gray(160) };
                         ui.painter().text(xr.center(), egui::Align2::CENTER_CENTER, "×", egui::FontId::proportional(14.0), c);
                         if xresp.clicked() {
                             ev_delete = Some(slot);
@@ -3170,10 +3172,10 @@ impl App {
                 let first = active && i == 0;
                 let (rect, resp) = ui.allocate_exact_size(vec2(14.0, 14.0), if first { Sense::click() } else { Sense::hover() });
                 let on = i == beat_in_bar;
-                let c = if on { ACCENT.gamma_multiply(1.0 - frac * 0.7) } else { Color32::from_gray(50) };
+                let c = if on { ACCENT.gamma_multiply(1.0 - frac * 0.7) } else { widgets::gray(50) };
                 ui.painter().circle_filled(rect.center(), 5.0, c);
                 if first {
-                    let ring = if resp.hovered() { Color32::WHITE } else { Color32::from_gray(150) };
+                    let ring = if resp.hovered() { Color32::WHITE } else { widgets::gray(150) };
                     ui.painter().circle_stroke(rect.center(), 6.5, egui::Stroke::new(1.2, ring));
                     one |= resp.on_hover_text("press on the 1 of the bar: the beat now becomes beat 1").clicked();
                 }
@@ -3483,6 +3485,14 @@ impl App {
         ui.vertical(|ui| {
             let before = self.cfg.clone();
             widgets::config_group(ui, "display", |ui| {
+                widgets::config_row(ui, "contrast", |ui| {
+                    let tip = "high: brighter text and lines, darker panels; for bright rooms and tired eyes";
+                    for (high, name) in [(false, "normal"), (true, "high")] {
+                        if widgets::choice(ui, self.cfg.high_contrast == high, name).on_hover_text(tip).clicked() {
+                            self.cfg.high_contrast = high;
+                        }
+                    }
+                });
                 widgets::config_row(ui, "meters", |ui| {
                     ui.checkbox(&mut self.cfg.meters, "resource meters")
                         .on_hover_text("GPU time, VRAM and clip decoding per slot / effect, totals in the top bar");
@@ -3918,7 +3928,7 @@ fn param_label(ui: &mut Ui, label: &str, tip: &str, star: Option<bool>) -> bool 
             .inner;
         if let Some((on, r, resp)) = star_r {
             if on || resp.hovered() || name.hovered() {
-                let c = if on { ACCENT } else if resp.hovered() { Color32::from_gray(200) } else { Color32::from_gray(90) };
+                let c = if on { ACCENT } else if resp.hovered() { widgets::gray(200) } else { widgets::gray(90) };
                 ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, if on { "★" } else { "☆" }, egui::FontId::proportional(13.0), c);
             }
             clicked = resp.on_hover_text(if on { "remove from the favorites" } else { "favorite: on top, the other parameters fold away" }).clicked();
@@ -4049,7 +4059,7 @@ fn dialog_frame(ctx: &egui::Context, modal: bool) -> egui::Frame {
     let style = ctx.global_style();
     let f = if modal { egui::Frame::popup(&style).inner_margin(14) } else { egui::Frame::window(&style) };
     f.stroke(egui::Stroke::new(1.5, ACCENT))
-        .fill(Color32::from_gray(24))
+        .fill(widgets::gray(24))
         .shadow(egui::Shadow { offset: [0, 8], blur: 28, spread: 2, color: Color32::from_black_alpha(200) })
 }
 
@@ -4066,14 +4076,13 @@ fn style(ctx: &egui::Context) {
         s.spacing.item_spacing = vec2(6.0, 4.0);
         s.spacing.button_padding = vec2(5.0, 2.0);
         s.visuals.selection.bg_fill = ACCENT;
-        s.visuals.panel_fill = Color32::from_gray(18);
-        s.visuals.extreme_bg_color = Color32::from_gray(8);
         // less rounded corners on all buttons / fields
         let w = &mut s.visuals.widgets;
         for st in [&mut w.noninteractive, &mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
             st.corner_radius = egui::CornerRadius::same(widgets::BTN_RADIUS);
         }
     });
+    widgets::apply_contrast(ctx, false);
 }
 
 impl App {
@@ -4148,6 +4157,9 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         let Some(gl) = frame.gl().cloned() else { return };
+        if self.cfg.high_contrast != widgets::high_contrast() {
+            widgets::apply_contrast(&ctx, self.cfg.high_contrast);
+        }
         self.update_preview(&gl);
         self.render(&gl);
 

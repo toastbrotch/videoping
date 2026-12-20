@@ -663,7 +663,7 @@ impl App {
                 match it {
                     Item::User(t) => {
                         ui.add_space(6.0);
-                        egui::Frame::new().fill(Color32::from_gray(38)).corner_radius(4.0).inner_margin(6.0).show(ui, |ui| {
+                        egui::Frame::new().fill(widgets::gray(38)).corner_radius(4.0).inner_margin(6.0).show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.label(t);
                         });
