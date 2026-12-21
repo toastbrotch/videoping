@@ -3,6 +3,34 @@
 What changed in each release. The release workflow puts the section of a version into its GitHub
 release (`.github/workflows/release.yml`); write it before tagging.
 
+## 0.0.8
+
+*videoping hears the beat now. And it brought a friend: your own Claude Code.*
+
+- **Audio input** (config tab → audio): videoping listens to any input — a microphone, line in, an audio
+  interface, or what another program on the same computer plays (no cable). Device, channel, gain and a
+  level meter; it only listens, nothing is played. It takes under 1 % of one CPU core, shown by its own
+  meter.
+- **Auto bpm:** the tempo from the music, the bass is the beat. Switch on **auto** next to TAP: the beat
+  dots follow the music, also through tempo changes. A click on the first dot sets beat 1; ½x / 2x pick
+  the multiple; an offset (±300 ms) moves the beats earlier or later. Tapping or moving the slider turns
+  auto off. MIDI: `/bpm/auto`, `/bpm/one`.
+- **Local Claude Code in the ai tab:** the chat runs in your own Claude Code, with its login and plan
+  (no API key). The MCP servers you added to it come along, so other programs join the same chat: e.g.
+  a motion graphics program like effectcraft renders a clip for the show into a finder folder. It gets
+  no shell or file tools; another program's tools always wait for apply / skip.
+- **The config tab:** all settings in one place, all in view, nothing folds: output (resolution, screen,
+  fullscreen, NDI, GPU), videoping (display, recording, audio, MCP), the finder folders and the ai
+  connection (provider, key, url). The live tab ends at record; the ai tab keeps model, effort and
+  "ask before changes" for the show.
+- **Tabs by use:** live · shader editor · ai for the show, then projection mapping · midi mapping ·
+  config for the setup.
+- **Contrast:** the darkest text is brighter everywhere (hints, notes, counts: now 4.7 : 1), and a new
+  option **contrast: high** (config tab → display) for bright rooms and tired eyes: brighter text and
+  lines, darker panels, lighter buttons. The layer colors and plum stay as they are.
+- **2 new effects in the pack** (now 45): **basic picture** (crop, flip, rotate, zoom, mirror, border) and
+  **basic color** (levels, white balance, curves, toning and eight looks).
+
 ## 0.0.7
 
 *My name is Ping, videoping. Licensed to mix — with a window, a camera and a knob for every
