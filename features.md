@@ -312,6 +312,37 @@ the prepare area uses two columns (see "layout of the tab live"):
   - ndi name
   - NDI library folder (folder with libndi.so.6, saved; empty = default places)
 
+## bake: a prepare slot into a clip — decided + built 2026-12-21
+- the maker: "bake with selectable timer" (of the two ways in ideas.md, bake, not live recording)
+- the button in the prepare detail's row, left of duplicate: the length (DragValue, 1-600 s, default 10,
+  saved in the config: `bake_secs`) and "bake"; while it runs "baking N %" (plum) and × (cancel: the half file
+  is deleted once the encoder let go of it)
+- it renders a copy of the instance with its own ids (Session::bake_copy): its own clock, buffers and
+  effect states, so the original keeps playing untouched (also live on a layer)
+- fixed step: dt = 1 / output fps, the beat advances with the bpm at the start; the encoder gets frame
+  numbers instead of the wall clock (Recorder::start_baked / push_at: appsrc not live, no leaky queue; the
+  bake waits while 8 frames are queued) — nothing is dropped
+- the live output first: the bake runs after the main mix and the prepare work, in half of what the main mix
+  leaves of the frame (a quarter when the prepare is paused, at least 2 ms); as many frames as fit by their
+  GPU cost (the resource meter of the copy, + 1 ms for the passes; up to 8 per output frame); when not even
+  one fits, one every 4th output frame, so it moves on
+- readback: over black (H.264 has no alpha) → NV12 on the GPU → two pixel buffers read asynchronously,
+  like the output recording (a synchronous read cost 3-5 ms and made the CPU wait for the whole GPU queue:
+  measured 2026-12-21, 17 ms per 1080p frame on Intel Iris Xe, now about 0.6x real time there with the
+  output at its usual rate)
+- generators bake at the fixed step; clips, NDI and cameras deliver at their own pace, so they bake in real
+  time (one frame per frame interval); window captures are not baked (a copy would open the portal again)
+- the file: the recording folder, "<slot name> <date_time>.mp4"; when the encoder thread finished it, into
+  the next free slot after the original (Session::free_slot_after)
+- one bake at a time; output REC and a bake at the same time are two encoder sessions
+- self-test VIDEOPING_SELFTEST_BAKE=<generator.fs>
+
+## effect order: ↑ ↓ — decided + built 2026-12-21
+- the maker: the effects get arrow up and arrow down, as the layers in the mixer; in every effect row after
+  the on / off checkbox (instance effects and output effects); one place per click, nothing at the ends;
+  dragging the ≡ handle still works
+- self-test VIDEOPING_SELFTEST_FXMOVE=1 (real clicks)
+
 ## contrast — decided + built 2026-12-20
 - the maker (2026-12-18): the darkest text should be a bit brighter, everywhere; or an option "contrast" for the
   text and the background / button greys together; both built

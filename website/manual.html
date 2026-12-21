@@ -131,6 +131,14 @@ header.site a { display:block; padding:6px 0 4px; border-bottom:2px solid transp
 header.site a:hover { color:#e9e7ec; text-decoration:none; }
 header.site a[aria-current] { color:#e9e7ec; border-bottom-color:#8b4a87; }
 @media (max-width:480px) { header.site .in { padding:0 16px; column-gap:14px; } }
+  /* click a shrunken picture: it opens big (zoom.js below) */
+  figure img.zoomable { cursor: zoom-in; }
+  #zoom { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.9); display: none; overflow: auto; cursor: zoom-out; }
+  #zoom.open { display: flex; }
+  #zoom img { margin: auto; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); border: 1px solid var(--line); border-radius: 4px; }
+  #zoom.full img { max-width: none; max-height: none; cursor: zoom-out; }
+  #zoom.fit.big img { cursor: zoom-in; }
+  #zoom .hint { position: fixed; right: 16px; top: 12px; color: #ccc; font-size: 13px; background: rgba(0,0,0,.6); padding: 2px 8px; border-radius: 4px; }
 </style>
 </head>
 <body>
@@ -229,6 +237,22 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
 <h2 id="screen"><span class="n">2</span>The screen</h2>
 
 <p>Four areas from left to right; all column borders can be dragged.</p>
+
+<figure>
+  <img src="img/guide.png" width="1500" alt="the live tab with its parts marked: 1 tabs, 2 top bar, 3 finder, 4 prepare grid, 5 master, bpm, record, 6 the selected slot, 7 its effects, 8 output, 9 mixer, 10 output effects">
+</figure>
+<ol>
+  <li><b>Tabs</b>: live, shader editor and ai for the show; apart from them the setup tabs (<a href="#topbar">top bar</a>).</li>
+  <li><b>Top bar</b>: GPU and CPU load, fps, the session file, new / save / load, undo, help.</li>
+  <li><b>Finder</b>: your clips, shaders, inputs and videopong.net. Drag from here into the grid (<a href="#finder">finder</a>).</li>
+  <li><b>Prepare grid</b>: your material, ready to play. A slot with a colored border is live on that layer (<a href="#prepare">prepare grid</a>).</li>
+  <li><b>Master, bpm, record</b>: blackout, freeze and brightness of the whole output, the tempo, the recording.</li>
+  <li><b>The selected slot</b>: its preview and timeline, load it into layer L1, L2 or L3, bake, duplicate (<a href="#detail">prepare detail</a>).</li>
+  <li><b>Its effects</b>, applied from top to bottom; drop effects from the finder here.</li>
+  <li><b>Output</b>: what the audience sees.</li>
+  <li><b>Mixer</b>: the 3 layers, L1 on top, each with its mix type and amount (<a href="#mixer">mixer</a>).</li>
+  <li><b>Output effects</b>: effects on the whole mix, after the mixer.</li>
+</ol>
 
 <h3 id="topbar">Top bar</h3>
 <figure><img src="img/topbar.png" width="1058" alt="top bar: name and version, tabs, totals, fps counter, session file, new / save / load, undo / redo, help"></figure>
@@ -378,6 +402,7 @@ output:    mixer → output effects → freeze → brightness / blackout → scr
       <li><span class="b">L1</span> <span class="b">L2</span> <span class="b">L3</span>: put it straight onto
         that layer (filled = live there: click it again to take it off that layer; the other layer buttons
         are greyed out while it plays)</li>
+      <li><b>10 s</b> <span class="b">bake</span>: turn it into a clip (see <a href="#bake">Bake</a>)</li>
       <li><span class="b">duplicate</span></li>
       <li>the <b>clip controls</b> (clips only, see <a href="#clips">Clips and parameters</a>)</li>
       <li>the <b>effect stack</b> (see <a href="#effects">Effects</a>)</li>
@@ -603,12 +628,13 @@ grouped by the kind of picture, A–Z within a group.</p>
     instance, or onto the output effects. Double-click adds it to the selected instance.</li>
   <li>Up to <b>16 effects</b> per instance and 16 output effects. Every effect costs GPU time: watch the meters.
     A MIDI profile controls as many as it has pads for (the built-in Bhoreal profile: effects 1–4).</li>
-  <li>Each effect row: <span class="b">≡</span> drag handle, on / off checkbox,
-    <b>▸ / ▾</b> to show / hide the parameters, the name, <span class="b">×</span>. Mix-type, R G B
+  <li>Each effect row: <span class="b">≡</span> drag handle, on / off checkbox, <span class="b">↑</span>
+    <span class="b">↓</span> to move it one place, <b>▸ / ▾</b> to show / hide the parameters, the name, <span class="b">×</span>. Mix-type, R G B
     and the mix always stay visible, also when folded. The mix is a slider like a parameter's, filled in
     plum, in percent: limit it with [ ] and let it move by itself (play forward / backward, jumpcut,
     loop / once / bounce, a speed or with the bpm).</li>
-  <li><b>Order</b>: drag the ≡ handle up or down. The first effect is applied first.</li>
+  <li><b>Order</b>: <span class="b">↑</span> <span class="b">↓</span> move an effect one place (like the
+    layers in the mixer), or drag the ≡ handle. The first effect is applied first.</li>
   <li><b>Transparency</b>: an effect passes on transparency, and can make things transparent itself:
     transform / mirror / kaleido with "outside: transparent", transparent gaps in pixelate, transparent
     edges in vignette, the strobe's "transparent" flash. In the mixer (mix type <b>A</b>) the layer below
@@ -768,6 +794,27 @@ from the input itself. Changes show up within a second.</p>
   <li>It needs a hardware video encoder (NVIDIA, or Intel / AMD via VA-API). Without one REC is greyed
     out; hover it to see why.</li>
   <li>About 300 MB per minute at 1080p60.</li>
+</ul>
+
+<h3 id="bake">Bake: a slot into a clip</h3>
+<p>A heavy generator or a long effect stack costs GPU time every frame. Baked into a clip, it costs only
+the decoding when it plays.</p>
+<ul>
+  <li>Select the slot, set the length next to <span class="b">bake</span> in the prepare detail (1 to 600
+    seconds, drag or type; it is remembered) and click <span class="b">bake</span>. It renders the source
+    with its effects, exactly as the prepare preview shows it, at the output size and frame rate.</li>
+  <li>Frame by frame at a fixed step: <b>no dropped frames</b>, also when the GPU is busy. The live output
+    keeps priority: the bake uses what the main mix leaves of each frame, so it runs faster on a strong
+    graphics card and slower during a heavy show (on a laptop's built-in graphics about half real time for a
+    1080p generator).</li>
+  <li>While it runs, <i>baking 42 %</i> and <span class="b">×</span> to cancel (the half file is deleted).
+    The slot keeps playing as before: the bake renders its own copy.</li>
+  <li>The clip goes into the <b>recording folder</b> (named after the slot, with date and time) and into the
+    next free slot after the original, ready to play.</li>
+  <li>Generators bake faster than real time when the GPU has room; clips, NDI sources and cameras play at
+    their own pace and bake in real time. Window captures are not baked (use REC).</li>
+  <li>H.264 has no transparency: transparent parts come out black, as in the thumbnails.</li>
+  <li>One bake at a time.</li>
 </ul>
 
 <h3 id="projmap">Projection mapping (tab "projection mapping")</h3>
@@ -1325,5 +1372,35 @@ shader when its file changes, so you can edit a shader in a text editor while it
 
 </main>
 </div>
+<div id="zoom" role="dialog" aria-label="picture, enlarged"><img alt=""><span class="hint">Esc or click outside: close</span></div>
+<script>
+// pictures shown smaller than they are open big on a click; a click on the big one switches between
+// fitting the window and 1:1 (when it is larger than the window); Esc or a click beside it closes
+(function () {
+  const box = document.getElementById("zoom"), big = box.querySelector("img");
+  const shrunk = img => img.naturalWidth > img.clientWidth + 8;
+  const mark = () => document.querySelectorAll("figure img").forEach(img =>
+    img.classList.toggle("zoomable", img.complete && shrunk(img)));
+  window.addEventListener("load", mark);
+  window.addEventListener("resize", mark);
+  document.addEventListener("click", e => {
+    const img = e.target.closest("figure img.zoomable");
+    if (!img) return;
+    big.src = img.currentSrc || img.src;
+    big.alt = img.alt;
+    box.className = "open fit";
+    big.onload = () => box.classList.toggle("big",
+      big.naturalWidth > innerWidth - 32 || big.naturalHeight > innerHeight - 32);
+    document.body.style.overflow = "hidden";
+  });
+  const close = () => { box.className = ""; big.removeAttribute("src"); document.body.style.overflow = ""; };
+  box.addEventListener("click", e => {
+    if (e.target === big && box.classList.contains("big")) {
+      box.classList.toggle("fit"); box.classList.toggle("full");
+    } else close();
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && box.classList.contains("open")) close(); });
+})();
+</script>
 </body>
 </html>

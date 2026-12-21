@@ -14,7 +14,7 @@ billed). The NDI library has to be installed (see install.md). The window has to
 (the crops are made for that). Build first: cargo build --release
 """
 import glob, json, os, shutil, subprocess, sys, tempfile, time, urllib.request
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 args = sys.argv[1:]
 if args and args[0] in ("-h", "--help"):
@@ -93,6 +93,66 @@ def session(slots, layers, selected, roots):
     full = slots + [None] * (32 - len(slots))
     return {"slots": full, "page": 0, "selected_instance": selected, "layers": layers, "selected_layer": 1, "bpm": 124.0, "output_effects": [],
             "master": {"brightness": 1.0}, "output": dict(OUTPUT), "finder_roots": roots, "finder_favs": [], "next_id": 100}
+
+
+# the guide: the overview with a box and a label around each part of the live tab
+PLUM = (139, 74, 135)
+# boxes in the coordinates of the 1500 x 909 overview: (number, x0, y0, x1, y1, title, hint, label corner)
+GUIDE = [
+    # (number, box x0, y0, x1, y1, title, hint, label at (fx, fy) of the box, or below it with fy > 1)
+    (1, 2, 1, 402, 17, "tabs", "live, shader editor, ai: for the show; apart: the setup tabs", (0.0, 1.3)),
+    (2, 822, 1, 1498, 17, "top bar", "GPU, CPU, fps, session file, new / save / load, undo, help", (1.0, 1.3)),
+    (3, 2, 20, 193, 907, "finder", "your clips, shaders, inputs and videopong.net: drag them into the grid", (0.5, 0.5)),
+    (4, 198, 20, 530, 502, "prepare grid", "your material; a colored border = live on that layer", (0.5, 0.62)),
+    (5, 198, 512, 530, 692, "master, bpm, record", "", (0.6, 0.48)),
+    (6, 536, 20, 1011, 346, "the selected slot", "preview, timeline, load into L1 L2 L3, bake, duplicate", (0.5, 0.45)),
+    (7, 536, 350, 1011, 907, "its effects", "in order from top to bottom; drop effects from the finder here", (0.5, 0.45)),
+    (8, 1018, 20, 1497, 294, "output", "what the audience sees", (0.5, 0.88)),
+    (9, 1018, 298, 1497, 610, "mixer", "3 layers, L1 on top: mix type, amount, the slot's timeline", (0.5, 0.97)),
+    (10, 1018, 614, 1497, 907, "output effects", "on the whole mix, after the mixer", (0.5, 0.45)),
+]
+
+
+def wrap(d, text, font, width):
+    lines, line = [], ""
+    for w in text.split():
+        t = (line + " " + w).strip()
+        if line and d.textlength(t, font=font) > width:
+            lines.append(line)
+            line = w
+        else:
+            line = t
+    return lines + ([line] if line else [])
+
+
+def guide(im):
+    """The overview with a box and a label around each part of the live tab."""
+    s = im.width / 1500
+    im = Image.blend(im.convert("RGB"), Image.new("RGB", im.size), 0.35)   # darker: the labels stand out
+    d = ImageDraw.Draw(im)
+    font = "/usr/share/fonts/truetype/dejavu/DejaVuSans"
+    bold = ImageFont.truetype(font + "-Bold.ttf", round(15 * s))
+    small = ImageFont.truetype(font + ".ttf", round(11.5 * s))
+    pad, tline, hline = round(7 * s), round(19 * s), round(15 * s)
+    for n, x0, y0, x1, y1, title, hint, (fx, fy) in GUIDE:
+        box = [round(v * s) for v in (x0, y0, x1, y1)]
+        d.rectangle(box, outline=(0, 0, 0), width=round(4 * s))
+        d.rectangle(box, outline=(255, 255, 255), width=round(2 * s))
+        # the label: a plum tag with the number and the title, the hint wrapped below
+        t = f"{n}  {title}"
+        # labels below a box (the top bar) stay narrow, above the finder column
+        maxw = round(165 * s) if fy > 1 else min(round(330 * s), max(box[2] - box[0] - 4 * pad, round(170 * s)))
+        lines = wrap(d, hint, small, maxw)
+        lw = max([d.textlength(t, font=bold)] + [d.textlength(l, font=small) for l in lines]) + 2 * pad
+        lh = tline + hline * len(lines) + 2 * pad
+        lx = box[0] + 2 * pad + fx * (box[2] - box[0] - 4 * pad - lw)
+        ly = box[3] + pad if fy > 1 else box[1] + 2 * pad + fy * (box[3] - box[1] - 4 * pad - lh)
+        lx = min(max(lx, pad), im.width - lw - pad)
+        d.rounded_rectangle([lx, ly, lx + lw, ly + lh], radius=round(5 * s), fill=PLUM, outline=(255, 255, 255), width=max(1, round(s)))
+        d.text((lx + pad, ly + pad - round(2 * s)), t, font=bold, fill=(255, 255, 255))
+        for i, l in enumerate(lines):
+            d.text((lx + pad, ly + pad + tline + i * hline), l, font=small, fill=(240, 228, 238))
+    return im
 
 
 # 0. the finder: the effects open with two favorites and the footprint bars, all category headers
@@ -174,6 +234,7 @@ try:
 
     im, _ = shot("live", {"VIDEOPING_SELFTEST_SHOT_AT": "9"}, main)
     save(pal(im.resize((1500, 909), Image.LANCZOS)), "overview.png")
+    save(pal(guide(im).resize((1500, 909), Image.LANCZOS), 200), "guide.png")
     # top bar without its empty middle: the tabs, then everything from the first text on the right
     bg = im.getpixel((1000, 18))
     right = next((x for x in range(760, W) if any(sum(abs(a - b) for a, b in zip(im.getpixel((x, y)), bg)) > 60 for y in range(6, 30))), 1740) - 16

@@ -115,6 +115,16 @@ pub struct Recorder {
 
 impl Recorder {
     pub fn start(path: &Path, w: i32, h: i32, fps: u32) -> Result<Recorder, String> {
+        Self::start_with(path, w, h, fps, true)
+    }
+
+    /// A baked clip (prepare → clip): frames come faster or slower than real time, each with its
+    /// own number (`push_at`); nothing is dropped, the caller waits while the queue is full.
+    pub fn start_baked(path: &Path, w: i32, h: i32, fps: u32) -> Result<Recorder, String> {
+        Self::start_with(path, w, h, fps, false)
+    }
+
+    fn start_with(path: &Path, w: i32, h: i32, fps: u32, live: bool) -> Result<Recorder, String> {
         let (enc, _) = match encoder() {
             Some(Ok(e)) => *e,
             Some(Err(e)) => return Err(e.clone()),
@@ -124,10 +134,12 @@ impl Recorder {
             std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
         }
         let launch = format!(
-            "appsrc name=src format=time is-live=true max-buffers=8 leaky-type=downstream \
+            "appsrc name=src format=time is-live={live} max-buffers={} leaky-type={} \
              caps=video/x-raw,format=NV12,width={w},height={h},framerate={fps}/1,colorimetry=bt709 \
              ! {} ! h264parse ! mp4mux name=mux reserved-max-duration={} reserved-moov-update-period={} \
              ! filesink name=sink",
+            if live { 8 } else { 0 },
+            if live { "downstream" } else { "none" },
             encoder_desc(enc, bitrate_kbps(w, h, fps), gop(fps)),
             // index space for 1 hour reserved at the start (about 2 MB); longer recordings are
             // finished normally on stop, only the crash safety ends after that hour
@@ -187,6 +199,25 @@ impl Recorder {
         self.cpu_ms = if self.frames <= 1 { ms } else { self.cpu_ms * 0.9 + ms * 0.1 };
     }
 
+    /// One NV12 frame of a baked clip: frame number `index` (its time is index / fps).
+    pub fn push_at(&mut self, index: u64, data: &[u8]) {
+        if self.error.is_some() {
+            return;
+        }
+        let fps = self.fps.max(1) as f64;
+        let mut b = gst::Buffer::from_mut_slice(data.to_vec());
+        {
+            let b = b.get_mut().unwrap();
+            b.set_pts(gst::ClockTime::from_nseconds((index as f64 * 1e9 / fps) as u64));
+            b.set_duration(gst::ClockTime::from_nseconds((1e9 / fps) as u64));
+        }
+        if self.src.push_buffer(b).is_err() {
+            self.error = Some("baking stopped: the encoder did not take a frame".into());
+        } else {
+            self.frames += 1;
+        }
+    }
+
     /// Frames waiting for the encoder (max 8; full = the encoder does not keep up, frames get dropped).
     pub fn queue(&self) -> u64 {
         self.src.property::<u64>("current-level-buffers")
@@ -222,6 +253,16 @@ impl Recorder {
             let _ = p.set_state(gst::State::Null);
         })
     }
+}
+
+/// "<name> 2026-11-20_22-53-07.mp4" in `dir`: a baked prepare instance (name without characters that
+/// do not belong in a file name).
+pub fn bake_file_name(dir: &Path, name: &str) -> PathBuf {
+    let clean: String = name.chars().map(|c| if c == '/' || c == '\\' || c.is_control() { '-' } else { c }).collect();
+    let clean = clean.trim();
+    let stem = new_file_name(dir).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    let stamp = stem.trim_start_matches("videoping-");
+    dir.join(format!("{} {stamp}.mp4", if clean.is_empty() { "baked" } else { clean }))
 }
 
 /// videoping-2026-11-20_22-53-07.mp4 in `dir`.

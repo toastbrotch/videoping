@@ -527,6 +527,10 @@ fn default_fps() -> u32 {
     60
 }
 
+fn bake_secs() -> f32 {
+    10.0
+}
+
 fn yes() -> bool {
     true
 }
@@ -628,6 +632,9 @@ pub struct Config {
     /// auto bpm: + = the beat clock later than the sound, - = earlier (a projector or screen that lags)
     #[serde(default)]
     pub audio_offset_ms: f32,
+    /// bake (prepare detail): the length of a baked clip in seconds
+    #[serde(default = "bake_secs")]
+    pub bake_secs: f32,
 }
 
 fn grid_cols() -> usize {
@@ -683,6 +690,7 @@ impl Default for Config {
             audio_channel: 0,
             audio_gain_db: 0.0,
             audio_offset_ms: 0.0,
+            bake_secs: bake_secs(),
         }
     }
 }
@@ -913,6 +921,25 @@ impl Session {
             }
         }
         true
+    }
+
+    /// A copy of an instance with its own ids (and so its own clocks and buffers), for baking: the
+    /// original keeps playing as it is. Not put into a slot.
+    pub fn bake_copy(&mut self, id: u64) -> Option<Instance> {
+        let mut copy = self.find(id)?.clone();
+        copy.id = self.new_id();
+        for fx in &mut copy.effects {
+            fx.uid = self.new_id();
+        }
+        Some(copy)
+    }
+
+    /// The first free slot after `slot` (else the first free one; new page when all are full).
+    pub fn free_slot_after(&mut self, slot: Option<usize>) -> usize {
+        if let Some(i) = slot.and_then(|s| (s + 1..self.slots.len()).find(|i| self.slots[*i].is_none())) {
+            return i;
+        }
+        self.first_free_slot()
     }
 
     pub fn duplicate_slot(&mut self, slot: usize, rng: &mut Rng) -> Option<usize> {

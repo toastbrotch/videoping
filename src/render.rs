@@ -239,6 +239,8 @@ pub struct Renderer {
     pub meter: GpuTimer,
     /// recording of the output (None = not recording)
     pub rec: Option<Recorder>,
+    /// a prepare instance being baked into a clip (one at a time)
+    pub bake: Option<Bake>,
     /// NV12 conversion target (R8, w x h*3/2) and its readback buffers
     rec_nv12: Option<Target>,
     rec_pbos: [glow::Buffer; 2],
@@ -285,6 +287,7 @@ impl Renderer {
             pending_scrub: vec![],
             meter: GpuTimer::new(),
             rec: None,
+            bake: None,
             rec_nv12: None,
             rec_pbos,
             rec_pending: [false; 2],
@@ -970,6 +973,133 @@ impl Renderer {
         self.ndi_flip = flip;
     }
 
+    /// Start baking `inst` (a copy with its own ids, see Session::bake_copy) into a clip of `secs` seconds
+    /// at `fps`: frame by frame at a fixed step, over black (H.264 has no alpha).
+    pub fn start_bake(&mut self, gl: &Gl, inst: Instance, from: u64, path: &Path, fps: u32, secs: f32, bpm: f32, beat: f64) -> Result<(), String> {
+        if self.bake.is_some() {
+            return Err("already baking".into());
+        }
+        let (w, h) = (self.w & !1, self.h & !1);
+        let rec = Recorder::start_baked(path, w, h, fps)?;
+        // clips, NDI and cameras play at their own pace: one frame per real frame interval
+        let realtime = !matches!(inst.source, SourceKind::Generator { .. });
+        self.bake = Some(Bake {
+            inst,
+            from,
+            path: path.to_path_buf(),
+            rec,
+            nv12: Target::new_r8(gl, w, h * 3 / 2),
+            over: Target::new(gl, self.w, self.h),
+            done: 0,
+            total: ((secs * fps as f32).round() as u64).max(1),
+            fps,
+            bpm,
+            beat,
+            realtime,
+            next: Instant::now(),
+            started: Instant::now(),
+            waited: 0,
+            pbos: unsafe { [gl.create_buffer()?, gl.create_buffer()?] },
+            pending: [None; 2],
+            pbo_idx: 0,
+        });
+        Ok(())
+    }
+
+    /// Bake some frames: as many as fit into `budget_ms` of this frame (generators), or the one that
+    /// is due (clips, NDI, cameras); only while the encoder keeps up. Returns the finished bake (its
+    /// file is completed by the returned thread) or an error.
+    pub fn bake_step(&mut self, gl: &Gl, rng: &mut Rng, budget_ms: f32) -> Option<Result<BakeDone, String>> {
+        let mut b = self.bake.take()?;
+        b.rec.poll();
+        if let Some(e) = b.rec.error.clone() {
+            self.end_bake(gl, b);
+            return Some(Err(e));
+        }
+        let dt = 1.0 / b.fps as f32;
+        // what one frame costs on the GPU (the resource meter of the copy: source + effects); before
+        // the first measurement a guess
+        let gpu = self.meter.ms(Key::Src(b.inst.id)).map(|src| src + b.inst.effects.iter().filter_map(|e| self.meter.ms(Key::Fx(e.uid))).sum::<f32>());
+        let cost = gpu.map(|g| g + 1.0).unwrap_or(4.0); // + the over-black and NV12 passes
+        // the live output first: frames only while their cost fits into what is left of this frame;
+        // when not even one fits, one every 4th output frame, so the bake moves on
+        b.waited += 1;
+        let n = if b.realtime {
+            1
+        } else if cost <= budget_ms {
+            ((budget_ms / cost) as u64).clamp(1, 8)
+        } else if b.waited >= 4 {
+            1
+        } else {
+            0
+        };
+        for _ in 0..n {
+            if b.done >= b.total || b.rec.queue() >= Recorder::QUEUE_MAX {
+                break;
+            }
+            if b.realtime {
+                if Instant::now() < b.next {
+                    break;
+                }
+                b.next += std::time::Duration::from_secs_f32(dt);
+            }
+            let beat_now = b.beat + dt as f64 * b.bpm as f64 / 60.0;
+            let mut fc = FrameCtx { dt, bpm: b.bpm, beat_prev: b.beat, beat_now, rng };
+            b.beat = beat_now;
+            let out = self.render_instance(gl, &mut b.inst, &mut fc);
+            let src = out.unwrap_or(self.black.tex);
+            let (w, h) = (b.rec.w, b.rec.h);
+            self.b.blit_mode(gl, src, self.w, self.h, &b.over, false, Alpha::OverBlack);
+            self.b.nv12(gl, b.over.tex, w, h, &b.nv12);
+            // async readback (two buffers): this frame is read into one, the one before is pushed from
+            // the other; the CPU does not wait for the GPU
+            let i = b.pbo_idx;
+            bake_read_into(gl, &b.nv12, b.pbos[i], w, h);
+            b.pending[i] = Some(b.done);
+            b.done += 1;
+            b.waited = 0;
+            b.pbo_idx ^= 1;
+            bake_push(gl, &mut b, i ^ 1);
+        }
+        reset_state(gl);
+        if b.done >= b.total {
+            // the last frames still in the buffers
+            let k = b.pbo_idx;
+            bake_push(gl, &mut b, k);
+            bake_push(gl, &mut b, k ^ 1);
+            let done = BakeDone { path: b.path.clone(), from: b.from, frames: b.done, secs: b.started.elapsed().as_secs_f32(), finish: None };
+            let finish = self.end_bake(gl, b);
+            return Some(Ok(BakeDone { finish, ..done }));
+        }
+        self.bake = Some(b);
+        None
+    }
+
+    /// Stop baking now (the file is finished as far as it got; the caller deletes it when cancelled).
+    pub fn cancel_bake(&mut self, gl: &Gl) -> Option<(PathBuf, std::thread::JoinHandle<()>)> {
+        let b = self.bake.take()?;
+        let path = b.path.clone();
+        self.end_bake(gl, b).map(|h| (path, h))
+    }
+
+    fn end_bake(&mut self, gl: &Gl, b: Bake) -> Option<std::thread::JoinHandle<()>> {
+        b.nv12.delete(gl);
+        unsafe {
+            gl.delete_buffer(b.pbos[0]);
+            gl.delete_buffer(b.pbos[1]);
+        }
+        b.over.delete(gl);
+        if let Some(mut g) = self.insts.remove(&b.inst.id) {
+            g.delete(gl);
+        }
+        for fx in &b.inst.effects {
+            if let Some(mut st) = self.fx_states.remove(&fx.uid) {
+                st.delete(gl);
+            }
+        }
+        Some(b.rec.stop())
+    }
+
     /// Start recording the output to `path` (H.264 mp4).
     pub fn start_recording(&mut self, gl: &Gl, path: &Path, fps: u32) -> Result<(), String> {
         self.stop_recording(gl);
@@ -1074,7 +1204,7 @@ impl Renderer {
 
     /// Free GPU state of deleted instances; stop players of long inactive instances.
     pub fn gc(&mut self, gl: &Gl, s: &Session) {
-        let alive: std::collections::HashSet<u64> = s.slots.iter().flatten().map(|i| i.id).collect();
+        let alive: std::collections::HashSet<u64> = s.slots.iter().flatten().chain(self.bake.as_ref().map(|b| &b.inst)).map(|i| i.id).collect();
         let dead: Vec<u64> = self.insts.keys().filter(|k| !alive.contains(k) && **k != PREVIEW_ID && **k != EDITOR_ID).copied().collect();
         for id in dead {
             if let Some(mut g) = self.insts.remove(&id) {
@@ -1096,6 +1226,7 @@ impl Renderer {
             .slots
             .iter()
             .flatten()
+            .chain(self.bake.as_ref().map(|b| &b.inst))
             .flat_map(|i| i.effects.iter().map(|e| e.uid))
             .chain(s.output_effects.iter().map(|e| e.uid))
             .collect();
@@ -1203,4 +1334,73 @@ fn date_uniform() -> [f32; 4] {
     // approximate year/month/day (good enough for shaders that animate on DATE)
     let year = 1970.0 + (days / 365.2425).floor();
     [year as f32, 1.0, 1.0, sod as f32]
+}
+
+/// A prepare instance being baked into a clip (Renderer::start_bake).
+pub struct Bake {
+    /// a copy of the instance with its own ids: its own clock and buffers, the original plays on
+    pub inst: Instance,
+    /// the id of the original (the ui shows the progress there)
+    pub from: u64,
+    pub path: PathBuf,
+    rec: Recorder,
+    nv12: Target,
+    /// the instance over black (H.264 has no alpha)
+    over: Target,
+    pub done: u64,
+    pub total: u64,
+    fps: u32,
+    bpm: f32,
+    beat: f64,
+    /// clips, NDI, cameras: one frame per real frame interval (they deliver at their own pace)
+    pub realtime: bool,
+    next: Instant,
+    started: Instant,
+    /// output frames since the last bake frame
+    waited: u32,
+    /// async readback: two pixel buffers, the frame number waiting in each
+    pbos: [glow::Buffer; 2],
+    pending: [Option<u64>; 2],
+    pbo_idx: usize,
+}
+
+/// Start reading the NV12 target into a pixel buffer (returns at once).
+fn bake_read_into(gl: &Gl, nv: &Target, pbo: glow::Buffer, w: i32, h: i32) {
+    let size = w * h * 3 / 2;
+    unsafe {
+        gl.bind_framebuffer(glow::READ_FRAMEBUFFER, Some(nv.fbo));
+        gl.pixel_store_i32(glow::PACK_ALIGNMENT, 1);
+        gl.bind_buffer(glow::PIXEL_PACK_BUFFER, Some(pbo));
+        gl.buffer_data_size(glow::PIXEL_PACK_BUFFER, size, glow::STREAM_READ);
+        gl.read_pixels(0, 0, w, h * 3 / 2, glow::RED, glow::UNSIGNED_BYTE, glow::PixelPackData::BufferOffset(0));
+        gl.pixel_store_i32(glow::PACK_ALIGNMENT, 4);
+        gl.bind_buffer(glow::PIXEL_PACK_BUFFER, None);
+        gl.bind_framebuffer(glow::READ_FRAMEBUFFER, None);
+    }
+}
+
+/// Push the frame waiting in buffer `i` (if any) to the encoder.
+fn bake_push(gl: &Gl, b: &mut Bake, i: usize) {
+    let Some(index) = b.pending[i].take() else { return };
+    let size = (b.rec.w * b.rec.h * 3 / 2) as usize;
+    unsafe {
+        gl.bind_buffer(glow::PIXEL_PACK_BUFFER, Some(b.pbos[i]));
+        // SAFETY: as in rec_readback: `size` bytes mapped or null; the slice is used only until
+        // unmap_buffer (push_at copies it).
+        let ptr = gl.map_buffer_range(glow::PIXEL_PACK_BUFFER, 0, size as i32, glow::MAP_READ_BIT);
+        if !ptr.is_null() {
+            b.rec.push_at(index, std::slice::from_raw_parts(ptr, size));
+            gl.unmap_buffer(glow::PIXEL_PACK_BUFFER);
+        }
+        gl.bind_buffer(glow::PIXEL_PACK_BUFFER, None);
+    }
+}
+
+/// A finished bake: the file (completed by `finish`), where it came from.
+pub struct BakeDone {
+    pub path: PathBuf,
+    pub from: u64,
+    pub frames: u64,
+    pub secs: f32,
+    pub finish: Option<std::thread::JoinHandle<()>>,
 }

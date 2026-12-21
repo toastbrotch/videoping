@@ -204,6 +204,13 @@ pub struct App {
     prepare_renders: u64,
     /// REC clicked: start (true) / stop (false), done in render() where the GL context is
     rec_request: Option<bool>,
+    /// bake: start for this instance (the button in the prepare detail) / cancel the running one
+    bake_request: Option<u64>,
+    bake_cancel: bool,
+    /// self-test: when the bake started
+    bake_t0: Option<Instant>,
+    /// baked files still being finished by the encoder thread: then into a slot (after this one)
+    bake_finishing: Vec<(PathBuf, Option<usize>, std::thread::JoinHandle<()>)>,
     /// size of the current recording file (read once per second)
     rec_size: (Option<Instant>, u64),
     last_saved: String,
@@ -564,6 +571,10 @@ impl App {
             main_ms: 0.0,
             prepare_renders: 0,
             rec_request: None,
+            bake_request: None,
+            bake_cancel: false,
+            bake_t0: None,
+            bake_finishing: vec![],
             rec_size: (None, 0),
             proc_stats: crate::meter::ProcStats::new(),
             gpu_name: String::new(),
@@ -1117,6 +1128,49 @@ impl App {
             }
             r.close_unused_cameras();
             crate::gfx::reset_state(gl);
+        }
+
+        // ---- 4. bake (prepare → clip): a copy of the instance, frame by frame at a fixed step, in
+        // what is left of the frame budget after the main mix (at least a little, so it moves on)
+        if let Some(id) = self.bake_request.take() {
+            let name = self.s.find(id).map(|i| i.name.clone()).unwrap_or_default();
+            if let Some(copy) = self.s.bake_copy(id) {
+                let path = crate::record::bake_file_name(&self.cfg.record_dir(), &name);
+                let secs = self.cfg.bake_secs.clamp(1.0, 600.0);
+                match r.start_bake(gl, copy, id, &path, fps, secs, bpm, now_beat) {
+                    Ok(()) => self.status = format!("baking {name}: {secs} s into {}", path.display()),
+                    Err(e) => self.status = e,
+                }
+                self.status_time = Instant::now();
+            }
+        }
+        if std::mem::take(&mut self.bake_cancel) {
+            if let Some((path, h)) = r.cancel_bake(gl) {
+                // the half file goes once the encoder let go of it
+                std::thread::spawn(move || {
+                    let _ = h.join();
+                    let _ = std::fs::remove_file(&path);
+                });
+                self.status = "bake cancelled".to_string();
+                self.status_time = Instant::now();
+            }
+        }
+        if r.bake.is_some() {
+            let left = (budget - main_ms) * if div == 0 { 0.25 } else { 0.5 };
+            match r.bake_step(gl, &mut self.rng, left.max(2.0)) {
+                Some(Ok(done)) => {
+                    let slot = self.s.slot_of(done.from);
+                    eprintln!("bake: {} ({} frames in {:.1} s)", done.path.display(), done.frames, done.secs);
+                    if let Some(h) = done.finish {
+                        self.bake_finishing.push((done.path, slot, h));
+                    }
+                }
+                Some(Err(e)) => {
+                    self.status = e;
+                    self.status_time = Instant::now();
+                }
+                None => {}
+            }
         }
 
         if self.last_gc.elapsed().as_secs() >= 2 {
@@ -2362,6 +2416,52 @@ impl App {
         }
     }
 
+    /// bake (in the prepare detail's row, right to left): the length, the button; while it runs the
+    /// progress and × to cancel. One bake at a time; window captures are not baked (the portal
+    /// would ask again for the copy).
+    fn bake_ui(&mut self, ui: &mut Ui, id: u64) {
+        let running = self.r.as_ref().and_then(|r| r.bake.as_ref()).map(|b| (b.from, b.done, b.total, b.realtime));
+        let finishing = !self.bake_finishing.is_empty();
+        match running {
+            Some((from, done, total, realtime)) if from == id => {
+                if widgets::btn(ui, "×").on_hover_text("cancel the bake (the half file is deleted)").clicked() {
+                    self.bake_cancel = true;
+                }
+                let pct = done as f32 * 100.0 / total.max(1) as f32;
+                let tip = if realtime {
+                    "a clip, NDI or camera plays at its own pace: baked in real time"
+                } else {
+                    "rendered frame by frame in what the main mix leaves of each frame: no dropped frames"
+                };
+                ui.label(egui::RichText::new(format!("baking {pct:.0} %")).color(widgets::ACCENT).size(widgets::BTN_TEXT)).on_hover_text(tip);
+            }
+            _ => {
+                let capture = self.s.find(id).is_some_and(|i| matches!(i.source, SourceKind::Capture { .. }));
+                let busy = running.is_some() || finishing;
+                let tip = if capture {
+                    "a window capture is not baked: record it with REC".to_string()
+                } else if busy {
+                    "another bake is running".to_string()
+                } else {
+                    format!(
+                        "bake: render this slot (source and effects) into a clip of {:.0} s, over black, into the recording folder and the next free slot",
+                        self.cfg.bake_secs
+                    )
+                };
+                let r = ui.add_enabled_ui(!capture && !busy, |ui| widgets::btn(ui, "bake")).inner;
+                if r.on_hover_text(&tip).on_disabled_hover_text(&tip).clicked() {
+                    self.bake_request = Some(id);
+                }
+                let before = self.cfg.bake_secs;
+                ui.add(egui::DragValue::new(&mut self.cfg.bake_secs).range(1.0..=600.0).speed(0.2).max_decimals(0).suffix(" s"))
+                    .on_hover_text("the length of the baked clip");
+                if self.cfg.bake_secs != before && self.selftest.is_none() {
+                    let _ = save_config(&self.cfg);
+                }
+            }
+        }
+    }
+
     /// pinned top of column 3: prepare preview + name / live / duplicate.
     /// Returns the instance whose body should be shown below.
     fn prepare_detail_header(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) -> Option<u64> {
@@ -2405,6 +2505,8 @@ impl App {
                 if widgets::btn(ui, "duplicate").clicked() {
                     dup = true;
                 }
+                ui.add_space(8.0);
+                self.bake_ui(ui, id);
                 ui.add_space(8.0);
                 // straight onto a layer: L3 L2 L1 (right to left), in the layer colors
                 for li in (0..self.s.layers.len()).rev() {
@@ -2678,6 +2780,7 @@ impl App {
             ui.set_width(ui.available_width());
             ui.set_min_height(fill_h);
             ui.label(egui::RichText::new(header).weak());
+            let n = effects.len();
             for (i, fx) in effects.iter_mut().enumerate() {
                 let row = ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
@@ -2687,6 +2790,18 @@ impl App {
                     }
                     handle.dnd_set_drag_payload(Drag::Effect(owner, i));
                     widgets::check(ui, &mut fx.active, ACCENT).on_hover_text("effect on/off");
+                    // up / down one place, like the layers in the mixer (the order is the chain: top first)
+                    let up = widgets::btn(ui, "↑").on_hover_text("one up (earlier in the chain)");
+                    if up.clicked() && i > 0 {
+                        ev_move = Some((i, i - 1));
+                    }
+                    let down = widgets::btn(ui, "↓").on_hover_text("one down (later in the chain)");
+                    if down.clicked() && i + 1 < n {
+                        ev_move = Some((i, i + 1));
+                    }
+                    if std::env::var_os("VIDEOPING_SELFTEST_FXMOVE").is_some() && matches!(owner, Owner::Instance(_)) {
+                        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique(("selftest_fx_arrows", i)), (up.rect, down.rect)));
+                    }
                     let arrow = if fx.open { "▾" } else { "▸" };
                     let name = isf::display_name(&fx.path);
                     if ui.add(egui::Button::new(format!("{arrow} {name}")).frame(false)).clicked() {
@@ -4157,6 +4272,19 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         let Some(gl) = frame.gl().cloned() else { return };
+        // baked clips whose file is finished: into the next free slot after where they came from
+        let mut i = 0;
+        while i < self.bake_finishing.len() {
+            if self.bake_finishing[i].2.is_finished() {
+                let (path, slot, h) = self.bake_finishing.remove(i);
+                let _ = h.join();
+                let to = self.s.free_slot_after(slot);
+                self.add_file_to_slot(&path, &FileKind::Clip, Some(to));
+                self.set_status(format!("baked into slot {}: {}", to + 1, path.display()));
+            } else {
+                i += 1;
+            }
+        }
         if self.cfg.high_contrast != widgets::high_contrast() {
             widgets::apply_contrast(&ctx, self.cfg.high_contrast);
         }
@@ -4255,6 +4383,10 @@ impl eframe::App for App {
         }
         if std::env::var("VIDEOPING_SELFTEST_SAVEAS").is_ok() {
             self.selftest_save_as(ctx, raw);
+            return;
+        }
+        if std::env::var("VIDEOPING_SELFTEST_FXMOVE").is_ok() {
+            self.selftest_fx_move(ctx, raw);
             return;
         }
         if std::env::var("VIDEOPING_SELFTEST_FOOTPRINT").is_ok() {
@@ -4760,6 +4892,45 @@ impl App {
     /// VIDEOPING_SELFTEST_SAVEAS: the clip effect (a copy of pixelate in the self-test folder) gets
     /// a value, an animation and an Add mix; real click on "save as…", Enter in the dialog; then
     /// the file, the switch to it, and the copy added again (same values, animation, mix).
+    /// VIDEOPING_SELFTEST_FXMOVE=1: real clicks on the effect arrows of the selected instance (the test
+    /// session's clip has two): ↓ of the first, then ↑ of the (new) second; prints the order each time.
+    fn selftest_fx_move(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        let Some(t) = self.selftest.as_mut() else { return };
+        if t.start.elapsed().as_secs_f32() < 2.0 || t.drag_step > 20 {
+            return;
+        }
+        let step = t.drag_step;
+        t.drag_step += 1;
+        let Some(id) = self.s.selected_instance else { return };
+        let order: Vec<u64> = self.s.find(id).map(|i| i.effects.iter().map(|e| e.uid).collect()).unwrap_or_default();
+        let arrows = |i: usize| -> Option<(Rect, Rect)> { ctx.data(|d| d.get_temp(egui::Id::unique(("selftest_fx_arrows", i)))) };
+        let click = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        match step {
+            0 => eprintln!("selftest fx move: order {order:?}"),
+            1 | 2 | 3 => {
+                if let Some((_, down)) = arrows(0) {
+                    raw.events.push(match step {
+                        1 => egui::Event::PointerMoved(down.center()),
+                        2 => click(down.center(), true),
+                        _ => click(down.center(), false),
+                    });
+                }
+            }
+            6 => eprintln!("selftest fx move: after ↓ of the first: {order:?} (expected the two swapped)"),
+            7 | 8 | 9 => {
+                if let Some((up, _)) = arrows(1) {
+                    raw.events.push(match step {
+                        7 => egui::Event::PointerMoved(up.center()),
+                        8 => click(up.center(), true),
+                        _ => click(up.center(), false),
+                    });
+                }
+            }
+            12 => eprintln!("selftest fx move: after ↑ of the second: {order:?} (expected the first order again)"),
+            _ => {}
+        }
+    }
+
     fn selftest_save_as(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         let Some(t) = self.selftest.as_mut() else { return };
         if t.start.elapsed().as_secs_f32() < 2.0 || t.drag_step > 40 {
@@ -5542,6 +5713,39 @@ impl App {
                 eprintln!("selftest claude code: brightness = {:.2} (expected 0.50); chat: {}", self.s.master.brightness, self.ai_selftest_summary(ai_tab::Which::Live));
                 let args = std::fs::read_to_string(PathBuf::from(std::env::var("VIDEOPING_SELFTEST").unwrap_or_default()).join("claude-code/args.json")).unwrap_or_default();
                 eprintln!("selftest claude code: args {}", args.split_whitespace().collect::<Vec<_>>().join(" "));
+            }
+        }
+        // VIDEOPING_SELFTEST_BAKE=<generator.fs>: at 9 s (after the click script's "new") that generator
+        // with an effect into slot 20, baked for 2 s into the self-test folder; printed when its clip is in
+        // a slot (needs _STAY >= 14)
+        if let Ok(gen_fs) = std::env::var("VIDEOPING_SELFTEST_BAKE") {
+            use std::sync::atomic::{AtomicU8, Ordering};
+            static BAKE: AtomicU8 = AtomicU8::new(0);
+            let step = BAKE.load(Ordering::Relaxed);
+            if step == 0 && secs > 9.0 {
+                BAKE.store(1, Ordering::Relaxed);
+                self.cfg.record_dir = std::env::var("VIDEOPING_SELFTEST").unwrap_or_default();
+                self.cfg.bake_secs = 2.0;
+                if let Some(inst) = self.new_instance_from_file(Path::new(&gen_fs), &FileKind::Generator) {
+                    let id = inst.id;
+                    self.s.slots[19] = Some(inst);
+                    self.s.selected_instance = Some(id);
+                    let fx = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("isf-pack/effects/invert.fs");
+                    self.add_effect(Owner::Instance(id), &fx);
+                    self.bake_request = Some(id);
+                    self.bake_t0 = Some(Instant::now());
+                }
+            } else if step == 1 && self.r.as_ref().is_some_and(|r| r.bake.is_none()) && self.bake_finishing.is_empty() && secs > 9.5 {
+                BAKE.store(2, Ordering::Relaxed);
+                let took = self.bake_t0.map(|t| t.elapsed().as_secs_f32()).unwrap_or(0.0);
+                let baked: Vec<String> = self.s.slots.iter().enumerate().filter_map(|(i, s)| {
+                    let inst = s.as_ref()?;
+                    match &inst.source {
+                        SourceKind::Clip { path, .. } => Some(format!("slot {}: {}", i + 1, path.display())),
+                        _ => None,
+                    }
+                }).filter(|l| l.contains(&std::env::var("VIDEOPING_SELFTEST").unwrap_or_default())).collect();
+                eprintln!("selftest bake: done after {took:.2} s (2 s of clip); output frames dropped so far {}; original still in slot 20: {}; baked: {baked:?}", self.frames_dropped, self.s.slots[19].is_some());
             }
         }
         // VIDEOPING_SELFTEST_CAMERA=<device>: that camera into slot 17 (selected) at 9 s (after the click

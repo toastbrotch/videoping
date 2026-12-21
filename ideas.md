@@ -7,7 +7,7 @@ Collected here so nothing discussed gets lost. When one is picked up, it moves i
 ## priority (the maker, 2026-12-20)
 1. ~~a "config" tab for all the settings~~ (built 2026-12-20)
 2. ~~contrast: brighter text, an option for it~~ (built 2026-12-20)
-3. record the prepare
+3. ~~record the prepare~~ (built 2026-12-21 as "bake")
 4. GPU codecs: HAP (and DXV)
 5. more mix layers
 
@@ -216,6 +216,8 @@ The others in no order.
   Tiny Date Time Overlay
 
 ## record the prepare
+- built 2026-12-21 as "bake" (features.md "bake: a prepare slot into a clip"); still open: alpha (a codec
+  with alpha, e.g. with HAP), a length in beats, a MIDI address; what is below is how it was planned
 - REC for the selected prepare instance (its source with its effects), not the output: a slot becomes a clip
 - why: a heavy generator / effect stack baked into a clip costs only decoding when it plays live; record a
   tweaking session; material to share (videopong.net upload, see above)
