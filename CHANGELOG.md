@@ -3,6 +3,24 @@
 What changed in each release. The release workflow puts the section of a version into its GitHub
 release (`.github/workflows/release.yml`); write it before tagging.
 
+## 0.0.9
+
+*videoping bakes now — just in time for Christmas. With a tree, an ugly sweater and fireworks.*
+
+- **Bake:** a prepare slot into a clip. Set the length (1–600 s, default 10) in the prepare detail and
+  press **bake**: videoping renders a copy of the slot with its effects frame by frame, without dropped
+  frames, at the output size and frame rate, using only what the live output leaves over. The clip goes
+  into the recording folder and into the next free slot after the original; × cancels. Clips, NDI and
+  cameras bake in real time; transparency becomes black.
+- **Effect order with ↑ ↓:** every effect row has the arrows, like the mixer layers (dragging still works).
+- **4 new shaders in the pack** (now 46 effects, 30 generators): **basic time** (delay, echo, freeze,
+  choppy frame rate, stutter on the beat, time displacement, glitch and weirdness), **xmas tree**,
+  **xmas ugly sweater** and **new year's fireworks**.
+- **Generators & effects page** on the website: every shader of the pack with a picture, footprint,
+  parameters and documentation, and a download as plain ISF.
+- **Manual:** the live tab with its parts boxed and numbered, for a first look; pictures open big on a
+  click.
+
 ## 0.0.8
 
 *videoping hears the beat now. And it brought a friend: your own Claude Code.*
