@@ -81,7 +81,7 @@ FX_GROUPS = [
 SHOWCASE = {
     "basic-color": {"look": 4, "vibrance": 0.6},
     "basic-picture": {"angle": 10.0, "zoom": 0.82, "corners": 60.0, "border": 10.0, "outside": 1},
-    "basic-time": {"echo": 0.7, "displaceMode": 8},
+    "basic-time": {"rgbTime": 0.7, "recordEvery": 1.0, "echo": 0.7, "echoBlend": 1, "echoZoom": 0.5},
     "blur": {"radius": 22.0},
     "sharpen": {"amount": 20.0, "radius": 8.0},
     "color-adjust": {"contrast": 1.8, "saturation": 2.4, "hue": 0.12},
