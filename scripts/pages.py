@@ -26,7 +26,8 @@ PAGES = [
 ]
 
 # the site bar: the same on every page (index.html and manual.html have it written in)
-NAV = [("index.html", "home", ""), ("manual.html", "manual", ""), ("install.html", "install", "install"),
+NAV = [("index.html", "home", ""), ("manual.html", "manual", ""),
+       ("generators-and-effects.html", "generators &amp; effects", "shaders"), ("install.html", "install", "install"),
        ("isf-extensions.html", "isf extensions", "isf"), ("https://github.com/toastbrotch/videoping/releases", "changes", ""),
        ("https://github.com/toastbrotch/videoping", "github", "")]
 

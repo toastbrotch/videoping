@@ -21,6 +21,7 @@ VIDEOPING_SELFTEST=/tmp/st target/release/videoping   # self-test in a real wind
 scripts/render-shaders.py <outdir> <shader.fs>... [--set P=v] [--base gen.fs] [--footprint]  # render, footprint
 scripts/mcp-test.sh <port> <outdir>                    # MCP checks against a running self-test
 python3 scripts/pages.py                               # install.md, isf-extensions.md -> website/*.html
+python3 scripts/shader-pages.py [--thumbs [name...]]   # shader headers -> website/generators-and-effects.html (+ pictures)
 scripts/screenshots.py                                 # all website / manual screenshots (website/img)
 ```
 
@@ -34,7 +35,8 @@ Release: set `version` in Cargo.toml, write its section in CHANGELOG.md (the rel
   `website/manual.html` (and README / website when they mention it), a parked idea into `ideas.md`;
   when the ui looks different, renew the screenshots (`scripts/screenshots.py`).
 - **Commit only when the maintainer asks.** Never commit `restart` or private shader folders; only
-  `isf-pack/` holds shaders in the repository.
+  `isf-pack/` holds shaders in the repository (one exception: `scripts/demo-scene.fs`, the test picture
+  render-shaders.py puts effects on; not part of the pack, not on the website, not counted).
 - **Never touch the user's data** in tests or self-tests: the autosave
   (`~/.local/share/videoping/`), the config and MIDI profiles (`~/.config/videoping/`), presets.
   The self-test keeps everything in its own folder.
@@ -59,8 +61,13 @@ Release: set `version` in Cargo.toml, write its section in CHANGELOG.md (the rel
   anything else, e.g. flashing, is information for `DOC`), `DOC` (markdown, one string per line:
   tips, background; not the title, license, ranges or defaults) and a plain-text `DESCRIPTION` in
   every input. No `.md` next to pack shaders (a unit test checks all of this).
-- A new (or removed) pack shader goes onto the website: a row in the generator / effect table of
-  `website/manual.html` ("The shader pack"; into its group there, A–Z within the group) and the counts there, in README.md ("shader pack"),
+- A new (or removed) pack shader goes onto the website: into `GEN_GROUPS` / `FX_GROUPS` of
+  `scripts/shader-pages.py` (its group, A–Z within the group), its picture with
+  `python3 scripts/shader-pages.py --thumbs <name>` (renders it, an effect on `scripts/demo-scene.fs`;
+  also after a change of its look or defaults; an effect that looks natural at its defaults gets
+  showcase values in `SHOWCASE`, so its picture shows what it does), which rebuilds
+  `website/generators-and-effects.html` (generated from the headers: never edit it by hand; after any
+  header change run `python3 scripts/shader-pages.py`). The manual has no shader tables, only links. The counts: `website/manual.html` ("The shader pack" / effects), README.md ("shader pack"),
   `website/index.html` ("… come with videoping") and `isf-extensions.md` ("All N shaders", then
   `python3 scripts/pages.py`). Count without the numbered "save as" copies (`name 2.fs`).
 - Test them in a running videoping, not only by compiling, but keep it minimal for shader-only work: one

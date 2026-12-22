@@ -8,7 +8,7 @@ Starts a self-test videoping (MCP on, its own folder, never your session) with t
 linked into its finder. Each shader gets its own slot (20, 21, ...) and is put on a layer, so it is
 really rendered (the self-test's own click script cannot select something else instead):
   - a generator is shown as it is;
-  - an effect is put on a generator (--base, default the pack's melting blobs) and shown on it.
+  - an effect is put on a generator (--base, default scripts/demo-scene.fs, a test picture made for this) and shown on it.
 --set P=value sets the shader's parameter P (numbered as the ui counts them, image inputs left out;
 e.g. 1=2 picks the second choice); for an effect it sets the effect's parameter. Saves two frames of
 each as PNG (<name>-1.png, <name>-2.png, --wait seconds apart), prints compile errors.
@@ -47,7 +47,7 @@ while args:
         files.append(os.path.abspath(a))
 os.makedirs(out, exist_ok=True)
 repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-base = base or os.path.join(repo, "isf-pack/generators/melting-blobs.fs")
+base = base or os.path.join(repo, "scripts/demo-scene.fs")
 binary = os.path.join(repo, "target/release/videoping")
 
 # the self-test folder: the shaders' folders linked in (MCP only loads files of the finder)
