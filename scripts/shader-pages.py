@@ -7,7 +7,8 @@ usage: python3 scripts/shader-pages.py                  # the page, from the sha
 Everything on the page comes from the shaders' own headers (isf-extensions.md): DESCRIPTION,
 FOOTPRINT, DOC, the inputs (count, labels, descriptions), PASSES. Only the groups and display names
 live here (GEN_GROUPS, FX_GROUPS); a shader that is not listed lands in "New" with a name made from
-its file name. The numbered "save as" copies (name 2.fs) are left out.
+its file name. Saved looks ("save as" copies: name 2.fs, or any file whose VIDEOPING key names a
+"from") are left out.
 
 --thumbs renders each shader with its defaults in a real videoping (scripts/render-shaders.py,
 build first: cargo build --release): a generator as it is, an effect on scripts/demo-scene.fs. Saves
@@ -32,9 +33,9 @@ TW, TH = 480, 270
 # groups in page order: (title, subtitle, [(file name, display name)]); A-Z within a group
 GEN_GROUPS = [
     ("Patterns & lines", "flat and graphic", [
-        ("bauhaus-grid", "Bauhaus grid"), ("contour-map", "Contour map"), ("dot-matrix", "Dot matrix"),
-        ("hex-pulse", "Hex pulse"), ("kaleido-flower", "Kaleido flower"), ("lissajous", "Lissajous"),
-        ("moire", "Moire"), ("shape-morph", "Shape morph"), ("truchet-flow", "Truchet flow"),
+        ("bauhaus-grid", "Bauhaus grid"), ("circuit-lightning", "Circuit lightning"), ("circuit-strike", "Circuit strike"), ("contour-map", "Contour map"), ("dot-matrix", "Dot matrix"),
+        ("hex-pulse", "Hex pulse"), ("kaleido-flower", "Kaleido flower"), ("line-machine", "Line machine"), ("lissajous", "Lissajous"),
+        ("moire", "Moire"), ("parallel-lines", "Parallel lines"), ("shape-morph", "Shape morph"), ("truchet-flow", "Truchet flow"),
         ("voronoi-cells", "Voronoi cells")]),
     ("Graphic & graffiti", "reduced, stylish shapes", [
         ("graffiti-flow", "Graffiti flow"), ("graffiti-shapes", "Graffiti shapes"),
@@ -102,6 +103,10 @@ SHOWCASE = {
     "strobe": {"mode": 2, "duty": 0.5},
     "frame-diff": {"uMode": 1.0, "uColor": 1.0, "uUnder": 0.35},
     "posterize": {"levels": 3.0},
+    # generators whose picture depends on the moment: a moment where they have grown
+    "circuit-lightning": {"strikeEvery": 10.0},
+    "circuit-strike": {"strikeEvery": 0.7, "strokes": 10.0, "afterglow": 1.0},
+    "line-machine": {"mode": 8, "count": 160.0, "palette": 1},
 }
 
 # the two kinds: (key, folder, picture folder, groups)
@@ -126,8 +131,18 @@ def header(path: Path) -> dict:
     return json.loads(s[a + 2:b])
 
 
+def saved_look(p: Path) -> bool:
+    """a "save as" copy: numbered (name 2.fs) or any file whose header says where it came from"""
+    if re.search(r" \d+\.fs$", p.name):
+        return True
+    try:
+        return bool(header(p).get("VIDEOPING", {}).get("from"))
+    except (ValueError, json.JSONDecodeError):
+        return False
+
+
 def shaders(folder: Path):
-    files = sorted(p for p in folder.glob("*.fs") if not re.search(r" \d+\.fs$", p.name))
+    files = sorted(p for p in folder.glob("*.fs") if not saved_look(p))
     return {p.stem: p for p in files}
 
 
