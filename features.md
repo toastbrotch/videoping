@@ -337,6 +337,31 @@ the prepare area uses two columns (see "layout of the tab live"):
 - one bake at a time; output REC and a bake at the same time are two encoder sessions
 - self-test VIDEOPING_SELFTEST_BAKE=<generator.fs>
 
+## HAP writing: REC and bake — decided + built 2026-12-26 (steps 3 and 4 of ideas.md "GPU codecs")
+- one setting for all recordings (the maker): config tab → recording → format **mp4** (H.264, the default) or
+  **HAP**. In HAP, REC writes HAP (DXT1: the output is opaque) and a bake writes **HAP Alpha** (DXT5, no "over
+  black" step: the slot's transparency stays); file names end in .mov
+- no encoder exists for it: a shader (gfx.rs DXT_FS) makes the DXT blocks, one fragment per 4x4 block into an
+  RG32UI / RGBA32UI target (the block's bytes as little-endian words, block rows from the top). Endpoints: the
+  bounding box inset by 1/16 (van Waveren, "Real-Time DXT Compression"), each pixel the nearest of the 4 colors;
+  alpha: min / max, 8 levels. Sizes need not be multiples of 4 (the edge repeats)
+- readback: the async PBO path of REC / bake (RG_INTEGER / RGBA_INTEGER); 1 or 2 MB per 1080p frame
+- hapwrite.rs: a writer thread packs (snappy, raw when that is not smaller) and writes; the render thread only
+  hands the blocks over (queue of 8: live REC drops a frame when it is full, bake waits)
+- **our own .mov writer**: GStreamer's qtmux refuses HAP caps (not-negotiated, tried). ftyp, a reserved space
+  for the index (moov) at the start, mdat with a 64-bit size; the index (co64 offsets, stts from the frame
+  numbers: a dropped frame makes the one before it longer) is rewritten into the reserved space every 2 s with
+  the mdat size, so a file cut off by a crash plays up to that point (checked: a self-test killed mid-recording
+  left 12 of 20 s, playable). The space holds an hour (12 bytes per frame); after that the index is written at
+  the end on stop and the reserved space becomes one free box
+- REC in HAP needs no hardware encoder (REC stays available without NVENC / VA-API)
+- measured (Intel Iris Xe, 1080p60 output): REC GPU 0.58 ms per frame (blocks + readback), CPU 0.29 ms on the
+  render thread; whole process over 10 s of REC: HAP 7.0 s CPU, mp4 6.8 s, without REC 5.6 s; a still picture
+  recorded in HAP vs in H.264 from the same output: 2-3 of 255 apart, no visible blocks; 20 s of that picture:
+  HAP 110 MB, H.264 24 MB. A 2 s HAP Alpha bake of a transparent generator: alpha 0 / 255 as drawn (83 % / 17 %),
+  27 MB. The files: ffprobe / ffmpeg read them (Hap1 / Hap5), and they play in videoping with the whole
+  transport (transport_test)
+
 ## HAP playback — decided + built 2026-12-26 (step 1 of ideas.md "GPU codecs")
 - HAP and HAP Alpha clips (.mov) play: the frames go to the GPU still compressed (DXT1 / DXT5) and the GPU
   decodes them when sampling; HAP Q, HAP Q Alpha, HAP R and alpha-only files get the slot error "… is not

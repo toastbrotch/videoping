@@ -556,6 +556,16 @@ impl Default for OutputOptions {
     }
 }
 
+/// What recordings are written as: one setting for REC and bake.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RecFormat {
+    /// H.264 in mp4, hardware encoder: small files
+    #[default]
+    Mp4,
+    /// HAP in .mov (REC: HAP, bake: HAP Alpha, with the slot's transparency): big files, cheap to play
+    Hap,
+}
+
 /// General config of the program (not part of a session: save / load / new do not touch it).
 /// Saved in ~/.config/videoping/config.json.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -569,6 +579,9 @@ pub struct Config {
     /// folder for recordings (empty = ~/Videos/videoping)
     #[serde(default)]
     pub record_dir: String,
+    /// what REC and bake write (config tab → recording): H.264 mp4 or HAP .mov
+    #[serde(default)]
+    pub rec_format: RecFormat,
     /// MCP server on localhost (Claude Code and other MCP clients control videoping)
     #[serde(default = "yes")]
     pub mcp: bool,
@@ -667,6 +680,7 @@ impl Default for Config {
             meters: true,
             high_contrast: false,
             record_dir: String::new(),
+            rec_format: RecFormat::default(),
             mcp: true,
             mcp_port: mcp_port(),
             mcp_read_only: false,

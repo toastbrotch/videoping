@@ -9,6 +9,7 @@ mod capture;
 mod control;
 mod gfx;
 mod hap;
+mod hapwrite;
 mod isf;
 mod mcp;
 mod mapping;

@@ -692,8 +692,12 @@ from the input itself. Changes show up within a second.</p>
 <h3>Recording</h3>
 <ul>
   <li><span class="b">REC</span> (record box in column 2, below bpm) records the output — after
-    master, exactly what NDI sends — as an H.264 mp4 in the <b>recording folder</b> (config tab,
+    master, exactly what NDI sends — into the <b>recording folder</b> (config tab,
     default <code>~/Videos/videoping</code>; hover REC to see it), named with date and time.</li>
+  <li><b>Format</b> (config tab → recording → format, for REC and bake alike): <b>mp4</b> (H.264, small files,
+    the default) or <b>HAP</b> (.mov: <a href="#hap">HAP</a> for REC, HAP Alpha for a bake). HAP files are
+    around five to ten times bigger but play back with almost no CPU, and a HAP bake keeps the slot's
+    transparency. They are standard HAP .mov files, as other VJ programs write them (ffmpeg reads them).</li>
   <li>While recording: <span class="b rec">● REC</span>, running time, file size and a resource
     meter.</li>
   <li>The file plays again in videoping with all transport modes (also backward and jumpcut). Add the
@@ -702,9 +706,10 @@ from the input itself. Changes show up within a second.</p>
   <li>Recording continues through <i>new</i> and <i>load</i>; it stops when you change the output
     resolution, and is finished properly when you quit. If videoping crashes, the file still plays
     up to about 2 s before the crash.</li>
-  <li>It needs a hardware video encoder (NVIDIA, or Intel / AMD via VA-API). Without one REC is greyed
-    out; hover it to see why.</li>
-  <li>About 300 MB per minute at 1080p60.</li>
+  <li>mp4 needs a hardware video encoder (NVIDIA, or Intel / AMD via VA-API). Without one REC is greyed
+    out in mp4; hover it to see why. HAP needs none: the graphics card makes the HAP blocks.</li>
+  <li>About 300 MB per minute at 1080p60 in mp4; in HAP several GB per minute, depending on the picture
+    (fast disk: about 30–100 MB per second).</li>
 </ul>
 
 <h3 id="bake">Bake: a slot into a clip</h3>
@@ -724,7 +729,9 @@ the decoding when it plays.</p>
     next free slot after the original, ready to play.</li>
   <li>Generators bake faster than real time when the GPU has room; clips, NDI sources and cameras play at
     their own pace and bake in real time. Window captures are not baked (use REC).</li>
-  <li>H.264 has no transparency: transparent parts come out black, as in the thumbnails.</li>
+  <li>In mp4 (H.264, no transparency) transparent parts come out black, as in the thumbnails. With the
+    format <b>HAP</b> (config tab → recording) the bake is a HAP Alpha .mov and keeps the transparency: on a
+    layer with mix type A the layers below show through, as with the generator itself.</li>
   <li>One bake at a time.</li>
 </ul>
 
@@ -1149,6 +1156,8 @@ dropped frames.</p>
   <li>The files are big, often around ten times H.264: a 1080p60 clip reads tens of MB per second, so keep
     them on an SSD.</li>
   <li>The resource meter shows the variant as its decoder, e.g. "HAP Q (GPU)".</li>
+  <li>videoping also <b>writes</b> HAP: set config tab → recording → format to HAP, then REC records the output as
+    HAP and a <a href="#bake">bake</a> becomes a HAP Alpha clip with the slot's transparency.</li>
 </ul>
 
 <!-- ================================================================== -->
@@ -1177,7 +1186,7 @@ mixer layers, output effects, bpm, master, output options, finder folders and fa
     output window, fullscreen), NDI (send, name, library folder), GPU (see <a href="#output">Output</a>).</li>
   <li><b>videoping</b> (the program's own settings, the same for every session: save, load and new do not
     touch them): display (<b>contrast</b>: <i>normal</i> or <i>high</i> — brighter text and lines, darker
-    panels, for bright rooms; resource meters; the size of the prepare grid), recording folder, audio input
+    panels, for bright rooms; resource meters; the size of the prepare grid), recording (format mp4 or HAP, folder), audio input
     (below), MCP server (on / off, port, read only, the connect command).</li>
   <li><b>finder</b> (saved with the session): the folders the finder shows; add one with its path,
     remove one with <span class="b">×</span>.</li>

@@ -82,6 +82,7 @@ Useful env vars:
 | `VIDEOPING_SELFTEST_NOMETERS=1` | self-test with the resource meters off (overhead comparison: `time` both runs); with meters on, the self-test prints the meter of each instance |
 | `VIDEOPING_SELFTEST_REC=<seconds>` | record from 1.5 s to the given time (default 4) into the self-test folder (without it the recording folder is the default and nothing is recorded); the self-test stays open until then; check the file with `cargo run --release --example transport_test -- <file>` |
 | `VIDEOPING_SELFTEST_REC_OFF=1` | same timing without recording (CPU comparison) |
+| `VIDEOPING_SELFTEST_HAP=1` | REC and bake write HAP (config tab → recording → format): with `_REC` a HAP .mov, with `_BAKE` a HAP Alpha .mov; check with `ffprobe` / `ffmpeg -i <file> -pix_fmt rgba x.png` (alpha) and the transport test |
 | `VIDEOPING_SELFTEST_PREPARE=<generator.fs>` | put that generator into slot 3 and select it (not live): prepare priority test, prints its renders per second |
 | `VIDEOPING_SELFTEST_NOPRIORITY=1` | old behaviour for comparison: prepare work every frame |
 | `VIDEOPING_SELFTEST_L1MIX=a\|lk\|ilk\|ad` | mix-type of layer 1 (the generator over the clip; default lk), check the result in `out_*.rgba` |
@@ -247,7 +248,8 @@ src/
   favorites.rs  favorite parameters: in the header (VIDEOPING.favorites, edited in place) or the config for read-only files; with_videoping (edit the VIDEOPING key in place)
   look.rs       "save as": the copy of a shader with the current values as DEFAULTs and the animations / mix under VIDEOPING (header edited in place, checked)
   meter.rs     resource meters (GPU timer queries, VRAM bookkeeping, process CPU / RAM)
-  record.rs    REC: NV12 frames -> hardware H.264 -> crash-safe mp4
+  record.rs    REC: NV12 frames -> hardware H.264 -> crash-safe mp4; or HAP (hapwrite.rs)
+  hapwrite.rs  HAP writing: DXT blocks made on the GPU (gfx.rs DXT_FS) -> snappy -> our own crash-safe .mov
 ```
 
 The app side of the registry is `App::control_list / control_get / control_set / control_changes`

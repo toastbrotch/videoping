@@ -241,7 +241,8 @@ pub struct Renderer {
     pub rec: Option<Recorder>,
     /// a prepare instance being baked into a clip (one at a time)
     pub bake: Option<Bake>,
-    /// NV12 conversion target (R8, w x h*3/2) and its readback buffers
+    /// the recording's conversion target (NV12: R8, w x h*3/2; HAP: one DXT block per pixel) and its
+    /// readback buffers
     rec_nv12: Option<Target>,
     rec_pbos: [glow::Buffer; 2],
     rec_pending: [bool; 2],
@@ -980,21 +981,24 @@ impl Renderer {
     }
 
     /// Start baking `inst` (a copy with its own ids, see Session::bake_copy) into a clip of `secs` seconds
-    /// at `fps`: frame by frame at a fixed step, over black (H.264 has no alpha).
-    pub fn start_bake(&mut self, gl: &Gl, inst: Instance, from: u64, path: &Path, fps: u32, secs: f32, bpm: f32, beat: f64) -> Result<(), String> {
+    /// at `fps`: frame by frame at a fixed step; H.264 over black (it has no alpha), HAP as HAP Alpha
+    /// (with the instance's transparency).
+    #[allow(clippy::too_many_arguments)]
+    pub fn start_bake(&mut self, gl: &Gl, inst: Instance, from: u64, path: &Path, fps: u32, secs: f32, bpm: f32, beat: f64, hap: bool) -> Result<(), String> {
         if self.bake.is_some() {
             return Err("already baking".into());
         }
-        let (w, h) = (self.w & !1, self.h & !1);
-        let rec = Recorder::start_baked(path, w, h, fps)?;
+        let kind = hap.then_some(crate::hapwrite::Kind::HapAlpha);
+        let (w, h) = if hap { (self.w, self.h) } else { (self.w & !1, self.h & !1) };
+        let rec = Recorder::start_baked(path, w, h, fps, kind)?;
         // clips, NDI and cameras play at their own pace: one frame per real frame interval
         let realtime = !matches!(inst.source, SourceKind::Generator { .. });
         self.bake = Some(Bake {
             inst,
             from,
             path: path.to_path_buf(),
+            nv12: conv_target(gl, w, h, kind),
             rec,
-            nv12: Target::new_r8(gl, w, h * 3 / 2),
             over: Target::new(gl, self.w, self.h),
             done: 0,
             total: ((secs * fps as f32).round() as u64).max(1),
@@ -1055,12 +1059,17 @@ impl Renderer {
             let out = self.render_instance(gl, &mut b.inst, &mut fc);
             let src = out.unwrap_or(self.black.tex);
             let (w, h) = (b.rec.w, b.rec.h);
-            self.b.blit_mode(gl, src, self.w, self.h, &b.over, false, Alpha::OverBlack);
-            self.b.nv12(gl, b.over.tex, w, h, &b.nv12);
+            if b.rec.hap.is_some() {
+                // HAP Alpha: the instance as it is, transparency included
+                self.b.dxt(gl, src, w, h, true, &b.nv12);
+            } else {
+                self.b.blit_mode(gl, src, self.w, self.h, &b.over, false, Alpha::OverBlack);
+                self.b.nv12(gl, b.over.tex, w, h, &b.nv12);
+            }
             // async readback (two buffers): this frame is read into one, the one before is pushed from
             // the other; the CPU does not wait for the GPU
             let i = b.pbo_idx;
-            bake_read_into(gl, &b.nv12, b.pbos[i], w, h);
+            read_into(gl, &b.nv12, b.pbos[i], b.rec.hap);
             b.pending[i] = Some(b.done);
             b.done += 1;
             b.waited = 0;
@@ -1106,12 +1115,14 @@ impl Renderer {
         Some(b.rec.stop())
     }
 
-    /// Start recording the output to `path` (H.264 mp4).
-    pub fn start_recording(&mut self, gl: &Gl, path: &Path, fps: u32) -> Result<(), String> {
+    /// Start recording the output to `path` (H.264 mp4, or HAP .mov).
+    pub fn start_recording(&mut self, gl: &Gl, path: &Path, fps: u32, hap: bool) -> Result<(), String> {
         self.stop_recording(gl);
-        let (w, h) = (self.w & !1, self.h & !1); // NV12 needs even sizes
-        let rec = Recorder::start(path, w, h, fps)?;
-        self.rec_nv12 = Some(Target::new_r8(gl, w, h * 3 / 2));
+        let kind = hap.then_some(crate::hapwrite::Kind::Hap);
+        // NV12 needs even sizes; HAP takes any (blocks are rounded up)
+        let (w, h) = if hap { (self.w, self.h) } else { (self.w & !1, self.h & !1) };
+        let rec = Recorder::start(path, w, h, fps, kind)?;
+        self.rec_nv12 = Some(conv_target(gl, w, h, kind));
         self.rec_pending = [false; 2];
         self.rec = Some(rec);
         Ok(())
@@ -1127,22 +1138,20 @@ impl Renderer {
         h
     }
 
-    /// NV12 conversion on the GPU, async readback through two PBOs: read this frame, push the
-    /// previous one to the encoder (the CPU never waits for the GPU).
+    /// NV12 conversion (or HAP's DXT blocks) on the GPU, async readback through two PBOs: read this
+    /// frame, push the previous one to the encoder (the CPU never waits for the GPU).
     fn rec_readback(&mut self, gl: &Gl, src: glow::Texture) {
         let (Some(rec), Some(nv)) = (self.rec.as_mut(), self.rec_nv12.as_ref()) else { return };
         rec.poll();
         let (w, h) = (rec.w, rec.h);
-        let size = (w * h * 3 / 2) as usize;
-        self.b.nv12(gl, src, w, h, nv);
+        let size = read_size(nv, rec.hap);
+        match rec.hap {
+            Some(_) => self.b.dxt(gl, src, w, h, false, nv),
+            None => self.b.nv12(gl, src, w, h, nv),
+        }
         unsafe {
             let i = self.rec_idx;
-            gl.bind_framebuffer(glow::READ_FRAMEBUFFER, Some(nv.fbo));
-            gl.pixel_store_i32(glow::PACK_ALIGNMENT, 1);
-            gl.bind_buffer(glow::PIXEL_PACK_BUFFER, Some(self.rec_pbos[i]));
-            gl.buffer_data_size(glow::PIXEL_PACK_BUFFER, size as i32, glow::STREAM_READ);
-            gl.read_pixels(0, 0, w, h * 3 / 2, glow::RED, glow::UNSIGNED_BYTE, glow::PixelPackData::BufferOffset(0));
-            gl.pixel_store_i32(glow::PACK_ALIGNMENT, 4);
+            read_into(gl, nv, self.rec_pbos[i], rec.hap);
             self.rec_pending[i] = true;
             let j = i ^ 1;
             if self.rec_pending[j] {
@@ -1350,6 +1359,7 @@ pub struct Bake {
     pub from: u64,
     pub path: PathBuf,
     rec: Recorder,
+    /// the conversion target (NV12, or the DXT blocks of HAP Alpha)
     nv12: Target,
     /// the instance over black (H.264 has no alpha)
     over: Target,
@@ -1370,15 +1380,33 @@ pub struct Bake {
     pbo_idx: usize,
 }
 
-/// Start reading the NV12 target into a pixel buffer (returns at once).
-fn bake_read_into(gl: &Gl, nv: &Target, pbo: glow::Buffer, w: i32, h: i32) {
-    let size = w * h * 3 / 2;
+/// The conversion target of a recording: NV12 (R8, w x h*3/2) for H.264, one DXT block per pixel for HAP.
+fn conv_target(gl: &Gl, w: i32, h: i32, hap: Option<crate::hapwrite::Kind>) -> Target {
+    match hap {
+        None => Target::new_r8(gl, w, h * 3 / 2),
+        Some(k) => Target::new_blocks(gl, (w + 3) / 4, (h + 3) / 4, k == crate::hapwrite::Kind::HapAlpha),
+    }
+}
+
+/// The bytes of one frame read back from a conversion target.
+fn read_size(t: &Target, hap: Option<crate::hapwrite::Kind>) -> usize {
+    (t.w * t.h) as usize * hap.map_or(1, |k| k.block_bytes())
+}
+
+/// Start reading a conversion target into a pixel buffer (returns at once; the rows come out in
+/// the order the shader wrote them: NV12 and the DXT blocks top row first).
+fn read_into(gl: &Gl, t: &Target, pbo: glow::Buffer, hap: Option<crate::hapwrite::Kind>) {
+    let (format, ty) = match hap {
+        None => (glow::RED, glow::UNSIGNED_BYTE),
+        Some(crate::hapwrite::Kind::Hap) => (glow::RG_INTEGER, glow::UNSIGNED_INT),
+        Some(crate::hapwrite::Kind::HapAlpha) => (glow::RGBA_INTEGER, glow::UNSIGNED_INT),
+    };
     unsafe {
-        gl.bind_framebuffer(glow::READ_FRAMEBUFFER, Some(nv.fbo));
+        gl.bind_framebuffer(glow::READ_FRAMEBUFFER, Some(t.fbo));
         gl.pixel_store_i32(glow::PACK_ALIGNMENT, 1);
         gl.bind_buffer(glow::PIXEL_PACK_BUFFER, Some(pbo));
-        gl.buffer_data_size(glow::PIXEL_PACK_BUFFER, size, glow::STREAM_READ);
-        gl.read_pixels(0, 0, w, h * 3 / 2, glow::RED, glow::UNSIGNED_BYTE, glow::PixelPackData::BufferOffset(0));
+        gl.buffer_data_size(glow::PIXEL_PACK_BUFFER, read_size(t, hap) as i32, glow::STREAM_READ);
+        gl.read_pixels(0, 0, t.w, t.h, format, ty, glow::PixelPackData::BufferOffset(0));
         gl.pixel_store_i32(glow::PACK_ALIGNMENT, 4);
         gl.bind_buffer(glow::PIXEL_PACK_BUFFER, None);
         gl.bind_framebuffer(glow::READ_FRAMEBUFFER, None);
@@ -1388,7 +1416,7 @@ fn bake_read_into(gl: &Gl, nv: &Target, pbo: glow::Buffer, w: i32, h: i32) {
 /// Push the frame waiting in buffer `i` (if any) to the encoder.
 fn bake_push(gl: &Gl, b: &mut Bake, i: usize) {
     let Some(index) = b.pending[i].take() else { return };
-    let size = (b.rec.w * b.rec.h * 3 / 2) as usize;
+    let size = read_size(&b.nv12, b.rec.hap);
     unsafe {
         gl.bind_buffer(glow::PIXEL_PACK_BUFFER, Some(b.pbos[i]));
         // SAFETY: as in rec_readback: `size` bytes mapped or null; the slice is used only until

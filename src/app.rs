@@ -491,6 +491,8 @@ impl App {
                     } else {
                         String::new()
                     },
+                    // VIDEOPING_SELFTEST_HAP=1: REC and bake write HAP
+                    rec_format: if std::env::var_os("VIDEOPING_SELFTEST_HAP").is_some() { crate::state::RecFormat::Hap } else { Default::default() },
                     // MCP only when asked for: VIDEOPING_SELFTEST_MCP=<port> (_MCP_RO=1: read only)
                     mcp: std::env::var_os("VIDEOPING_SELFTEST_MCP").is_some(),
                     mcp_port: std::env::var("VIDEOPING_SELFTEST_MCP").ok().and_then(|p| p.parse().ok()).unwrap_or(crate::mcp::DEFAULT_PORT),
@@ -1007,8 +1009,9 @@ impl App {
         // recording: start / stop (asked by the REC button), errors end it
         match self.rec_request.take() {
             Some(true) if r.rec.is_none() => {
-                let path = crate::record::new_file_name(&self.cfg.record_dir());
-                match r.start_recording(gl, &path, fps) {
+                let hap = self.cfg.rec_format == crate::state::RecFormat::Hap;
+                let path = crate::record::new_file_name(&self.cfg.record_dir(), hap);
+                match r.start_recording(gl, &path, fps, hap) {
                     Ok(()) => {
                         self.rec_size = (None, 0);
                         self.status = format!("recording to {}", path.display());
@@ -1135,9 +1138,10 @@ impl App {
         if let Some(id) = self.bake_request.take() {
             let name = self.s.find(id).map(|i| i.name.clone()).unwrap_or_default();
             if let Some(copy) = self.s.bake_copy(id) {
-                let path = crate::record::bake_file_name(&self.cfg.record_dir(), &name);
+                let hap = self.cfg.rec_format == crate::state::RecFormat::Hap;
+                let path = crate::record::bake_file_name(&self.cfg.record_dir(), &name, hap);
                 let secs = self.cfg.bake_secs.clamp(1.0, 600.0);
-                match r.start_bake(gl, copy, id, &path, fps, secs, bpm, now_beat) {
+                match r.start_bake(gl, copy, id, &path, fps, secs, bpm, now_beat, hap) {
                     Ok(()) => self.status = format!("baking {name}: {secs} s into {}", path.display()),
                     Err(e) => self.status = e,
                 }
@@ -3368,16 +3372,22 @@ impl App {
         ui.horizontal(|ui| self.rec_button(ui));
     }
 
-    /// REC: records the output (after master) to an H.264 mp4 in the recording folder.
+    /// REC: records the output (after master) to an H.264 mp4 or a HAP .mov in the recording folder.
     fn rec_button(&mut self, ui: &mut Ui) {
         let rec = self.r.as_ref().and_then(|r| r.rec.as_ref());
         let recording = rec.is_some();
+        let hap = self.cfg.rec_format == crate::state::RecFormat::Hap;
         let enc = crate::record::encoder();
-        let available = matches!(enc, Some(Ok(_)));
+        // HAP needs no encoder (the blocks are made on the GPU)
+        let available = hap || matches!(enc, Some(Ok(_)));
         let fill = if recording { Color32::from_rgb(170, 25, 25) } else { ui.visuals().widgets.inactive.weak_bg_fill };
         let label = if recording { "● REC" } else { "REC" };
         let resp = ui.add_enabled(available || recording, egui::Button::new(egui::RichText::new(label).strong()).fill(fill).min_size(vec2(60.0, 28.0)));
         let resp = match enc {
+            _ if hap => resp.on_hover_text(format!(
+                "record the output (after master) to {}\nHAP .mov (config tab → recording): big files, cheap to play",
+                self.cfg.record_dir().display()
+            )),
             None => resp.on_disabled_hover_text("testing the hardware encoder ..."),
             Some(Err(e)) => resp.on_disabled_hover_text(e.as_str()),
             Some(Ok((name, desc))) => resp.on_hover_text(format!(
@@ -3403,15 +3413,26 @@ impl App {
                 let queue = rec.queue();
                 let behind = queue >= crate::record::Recorder::QUEUE_MAX - 2;
                 let level = if behind { 3 } else { meter::gpu_level(gpu, budget).max(meter::gpu_level(rec.cpu_ms, budget)) };
-                let mut mtip = format!(
-                    "GPU {gpu:.2} ms ({:.0} % of {budget:.1} ms): NV12 conversion + readback\n\
-                     CPU {:.2} ms per frame: copy to the encoder (encoding itself runs on the {})\n\
-                     encoder queue {queue} / {}",
-                    gpu / budget * 100.0,
-                    rec.cpu_ms,
-                    if rec.encoder.starts_with("nv") { "NVIDIA GPU" } else { "GPU (VA-API)" },
-                    crate::record::Recorder::QUEUE_MAX
-                );
+                let mut mtip = if rec.hap.is_some() {
+                    format!(
+                        "GPU {gpu:.2} ms ({:.0} % of {budget:.1} ms): HAP blocks + readback\n\
+                         CPU {:.2} ms per frame: hand over to the writer (snappy + disk on its own thread)\n\
+                         writer queue {queue} / {}",
+                        gpu / budget * 100.0,
+                        rec.cpu_ms,
+                        crate::record::Recorder::QUEUE_MAX
+                    )
+                } else {
+                    format!(
+                        "GPU {gpu:.2} ms ({:.0} % of {budget:.1} ms): NV12 conversion + readback\n\
+                         CPU {:.2} ms per frame: copy to the encoder (encoding itself runs on the {})\n\
+                         encoder queue {queue} / {}",
+                        gpu / budget * 100.0,
+                        rec.cpu_ms,
+                        if rec.encoder.starts_with("nv") { "NVIDIA GPU" } else { "GPU (VA-API)" },
+                        crate::record::Recorder::QUEUE_MAX
+                    )
+                };
                 if behind {
                     mtip.push_str("\n⚠ encoder does not keep up, frames get dropped");
                 }
@@ -3627,6 +3648,19 @@ impl App {
             }
             let mut add_to_finder = false;
             widgets::config_group(ui, "recording", |ui| {
+                widgets::config_row(ui, "format", |ui| {
+                    use crate::state::RecFormat;
+                    let tips = [
+                        (RecFormat::Mp4, "mp4", "H.264 mp4 (hardware encoder): small files; a bake comes out on black"),
+                        (RecFormat::Hap, "HAP", "HAP .mov: REC as HAP, a bake as HAP Alpha (keeps the slot's transparency); \
+                            plays with almost no CPU, but the files are big (around 10 x H.264)"),
+                    ];
+                    for (f, name, tip) in tips {
+                        if widgets::choice(ui, self.cfg.rec_format == f, name).on_hover_text(tip).clicked() {
+                            self.cfg.rec_format = f;
+                        }
+                    }
+                });
                 widgets::config_row(ui, "folder", |ui| {
                     let hint = self.cfg.record_dir().display().to_string();
                     ui.add(egui::TextEdit::singleline(&mut self.cfg.record_dir).hint_text(hint).desired_width(ui.available_width()));

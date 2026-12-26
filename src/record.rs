@@ -1,4 +1,5 @@
-//! Recording of the output to an H.264 mp4 (hardware encoder, plays again in videoping).
+//! Recording of the output to an H.264 mp4 (hardware encoder, plays again in videoping), or to HAP
+//! (hapwrite.rs: blocks made on the GPU, our own .mov writer; no encoder needed).
 //!
 //! appsrc (NV12, converted on the GPU) -> NVENC / Intel VA H.264 -> h264parse -> mp4mux -> file
 //! - short keyframe distance (fps / 4, 8..15 frames): backward play, jumpcut and scrubbing stay smooth
@@ -95,10 +96,16 @@ fn probe() -> Result<(&'static str, &'static str), String> {
     Err("no hardware H.264 encoder works here (NVENC / VA-API); recording is not available".into())
 }
 
+enum Backend {
+    H264 { pipeline: gst::Element, src: gst_app::AppSrc },
+    Hap(crate::hapwrite::HapRec),
+}
+
 pub struct Recorder {
-    pipeline: gst::Element,
-    src: gst_app::AppSrc,
+    backend: Backend,
     pub path: PathBuf,
+    /// HAP: which (the render thread makes the blocks); None = H.264 (NV12 frames)
+    pub hap: Option<crate::hapwrite::Kind>,
     pub encoder: &'static str,
     pub start: Instant,
     pub w: i32,
@@ -114,17 +121,25 @@ pub struct Recorder {
 }
 
 impl Recorder {
-    pub fn start(path: &Path, w: i32, h: i32, fps: u32) -> Result<Recorder, String> {
-        Self::start_with(path, w, h, fps, true)
+    /// `hap`: write HAP blocks (push them) instead of H.264 (push NV12).
+    pub fn start(path: &Path, w: i32, h: i32, fps: u32, hap: Option<crate::hapwrite::Kind>) -> Result<Recorder, String> {
+        Self::start_with(path, w, h, fps, true, hap)
     }
 
     /// A baked clip (prepare → clip): frames come faster or slower than real time, each with its
     /// own number (`push_at`); nothing is dropped, the caller waits while the queue is full.
-    pub fn start_baked(path: &Path, w: i32, h: i32, fps: u32) -> Result<Recorder, String> {
-        Self::start_with(path, w, h, fps, false)
+    pub fn start_baked(path: &Path, w: i32, h: i32, fps: u32, hap: Option<crate::hapwrite::Kind>) -> Result<Recorder, String> {
+        Self::start_with(path, w, h, fps, false, hap)
     }
 
-    fn start_with(path: &Path, w: i32, h: i32, fps: u32, live: bool) -> Result<Recorder, String> {
+    fn start_with(path: &Path, w: i32, h: i32, fps: u32, live: bool, hap: Option<crate::hapwrite::Kind>) -> Result<Recorder, String> {
+        if let Some(kind) = hap {
+            if let Some(d) = path.parent() {
+                std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+            }
+            let r = crate::hapwrite::HapRec::start(path, kind, w, h, fps)?;
+            return Ok(Recorder::with(Backend::Hap(r), path, Some(kind), if kind == crate::hapwrite::Kind::Hap { "HAP" } else { "HAP Alpha" }, w, h, fps));
+        }
         let (enc, _) = match encoder() {
             Some(Ok(e)) => *e,
             Some(Err(e)) => return Err(e.clone()),
@@ -152,11 +167,15 @@ impl Recorder {
         sink.set_property("location", path.to_string_lossy().to_string());
         let src = bin.by_name("src").and_then(|e| e.downcast::<gst_app::AppSrc>().ok()).ok_or("record pipeline: no appsrc")?;
         pipeline.set_state(gst::State::Playing).map_err(|e| format!("record: {e:?}"))?;
-        Ok(Recorder {
-            pipeline,
-            src,
+        Ok(Recorder::with(Backend::H264 { pipeline, src }, path, None, enc, w, h, fps))
+    }
+
+    fn with(backend: Backend, path: &Path, hap: Option<crate::hapwrite::Kind>, encoder: &'static str, w: i32, h: i32, fps: u32) -> Recorder {
+        Recorder {
+            backend,
             path: path.to_path_buf(),
-            encoder: enc,
+            hap,
+            encoder,
             start: Instant::now(),
             w,
             h,
@@ -166,10 +185,27 @@ impl Recorder {
             dropped: 0,
             error: None,
             cpu_ms: 0.0,
-        })
+        }
     }
 
-    /// One NV12 frame (w * h * 3/2 bytes, top row first).
+    /// Hand one frame on: true = taken.
+    fn send(&mut self, index: u64, data: &[u8]) -> bool {
+        let fps = self.fps.max(1) as f64;
+        match &self.backend {
+            Backend::Hap(r) => r.push(index, data.to_vec()),
+            Backend::H264 { src, .. } => {
+                let mut b = gst::Buffer::from_mut_slice(data.to_vec());
+                {
+                    let b = b.get_mut().unwrap();
+                    b.set_pts(gst::ClockTime::from_nseconds((index as f64 * 1e9 / fps) as u64));
+                    b.set_duration(gst::ClockTime::from_nseconds((1e9 / fps) as u64));
+                }
+                src.push_buffer(b).is_ok()
+            }
+        }
+    }
+
+    /// One frame (H.264: NV12, w * h * 3/2 bytes, top row first; HAP: its blocks).
     pub fn push(&mut self, data: &[u8]) {
         if self.error.is_some() {
             return;
@@ -184,13 +220,7 @@ impl Recorder {
         }
         self.last_index = Some(index);
         let t0 = Instant::now();
-        let mut b = gst::Buffer::from_mut_slice(data.to_vec());
-        {
-            let b = b.get_mut().unwrap();
-            b.set_pts(gst::ClockTime::from_nseconds((index as f64 * 1e9 / fps) as u64));
-            b.set_duration(gst::ClockTime::from_nseconds((1e9 / fps) as u64));
-        }
-        if self.src.push_buffer(b).is_err() {
+        if !self.send(index, data) {
             self.dropped += 1;
         } else {
             self.frames += 1;
@@ -199,19 +229,12 @@ impl Recorder {
         self.cpu_ms = if self.frames <= 1 { ms } else { self.cpu_ms * 0.9 + ms * 0.1 };
     }
 
-    /// One NV12 frame of a baked clip: frame number `index` (its time is index / fps).
+    /// One frame of a baked clip: frame number `index` (its time is index / fps).
     pub fn push_at(&mut self, index: u64, data: &[u8]) {
         if self.error.is_some() {
             return;
         }
-        let fps = self.fps.max(1) as f64;
-        let mut b = gst::Buffer::from_mut_slice(data.to_vec());
-        {
-            let b = b.get_mut().unwrap();
-            b.set_pts(gst::ClockTime::from_nseconds((index as f64 * 1e9 / fps) as u64));
-            b.set_duration(gst::ClockTime::from_nseconds((1e9 / fps) as u64));
-        }
-        if self.src.push_buffer(b).is_err() {
+        if !self.send(index, data) {
             self.error = Some("baking stopped: the encoder did not take a frame".into());
         } else {
             self.frames += 1;
@@ -220,14 +243,26 @@ impl Recorder {
 
     /// Frames waiting for the encoder (max 8; full = the encoder does not keep up, frames get dropped).
     pub fn queue(&self) -> u64 {
-        self.src.property::<u64>("current-level-buffers")
+        match &self.backend {
+            Backend::H264 { src, .. } => src.property::<u64>("current-level-buffers"),
+            Backend::Hap(r) => r.queue(),
+        }
     }
 
     pub const QUEUE_MAX: u64 = 8;
 
     /// Errors from the pipeline (disk full, encoder failure).
     pub fn poll(&mut self) {
-        let Some(bus) = self.pipeline.bus() else { return };
+        let pipeline = match &self.backend {
+            Backend::H264 { pipeline, .. } => pipeline,
+            Backend::Hap(r) => {
+                if let Some(e) = r.error() {
+                    self.error = Some(e);
+                }
+                return;
+            }
+        };
+        let Some(bus) = pipeline.bus() else { return };
         while let Some(m) = bus.pop() {
             if let gst::MessageView::Error(e) = m.view() {
                 self.error = Some(format!("recording stopped: {}", e.error()));
@@ -242,8 +277,11 @@ impl Recorder {
     /// Finish the file in the background (the render thread does not wait); join the handle
     /// only when quitting.
     pub fn stop(self) -> std::thread::JoinHandle<()> {
-        let _ = self.src.end_of_stream();
-        let p = self.pipeline;
+        let (p, src) = match self.backend {
+            Backend::H264 { pipeline, src } => (pipeline, src),
+            Backend::Hap(r) => return r.stop(),
+        };
+        let _ = src.end_of_stream();
         let path = self.path;
         std::thread::spawn(move || {
             let eos = p.bus().and_then(|bus| bus.timed_pop_filtered(gst::ClockTime::from_seconds(15), &[gst::MessageType::Eos, gst::MessageType::Error]));
@@ -255,22 +293,22 @@ impl Recorder {
     }
 }
 
-/// "<name> 2026-11-20_22-53-07.mp4" in `dir`: a baked prepare instance (name without characters that
-/// do not belong in a file name).
-pub fn bake_file_name(dir: &Path, name: &str) -> PathBuf {
+/// "<name> 2026-11-20_22-53-07.mp4" in `dir` (.mov for HAP): a baked prepare instance (name without
+/// characters that do not belong in a file name).
+pub fn bake_file_name(dir: &Path, name: &str, hap: bool) -> PathBuf {
     let clean: String = name.chars().map(|c| if c == '/' || c == '\\' || c.is_control() { '-' } else { c }).collect();
     let clean = clean.trim();
-    let stem = new_file_name(dir).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    let stem = new_file_name(dir, false).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let stamp = stem.trim_start_matches("videoping-");
-    dir.join(format!("{} {stamp}.mp4", if clean.is_empty() { "baked" } else { clean }))
+    dir.join(format!("{} {stamp}.{}", if clean.is_empty() { "baked" } else { clean }, if hap { "mov" } else { "mp4" }))
 }
 
-/// videoping-2026-11-20_22-53-07.mp4 in `dir`.
-pub fn new_file_name(dir: &Path) -> PathBuf {
+/// videoping-2026-11-20_22-53-07.mp4 in `dir` (.mov for HAP).
+pub fn new_file_name(dir: &Path, hap: bool) -> PathBuf {
     let stamp = gst::glib::DateTime::now_local()
         .ok()
         .and_then(|d| d.format("%Y-%m-%d_%H-%M-%S").ok())
         .map(|s| s.to_string())
         .unwrap_or_else(|| format!("{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)));
-    dir.join(format!("videoping-{stamp}.mp4"))
+    dir.join(format!("videoping-{stamp}.{}", if hap { "mov" } else { "mp4" }))
 }

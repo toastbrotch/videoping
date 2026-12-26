@@ -28,7 +28,17 @@ impl Target {
         Target::with_format(gl, w, h, glow::R8, glow::RED)
     }
 
+    /// One DXT block per pixel (recording in HAP): 8 bytes (RG32UI, DXT1) or 16 (RGBA32UI, DXT5).
+    pub fn new_blocks(gl: &Gl, w: i32, h: i32, sixteen: bool) -> Target {
+        let (internal, format) = if sixteen { (glow::RGBA32UI, glow::RGBA_INTEGER) } else { (glow::RG32UI, glow::RG_INTEGER) };
+        Target::with_type(gl, w, h, internal, format, glow::UNSIGNED_INT)
+    }
+
     fn with_format(gl: &Gl, w: i32, h: i32, internal: u32, format: u32) -> Target {
+        Target::with_type(gl, w, h, internal, format, glow::UNSIGNED_BYTE)
+    }
+
+    fn with_type(gl: &Gl, w: i32, h: i32, internal: u32, format: u32, ty: u32) -> Target {
         unsafe {
             let tex = gl.create_texture().expect("texture");
             gl.bind_texture(glow::TEXTURE_2D, Some(tex));
@@ -40,18 +50,22 @@ impl Target {
                 h,
                 0,
                 format,
-                glow::UNSIGNED_BYTE,
+                ty,
                 glow::PixelUnpackData::Slice(None),
             );
-            gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MIN_FILTER, glow::LINEAR as i32);
-            gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAG_FILTER, glow::LINEAR as i32);
+            // integer textures (DXT blocks) cannot be filtered
+            let filter = if ty == glow::UNSIGNED_INT { glow::NEAREST } else { glow::LINEAR } as i32;
+            gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MIN_FILTER, filter);
+            gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAG_FILTER, filter);
             gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE as i32);
             gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE as i32);
             let fbo = gl.create_framebuffer().expect("fbo");
             gl.bind_framebuffer(glow::FRAMEBUFFER, Some(fbo));
             gl.framebuffer_texture_2d(glow::FRAMEBUFFER, glow::COLOR_ATTACHMENT0, glow::TEXTURE_2D, Some(tex), 0);
-            gl.clear_color(0.0, 0.0, 0.0, 1.0);
-            gl.clear(glow::COLOR_BUFFER_BIT);
+            if ty != glow::UNSIGNED_INT {
+                gl.clear_color(0.0, 0.0, 0.0, 1.0);
+                gl.clear(glow::COLOR_BUFFER_BIT);
+            }
             gl.bind_framebuffer(glow::FRAMEBUFFER, None);
             Target { tex, fbo, w, h }
         }
@@ -531,6 +545,68 @@ void main() {
 }
 ";
 
+/// HAP recording: one fragment per 4x4 block, its DXT1 (uvec2) or DXT5 (uvec4) bytes as little endian
+/// words, block rows from the top (read back in that order). Endpoints: the colors' bounding box, inset
+/// by 1/16 (van Waveren, "Real-Time DXT Compression"); each pixel takes the nearest of the 4 colors (and
+/// of the 8 alphas). Pixels past the picture's edge repeat the last row / column.
+const DXT_FS: &str = "#version 330
+uniform sampler2D src;
+uniform ivec2 size;
+uniform int alpha; // 1 = DXT5 (alpha block, then the color block), 0 = DXT1
+out uvec4 o;
+vec4 px(ivec2 p) { p = min(p, size - 1); return texelFetch(src, ivec2(p.x, size.y - 1 - p.y), 0); }
+uint c565(vec3 c) {
+    uvec3 q = uvec3(clamp(c, 0.0, 1.0) * vec3(31.0, 63.0, 31.0) + 0.5);
+    return (q.r << 11u) | (q.g << 5u) | q.b;
+}
+vec3 rgb565(uint c) { return vec3(float((c >> 11u) & 31u) / 31.0, float((c >> 5u) & 63u) / 63.0, float(c & 31u) / 31.0); }
+void main() {
+    ivec2 b = ivec2(gl_FragCoord.xy) * 4;
+    vec4 t[16];
+    vec3 lo = vec3(1.0), hi = vec3(0.0);
+    float alo = 1.0, ahi = 0.0;
+    for (int i = 0; i < 16; i++) {
+        t[i] = clamp(px(b + ivec2(i % 4, i / 4)), 0.0, 1.0);
+        lo = min(lo, t[i].rgb); hi = max(hi, t[i].rgb);
+        alo = min(alo, t[i].a); ahi = max(ahi, t[i].a);
+    }
+    vec3 inset = max((hi - lo) / 16.0 - 0.5 / 255.0, vec3(0.0));
+    uint c0 = c565(hi - inset), c1 = c565(lo + inset);
+    if (c0 < c1) { uint s = c0; c0 = c1; c1 = s; }
+    uint idx = 0u;
+    if (c0 != c1) {
+        vec3 e0 = rgb565(c0), e1 = rgb565(c1);
+        vec3 pal[4] = vec3[4](e0, e1, (2.0 * e0 + e1) / 3.0, (e0 + 2.0 * e1) / 3.0);
+        for (int i = 0; i < 16; i++) {
+            uint k = 0u; float best = 1e9;
+            for (int j = 0; j < 4; j++) {
+                vec3 d = t[i].rgb - pal[j];
+                float e = dot(d, d);
+                if (e < best) { best = e; k = uint(j); }
+            }
+            idx |= k << uint(2 * i);
+        }
+    }
+    uvec2 color = uvec2(c0 | (c1 << 16u), idx);
+    if (alpha == 0) { o = uvec4(color, 0u, 0u); return; }
+    uint a0 = uint(ahi * 255.0 + 0.5), a1 = uint(alo * 255.0 + 0.5);
+    uint lo32 = 0u, hi16 = 0u;
+    if (a0 != a1) {
+        for (int i = 0; i < 16; i++) {
+            // level 7 = a0 (index 0), 0 = a1 (index 1), 6..1 = (L a0 + (7 - L) a1) / 7 (indices 2..7)
+            int l = int(floor((t[i].a * 255.0 - float(a1)) / float(a0 - a1) * 7.0 + 0.5));
+            l = clamp(l, 0, 7);
+            uint k = l == 7 ? 0u : (l == 0 ? 1u : uint(8 - l));
+            int bit = 3 * i;
+            if (bit < 32) lo32 |= k << uint(bit);
+            if (bit > 29 && bit < 32) hi16 |= k >> uint(32 - bit);
+            if (bit >= 32) hi16 |= k << uint(bit - 32);
+        }
+    }
+    o = uvec4(a0 | (a1 << 8u) | ((lo32 & 0xFFFFu) << 16u), (lo32 >> 16u) | (hi16 << 16u), color);
+}
+";
+
 /// Mapping: one slice. Output pixels (origin top left) -> slice-local (u, v) through the inverse
 /// corner pin, then the input rectangle of the composition; outside the quad nothing is drawn.
 const SLICE_FS: &str = "#version 330
@@ -738,6 +814,7 @@ pub struct Builtins {
     pub fx_mix: Program,
     pub master: Program,
     pub nv12: Program,
+    pub dxt: Program,
     pub slice: Program,
     pub mask: Program,
     pub grid: Program,
@@ -754,6 +831,7 @@ impl Builtins {
             fx_mix: Program::new(gl, VS, FX_MIX_FS).expect("effect mix shader"),
             master: Program::new(gl, VS, MASTER_FS).expect("master shader"),
             nv12: Program::new(gl, VS, NV12_FS).expect("nv12 shader"),
+            dxt: Program::new(gl, VS, DXT_FS).expect("dxt shader"),
             slice: Program::new(gl, VS, SLICE_FS).expect("slice shader"),
             mask: Program::new(gl, VS, MASK_FS).expect("mask shader"),
             grid: Program::new(gl, VS, GRID_FS).expect("grid shader"),
@@ -889,6 +967,20 @@ impl Builtins {
         if let Some(l) = self.nv12.loc(gl, "size") {
             unsafe { gl.uniform_2_i32(Some(&l), w, h) };
         }
+        self.quad.draw(gl);
+    }
+
+    /// HAP recording: `src` (w x h, rows bottom up) into DXT blocks, one per pixel of `dst`
+    /// (ceil(w / 4) x ceil(h / 4), made with Target::new_blocks).
+    pub fn dxt(&mut self, gl: &Gl, src: glow::Texture, w: i32, h: i32, alpha: bool, dst: &Target) {
+        dst.bind(gl);
+        unsafe { gl.disable(glow::BLEND) };
+        self.dxt.use_prog(gl);
+        self.dxt.tex(gl, "src", 0, Some(src));
+        if let Some(l) = self.dxt.loc(gl, "size") {
+            unsafe { gl.uniform_2_i32(Some(&l), w, h) };
+        }
+        self.dxt.i1(gl, "alpha", alpha as i32);
         self.quad.draw(gl);
     }
 
