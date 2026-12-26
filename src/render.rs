@@ -689,17 +689,16 @@ impl Renderer {
                     self.clip_status.insert(id, ClipStatus { position: p.position, duration: p.duration });
                     let up = &mut g.upload;
                     let got = p.take_frame(|f| match f.hap.first() {
-                        Some(tex) => up.upload_compressed(gl, f.w, f.h, tex),
+                        Some(_) => up.upload_compressed(gl, f.w, f.h, &f.hap),
                         None => up.upload(gl, f.w, f.h, f.stride, &f.data),
                     });
                     if got.is_some() {
                         g.has_frame = true;
                     }
                     if g.upload.w > 0 {
-                        let (tex, uw, uh) = (g.upload.tex, g.upload.w, g.upload.h);
                         let src = std::mem::replace(&mut g.src, ph(&self.black));
                         // clips keep their alpha (HAP Alpha); opaque ones come with 255
-                        self.b.blit_mode(gl, tex, uw, uh, &src, true, Alpha::Keep);
+                        self.b.blit_upload(gl, &g.upload, &src, true, Alpha::Keep);
                         self.insts.get_mut(&id).unwrap().src = src;
                     }
                 }

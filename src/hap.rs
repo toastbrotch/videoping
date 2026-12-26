@@ -2,7 +2,8 @@
 //! snappy (or not), in sections. GStreamer's qtdemux hands the frames over as they are in the .mov
 //! (playbin links them straight to our appsink, no decoder), they are unpacked here on the streaming
 //! thread and go to the GPU still compressed (gfx.rs `UploadTex::upload_compressed`): the GPU decodes
-//! the blocks itself, so a HAP clip costs almost no CPU.
+//! the blocks itself, so a HAP clip costs almost no CPU. HAP Q's YCoCg is converted in the blit
+//! into the source (gfx.rs BLIT_FS `color`).
 
 /// The texture formats of HAP; the one of a frame is in its section type (the low 4 bits).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

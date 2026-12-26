@@ -8,7 +8,7 @@ Collected here so nothing discussed gets lost. When one is picked up, it moves i
 1. ~~a "config" tab for all the settings~~ (built 2026-12-20)
 2. ~~contrast: brighter text, an option for it~~ (built 2026-12-20)
 3. ~~record the prepare~~ (built 2026-12-21 as "bake")
-4. GPU codecs: HAP (playing, REC and bake; DXV much later, see below); step 1 (HAP, HAP Alpha playing) built 2026-12-26
+4. GPU codecs: HAP (playing, REC and bake; DXV much later, see below); steps 1 and 2 (HAP, HAP Alpha, HAP Q, HAP Q Alpha playing) built 2026-12-26
 5. a midi mapping made by the ai (added 2026-12-26; see "midi")
 6. more mix layers
 
@@ -289,7 +289,7 @@ The others in no order.
     our decoder (and in Resolume if at hand); a baked transparent generator keeps its alpha
   - open from step 1: a Resolume HAP file plays backward at ~14 of 30 fps (its data layout; an ffmpeg copy of it
     plays at full rate; features.md "HAP playback")
-  - order: 1 play HAP + HAP Alpha (built 2026-12-26, features.md "HAP playback"), 2 HAP Q + HAP Q Alpha, 3 bake in HAP (no real-time pressure, proves the
+  - order: 1 play HAP + HAP Alpha (built 2026-12-26, features.md "HAP playback"), 2 HAP Q + HAP Q Alpha (built 2026-12-26), 3 bake in HAP (no real-time pressure, proves the
     encoder), 4 REC in HAP in real time + the mp4 / HAP setting, then much later DXV playing; HAP R (BC7, needs a
     newer GL extension) only if someone asks
   - disk: HAP 1080p60 reads 60-120 MB/s per clip (fine on an SSD; the manual says so)

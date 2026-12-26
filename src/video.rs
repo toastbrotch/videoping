@@ -28,9 +28,9 @@ pub struct Frame {
     pub hap: Vec<crate::hap::Texture>,
 }
 
-/// The HAP variants the appsink takes as they are (the codec tags in the .mov): HAP, HAP Alpha, and
-/// HAP Q, HAP Q Alpha, HAP R, alpha only, which are not played yet but get a clear error instead of
-/// playbin's "missing decoder".
+/// The HAP variants the appsink takes as they are (the codec tags in the .mov): HAP, HAP Alpha, HAP Q,
+/// HAP Q Alpha; HAP R and alpha only are not played but get a clear error instead of playbin's
+/// "missing decoder".
 const HAP_CAPS: &[&str] = &["Hap1", "Hap5", "HapY", "HapM", "Hap7", "HapA"];
 
 #[derive(Default)]
@@ -40,7 +40,7 @@ struct Shared {
     /// frame rate of the clip in millihertz (from the caps)
     fps_milli: AtomicU64,
     /// a HAP clip: its format (the resource meter's "decoder")
-    hap: Mutex<Option<crate::hap::TexFormat>>,
+    hap: Mutex<Option<&'static str>>,
     /// a frame that could not be unpacked (HAP), for the slot's error
     error: Mutex<Option<String>>,
 }
@@ -233,7 +233,7 @@ impl Player {
             // HAP has no decoder element: the GPU decodes it (light, like a hardware decoder)
             let hap = self.shared.hap.lock().ok().and_then(|g| *g);
             self.decoder = match hap {
-                Some(f) => Some((format!("{} (GPU)", f.name()), true)),
+                Some(f) => Some((format!("{f} (GPU)"), true)),
                 None => self.find_decoder(),
             };
         }
@@ -380,8 +380,8 @@ fn store_hap(sh: &Shared, s: &gst::StructureRef, buffer: &gst::BufferRef) {
     let Ok(map) = buffer.map_readable() else { return };
     use crate::hap::TexFormat;
     let tex = match crate::hap::decode(&map, w, h) {
-        Ok(t) if !matches!(t[0].format, TexFormat::Dxt1 | TexFormat::Dxt5) => {
-            Err(format!("{} is not supported yet (HAP and HAP Alpha are)", if t.len() > 1 { "HAP Q Alpha" } else { t[0].format.name() }))
+        Ok(t) if !matches!(t[0].format, TexFormat::Dxt1 | TexFormat::Dxt5 | TexFormat::YCoCgDxt5) => {
+            Err(format!("{} is not supported (HAP, HAP Alpha, HAP Q and HAP Q Alpha are)", t[0].format.name()))
         }
         r => r,
     };
@@ -395,7 +395,7 @@ fn store_hap(sh: &Shared, s: &gst::StructureRef, buffer: &gst::BufferRef) {
         }
     };
     if let Ok(mut g) = sh.hap.lock() {
-        *g = Some(tex[0].format);
+        *g = Some(if tex.len() > 1 { "HAP Q Alpha" } else { tex[0].format.name() });
     }
     if let Ok(mut g) = sh.frame.lock() {
         *g = Some(Frame { w, h, stride: 0, data: vec![], hap: tex });

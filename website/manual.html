@@ -1131,10 +1131,12 @@ dropped frames.</p>
   of them run at once. Measured on a laptop: with three 1080p60 HAP clips on the three layers, all of videoping
   takes under half of one CPU core; with the same clips as H.264 almost two cores.</p>
 <ul>
-  <li>Plays: <b>HAP</b> and <b>HAP Alpha</b>, in .mov. Not yet: HAP Q, HAP Q Alpha and HAP R (the slot says so).</li>
-  <li><b>HAP Alpha keeps its transparency</b>: on a layer with mix type A the layers below show through.</li>
+  <li>Plays: <b>HAP</b>, <b>HAP Alpha</b>, <b>HAP Q</b> (better colors, twice the size) and <b>HAP Q Alpha</b>,
+    in .mov. Not: HAP R (the slot says so).</li>
+  <li><b>HAP Alpha and HAP Q Alpha keep their transparency</b>: on a layer with mix type A the layers below show
+    through.</li>
   <li>Make HAP files with ffmpeg: <code>ffmpeg -i clip.mp4 -c:v hap clip.mov</code>, with transparency
-    <code>-c:v hap -format hap_alpha</code>. Width and height have to be multiples of 4 (1920×1080 is fine).
+    <code>-c:v hap -format hap_alpha</code>, HAP Q <code>-format hap_q</code> (ffmpeg writes no HAP Q Alpha). Width and height have to be multiples of 4 (1920×1080 is fine).
     Resolume's Alley and most VJ tools write HAP too.</li>
   <li>The files are big, often around ten times H.264: a 1080p60 clip reads tens of MB per second, so keep
     them on an SSD.</li>

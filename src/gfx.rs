@@ -87,6 +87,21 @@ pub struct UploadTex {
     pub h: i32,
     /// the texture's internal format: RGBA8, or a compressed one (HAP)
     fmt: u32,
+    /// what the texture holds: RGBA, or HAP Q's scaled YCoCg (the blit converts it)
+    pub color: ColorKind,
+    /// HAP Q Alpha: the alpha plane (BC4), made with the first such frame
+    pub alpha: Option<glow::Texture>,
+    alpha_size: (i32, i32),
+}
+
+/// What an uploaded texture holds, for the blit into the source.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ColorKind {
+    Rgba = 0,
+    /// HAP Q: scaled YCoCg in DXT5 (alpha 1)
+    YCoCg = 1,
+    /// HAP Q Alpha: scaled YCoCg plus the alpha plane in a second texture
+    YCoCgAlpha = 2,
 }
 
 /// Whether `len` bytes hold an RGBA frame of w x h with `stride` bytes per row (the last row needs
@@ -108,7 +123,7 @@ impl UploadTex {
             gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAG_FILTER, glow::LINEAR as i32);
             gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE as i32);
             gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE as i32);
-            UploadTex { tex, w: 0, h: 0, fmt: glow::RGBA8 }
+            UploadTex { tex, w: 0, h: 0, fmt: glow::RGBA8, color: ColorKind::Rgba, alpha: None, alpha_size: (0, 0) }
         }
     }
 
@@ -128,6 +143,7 @@ impl UploadTex {
             gl.bind_texture(glow::TEXTURE_2D, Some(self.tex));
             gl.pixel_store_i32(glow::UNPACK_ROW_LENGTH, stride / 4);
             gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 4);
+            self.color = ColorKind::Rgba;
             if w != self.w || h != self.h || self.fmt != glow::RGBA8 {
                 self.fmt = glow::RGBA8;
                 gl.tex_image_2d(
@@ -161,39 +177,73 @@ impl UploadTex {
         true
     }
 
-    /// Upload a HAP texture as it is (DXT1 / DXT5 blocks): the GPU decodes it when sampling. Returns
-    /// whether it was uploaded (a format this path does not take, or too few bytes: skipped).
-    pub fn upload_compressed(&mut self, gl: &Gl, w: i32, h: i32, t: &crate::hap::Texture) -> bool {
+    /// Upload a HAP frame as it is (DXT1 / DXT5 blocks, HAP Q Alpha's BC4 alpha plane into a second
+    /// texture): the GPU decodes the blocks when sampling. Returns whether it was uploaded (a format
+    /// this path does not take, or too few bytes: skipped).
+    pub fn upload_compressed(&mut self, gl: &Gl, w: i32, h: i32, planes: &[crate::hap::Texture]) -> bool {
         use crate::hap::TexFormat;
-        let fmt = match t.format {
-            TexFormat::Dxt1 => glow::COMPRESSED_RGB_S3TC_DXT1_EXT,
-            TexFormat::Dxt5 => glow::COMPRESSED_RGBA_S3TC_DXT5_EXT,
+        let Some(c) = planes.iter().find(|t| t.format != TexFormat::Alpha) else { return false };
+        let a = planes.iter().find(|t| t.format == TexFormat::Alpha);
+        let (fmt, color) = match (c.format, a.is_some()) {
+            (TexFormat::Dxt1, false) => (glow::COMPRESSED_RGB_S3TC_DXT1_EXT, ColorKind::Rgba),
+            (TexFormat::Dxt5, false) => (glow::COMPRESSED_RGBA_S3TC_DXT5_EXT, ColorKind::Rgba),
+            (TexFormat::YCoCgDxt5, false) => (glow::COMPRESSED_RGBA_S3TC_DXT5_EXT, ColorKind::YCoCg),
+            (TexFormat::YCoCgDxt5, true) => (glow::COMPRESSED_RGBA_S3TC_DXT5_EXT, ColorKind::YCoCgAlpha),
             _ => return false,
         };
-        let size = t.format.size(w, h);
-        if w <= 0 || h <= 0 || t.data.len() < size {
+        if w <= 0 || h <= 0 || c.data.len() < c.format.size(w, h) || a.is_some_and(|a| a.data.len() < a.format.size(w, h)) {
             return false;
         }
-        let data = &t.data[..size];
-        // SAFETY: `data` is exactly the block data of a w x h texture in `fmt`; the texture is ours.
-        unsafe {
-            gl.bind_texture(glow::TEXTURE_2D, Some(self.tex));
-            gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 1);
-            if w != self.w || h != self.h || self.fmt != fmt {
-                gl.compressed_tex_image_2d(glow::TEXTURE_2D, 0, fmt as i32, w, h, 0, size as i32, data);
-                self.w = w;
-                self.h = h;
-                self.fmt = fmt;
-            } else {
-                gl.compressed_tex_sub_image_2d(glow::TEXTURE_2D, 0, 0, 0, w, h, fmt, glow::CompressedPixelUnpackData::Slice(data));
-            }
-            gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 4);
+        let tex = self.tex;
+        let same = w == self.w && h == self.h && self.fmt == fmt;
+        compressed(gl, tex, w, h, fmt, &c.data[..c.format.size(w, h)], same);
+        if let Some(a) = a {
+            let at = *self.alpha.get_or_insert_with(|| new_tex(gl));
+            let same = self.alpha_size == (w, h);
+            compressed(gl, at, w, h, glow::COMPRESSED_RED_RGTC1, &a.data[..a.format.size(w, h)], same);
+            self.alpha_size = (w, h);
         }
+        self.w = w;
+        self.h = h;
+        self.fmt = fmt;
+        self.color = color;
         true
     }
 
     pub fn delete(&self, gl: &Gl) {
-        unsafe { gl.delete_texture(self.tex) }
+        unsafe {
+            gl.delete_texture(self.tex);
+            if let Some(a) = self.alpha {
+                gl.delete_texture(a);
+            }
+        }
+    }
+}
+
+fn new_tex(gl: &Gl) -> glow::Texture {
+    unsafe {
+        let tex = gl.create_texture().expect("texture");
+        gl.bind_texture(glow::TEXTURE_2D, Some(tex));
+        gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MIN_FILTER, glow::LINEAR as i32);
+        gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAG_FILTER, glow::LINEAR as i32);
+        gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE as i32);
+        gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE as i32);
+        tex
+    }
+}
+
+/// Compressed blocks into a texture: allocated anew unless it already has this size and format.
+fn compressed(gl: &Gl, tex: glow::Texture, w: i32, h: i32, fmt: u32, data: &[u8], same: bool) {
+    // SAFETY: the callers pass exactly the block data of a w x h texture in `fmt`; the texture is ours.
+    unsafe {
+        gl.bind_texture(glow::TEXTURE_2D, Some(tex));
+        gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 1);
+        if same {
+            gl.compressed_tex_sub_image_2d(glow::TEXTURE_2D, 0, 0, 0, w, h, fmt, glow::CompressedPixelUnpackData::Slice(data));
+        } else {
+            gl.compressed_tex_image_2d(glow::TEXTURE_2D, 0, fmt as i32, w, h, 0, data.len() as i32, data);
+        }
+        gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 4);
     }
 }
 
@@ -349,11 +399,22 @@ uniform vec4 crop;  // the part of the source shown, in its own space (y down): 
 // as they are (a clip's own transparency: HAP Alpha)
 uniform int mode;
 uniform float cell; // checkerboard cell in pixels
+// what src holds: 0 = RGBA, 1 = HAP Q's scaled YCoCg (CoCg scale Y), 2 = that plus the alpha plane
+uniform int color;
+uniform sampler2D alphaTex;
 void main() {
     vec2 p = (uv - 0.5) * scale + 0.5;
     if (flip == 1) p.y = 1.0 - p.y;
     if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
-    vec4 t = texture(src, mix(crop.xy, crop.zw, p));
+    vec2 tc = mix(crop.xy, crop.zw, p);
+    vec4 t = texture(src, tc);
+    if (color > 0) {
+        // Vidvox's ScaledCoCgYToRGBA: Co, Cg around 128/255, divided by the block's scale
+        vec4 c = t - vec4(0.50196078431373, 0.50196078431373, 0.0, 0.0);
+        float s = c.z * (255.0 / 8.0) + 1.0;
+        float co = c.x / s, cg = c.y / s, y = c.w;
+        t = vec4(clamp(vec3(y + co - cg, y + cg, y - co - cg), 0.0, 1.0), color == 2 ? texture(alphaTex, tc).r : 1.0);
+    }
     if (mode == 0) { o = vec4(t.rgb, 1.0); return; }
     if (mode == 3) { o = t; return; }
     vec3 under = vec3(0.0);
@@ -757,6 +818,11 @@ impl Builtins {
     /// picture, as it is seen); `fill` = cover dst (cropping what sticks out) instead of fitting in
     #[allow(clippy::too_many_arguments)]
     pub fn blit_full(&mut self, gl: &Gl, src: glow::Texture, src_w: i32, src_h: i32, dst: &Target, flip: bool, alpha: Alpha, crop: [f32; 4], fill: bool) {
+        self.blit_color(gl, src, src_w, src_h, dst, flip, alpha, crop, fill, ColorKind::Rgba, None);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn blit_color(&mut self, gl: &Gl, src: glow::Texture, src_w: i32, src_h: i32, dst: &Target, flip: bool, alpha: Alpha, crop: [f32; 4], fill: bool, color: ColorKind, alpha_tex: Option<glow::Texture>) {
         dst.bind(gl);
         let r = crop_rect(crop);
         let src_aspect = (src_w.max(1) as f32 * (r[2] - r[0])) / (src_h.max(1) as f32 * (r[3] - r[1]));
@@ -775,7 +841,15 @@ impl Builtins {
         self.blit.f4(gl, "crop", r);
         self.blit.i1(gl, "mode", alpha as i32);
         self.blit.f1(gl, "cell", (dst.h as f32 / 24.0).max(6.0).round());
+        self.blit.i1(gl, "color", color as i32);
+        // unit 1 always gets a texture (a sampler without one is undefined): the alpha plane or src again
+        self.blit.tex(gl, "alphaTex", 1, alpha_tex.or(Some(src)));
         self.quad.draw(gl);
+    }
+
+    /// blit of an uploaded clip frame: converts HAP Q's YCoCg (and adds its alpha plane) on the way
+    pub fn blit_upload(&mut self, gl: &Gl, up: &UploadTex, dst: &Target, flip: bool, alpha: Alpha) {
+        self.blit_color(gl, up.tex, up.w, up.h, dst, flip, alpha, [0.0; 4], false, up.color, up.alpha);
     }
 
     pub fn mix(&mut self, gl: &Gl, bottom: glow::Texture, top: glow::Texture, mix: &crate::state::Mix, dst: &Target) {

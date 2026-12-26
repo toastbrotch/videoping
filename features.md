@@ -355,6 +355,13 @@ the prepare area uses two columns (see "layout of the tab live"):
 - **clips keep their alpha** (blit mode `Alpha::Keep` for the clip source, before: alpha dropped): a HAP Alpha
   clip is transparent on its layer; opaque clips come with alpha 255 (videoconvert), so nothing changes for them
 - the resource meter's decoder: "HAP (GPU)" / "HAP Alpha (GPU)", counted as hardware (light)
+- step 2, built 2026-12-26: **HAP Q and HAP Q Alpha**. The scaled YCoCg goes up as DXT5, HAP Q Alpha's alpha
+  plane as BC4 (GL_COMPRESSED_RED_RGTC1, core GL 3.0) into a second texture of the UploadTex; the blit into the
+  source converts (BLIT_FS `color` 1 / 2, Vidvox's ScaledCoCgYToRGBA, alpha from the plane), no extra pass.
+  Measured: HAP Q vs the source picture ~1.5 of 255, vs ffmpeg's own decode 1.4; three 1080p60 HAP Q layers:
+  videoping 63 % of one core. ffmpeg writes no HAP Q Alpha and refused the test file built for it
+  (scratch script: HAP Q frames + a BC4 alpha gradient in a 0x0D multiple-texture section, a minimal .mov); in
+  videoping its alpha arrives as built (0 left .. 255 right, per 4-pixel block). Left: HAP R (BC7), alpha only
 - found with a real Resolume HAP clip (the maker's 6028-…-Reso3CircHAP.mov: chunked frames, a pcm sound track and
   a timecode track): it decodes right (a frame matches ffmpeg's decode within 0.2 of 255), but its transport stood
   still. Not HAP: **every clip with a sound track** had it (an H.264 copy too). The audio went to a fakesink
