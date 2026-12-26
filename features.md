@@ -361,7 +361,14 @@ the prepare area uses two columns (see "layout of the tab live"):
   Measured: HAP Q vs the source picture ~1.5 of 255, vs ffmpeg's own decode 1.4; three 1080p60 HAP Q layers:
   videoping 63 % of one core. ffmpeg writes no HAP Q Alpha and refused the test file built for it
   (scratch script: HAP Q frames + a BC4 alpha gradient in a 0x0D multiple-texture section, a minimal .mov); in
-  videoping its alpha arrives as built (0 left .. 255 right, per 4-pixel block). Left: HAP R (BC7), alpha only
+  videoping its alpha arrives as built (0 left .. 255 right, per 4-pixel block). Left: HAP R (BC7)
+- checked against ffmpeg's own HAP test files (fate-suite.ffmpeg.org/hap/: HAP, HAP Alpha, HAP Q with 1 and 12
+  chunks, HAP Q Alpha without snappy / 1 chunk / 16 chunks, alpha only; 640x480, 127x71, 128x72, so also sizes
+  that are no multiple of 4): each within 0.02-0.65 of 255 of ffmpeg's decode (over black, scaled the same way).
+  ffmpeg's HAP Q Alpha frames have the same layout as the scratch test file (a 0x0D section: YCoCg, then BC4),
+  so ffmpeg's refusal of that one was its own quirk
+- alpha-only HAP (HapA, a matte in BC4) plays too (the same day): uploaded as RGTC1 into the color texture,
+  shown as grey (BLIT_FS `color` 3), white = opaque, for a layer with luma key
 - found with a real Resolume HAP clip (the maker's 6028-…-Reso3CircHAP.mov: chunked frames, a pcm sound track and
   a timecode track): it decodes right (a frame matches ffmpeg's decode within 0.2 of 255), but its transport stood
   still. Not HAP: **every clip with a sound track** had it (an H.264 copy too). The audio went to a fakesink

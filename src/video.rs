@@ -29,8 +29,8 @@ pub struct Frame {
 }
 
 /// The HAP variants the appsink takes as they are (the codec tags in the .mov): HAP, HAP Alpha, HAP Q,
-/// HAP Q Alpha; HAP R and alpha only are not played but get a clear error instead of playbin's
-/// "missing decoder".
+/// HAP Q Alpha, alpha only (a grey matte); HAP R is not played but gets a clear error instead of
+/// playbin's "missing decoder".
 const HAP_CAPS: &[&str] = &["Hap1", "Hap5", "HapY", "HapM", "Hap7", "HapA"];
 
 #[derive(Default)]
@@ -380,9 +380,7 @@ fn store_hap(sh: &Shared, s: &gst::StructureRef, buffer: &gst::BufferRef) {
     let Ok(map) = buffer.map_readable() else { return };
     use crate::hap::TexFormat;
     let tex = match crate::hap::decode(&map, w, h) {
-        Ok(t) if !matches!(t[0].format, TexFormat::Dxt1 | TexFormat::Dxt5 | TexFormat::YCoCgDxt5) => {
-            Err(format!("{} is not supported (HAP, HAP Alpha, HAP Q and HAP Q Alpha are)", t[0].format.name()))
-        }
+        Ok(t) if t[0].format == TexFormat::Bc7 => Err("HAP R is not supported (HAP, HAP Alpha, HAP Q, HAP Q Alpha and alpha only are)".into()),
         r => r,
     };
     let tex = match tex {

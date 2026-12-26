@@ -140,6 +140,7 @@ cargo run --example transport_test -- clip.mp4   # forward / backward / bounce /
 HAP test files (ffmpeg 6.1 encodes HAP, sizes multiples of 4): `ffmpeg -f lavfi -i testsrc2=size=1280x720:rate=30:duration=4
 -c:v hap -format hap|hap_alpha|hap_q [-chunks 8] out.mov` (ffmpeg writes no HAP Q Alpha); the transport test above runs
 on them too. Load one via MCP (`load_file`, then `frame` of its slot, over black) to compare with the source picture.
+Every variant (HAP Q Alpha, alpha only, chunked, odd sizes) as small files: ffmpeg's test suite, https://fate-suite.ffmpeg.org/hap/.
 
 ```sh
 cargo run --example ndi_test -- /path/to/ndi/lib  # sends 2 s of test frames as "videoping-test"

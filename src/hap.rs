@@ -49,7 +49,7 @@ impl TexFormat {
             TexFormat::Dxt1 => "HAP",
             TexFormat::Dxt5 => "HAP Alpha",
             TexFormat::YCoCgDxt5 => "HAP Q",
-            TexFormat::Alpha => "HAP alpha plane",
+            TexFormat::Alpha => "HAP Alpha Only",
             TexFormat::Bc7 => "HAP R",
         }
     }

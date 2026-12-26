@@ -102,6 +102,8 @@ pub enum ColorKind {
     YCoCg = 1,
     /// HAP Q Alpha: scaled YCoCg plus the alpha plane in a second texture
     YCoCgAlpha = 2,
+    /// alpha-only HAP (a matte, BC4): shown as grey, white = opaque (for luma key)
+    Gray = 3,
 }
 
 /// Whether `len` bytes hold an RGBA frame of w x h with `stride` bytes per row (the last row needs
@@ -182,9 +184,11 @@ impl UploadTex {
     /// this path does not take, or too few bytes: skipped).
     pub fn upload_compressed(&mut self, gl: &Gl, w: i32, h: i32, planes: &[crate::hap::Texture]) -> bool {
         use crate::hap::TexFormat;
-        let Some(c) = planes.iter().find(|t| t.format != TexFormat::Alpha) else { return false };
-        let a = planes.iter().find(|t| t.format == TexFormat::Alpha);
+        let alpha_only = planes.len() == 1 && planes[0].format == TexFormat::Alpha;
+        let Some(c) = planes.iter().find(|t| alpha_only || t.format != TexFormat::Alpha) else { return false };
+        let a = planes.iter().find(|t| !alpha_only && t.format == TexFormat::Alpha);
         let (fmt, color) = match (c.format, a.is_some()) {
+            (TexFormat::Alpha, false) => (glow::COMPRESSED_RED_RGTC1, ColorKind::Gray),
             (TexFormat::Dxt1, false) => (glow::COMPRESSED_RGB_S3TC_DXT1_EXT, ColorKind::Rgba),
             (TexFormat::Dxt5, false) => (glow::COMPRESSED_RGBA_S3TC_DXT5_EXT, ColorKind::Rgba),
             (TexFormat::YCoCgDxt5, false) => (glow::COMPRESSED_RGBA_S3TC_DXT5_EXT, ColorKind::YCoCg),
@@ -399,7 +403,8 @@ uniform vec4 crop;  // the part of the source shown, in its own space (y down): 
 // as they are (a clip's own transparency: HAP Alpha)
 uniform int mode;
 uniform float cell; // checkerboard cell in pixels
-// what src holds: 0 = RGBA, 1 = HAP Q's scaled YCoCg (CoCg scale Y), 2 = that plus the alpha plane
+// what src holds: 0 = RGBA, 1 = HAP Q's scaled YCoCg (CoCg scale Y), 2 = that plus the alpha plane,
+// 3 = a matte in red (alpha-only HAP): grey
 uniform int color;
 uniform sampler2D alphaTex;
 void main() {
@@ -408,7 +413,8 @@ void main() {
     if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
     vec2 tc = mix(crop.xy, crop.zw, p);
     vec4 t = texture(src, tc);
-    if (color > 0) {
+    if (color == 3) t = vec4(t.rrr, 1.0);
+    if (color == 1 || color == 2) {
         // Vidvox's ScaledCoCgYToRGBA: Co, Cg around 128/255, divided by the block's scale
         vec4 c = t - vec4(0.50196078431373, 0.50196078431373, 0.0, 0.0);
         float s = c.z * (255.0 / 8.0) + 1.0;
