@@ -681,18 +681,25 @@ impl Renderer {
                     }
                     p.update(transport, fc.bpm, fc.jump(transport.speed.jump_beats(fc.bpm)), fc.rng);
                     if let Some(e) = p.error.take() {
+                        if g.player_error.as_deref() != Some(e.as_str()) {
+                            eprintln!("video: {}: {e}", path.display());
+                        }
                         g.player_error = Some(e);
                     }
                     self.clip_status.insert(id, ClipStatus { position: p.position, duration: p.duration });
                     let up = &mut g.upload;
-                    let got = p.take_frame(|f| up.upload(gl, f.w, f.h, f.stride, &f.data));
+                    let got = p.take_frame(|f| match f.hap.first() {
+                        Some(tex) => up.upload_compressed(gl, f.w, f.h, tex),
+                        None => up.upload(gl, f.w, f.h, f.stride, &f.data),
+                    });
                     if got.is_some() {
                         g.has_frame = true;
                     }
                     if g.upload.w > 0 {
                         let (tex, uw, uh) = (g.upload.tex, g.upload.w, g.upload.h);
                         let src = std::mem::replace(&mut g.src, ph(&self.black));
-                        self.b.blit(gl, tex, uw, uh, &src, true);
+                        // clips keep their alpha (HAP Alpha); opaque ones come with 255
+                        self.b.blit_mode(gl, tex, uw, uh, &src, true, Alpha::Keep);
                         self.insts.get_mut(&id).unwrap().src = src;
                     }
                 }

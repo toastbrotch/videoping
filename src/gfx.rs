@@ -85,6 +85,8 @@ pub struct UploadTex {
     pub tex: glow::Texture,
     pub w: i32,
     pub h: i32,
+    /// the texture's internal format: RGBA8, or a compressed one (HAP)
+    fmt: u32,
 }
 
 /// Whether `len` bytes hold an RGBA frame of w x h with `stride` bytes per row (the last row needs
@@ -106,7 +108,7 @@ impl UploadTex {
             gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAG_FILTER, glow::LINEAR as i32);
             gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE as i32);
             gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE as i32);
-            UploadTex { tex, w: 0, h: 0 }
+            UploadTex { tex, w: 0, h: 0, fmt: glow::RGBA8 }
         }
     }
 
@@ -126,7 +128,8 @@ impl UploadTex {
             gl.bind_texture(glow::TEXTURE_2D, Some(self.tex));
             gl.pixel_store_i32(glow::UNPACK_ROW_LENGTH, stride / 4);
             gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 4);
-            if w != self.w || h != self.h {
+            if w != self.w || h != self.h || self.fmt != glow::RGBA8 {
+                self.fmt = glow::RGBA8;
                 gl.tex_image_2d(
                     glow::TEXTURE_2D,
                     0,
@@ -154,6 +157,37 @@ impl UploadTex {
                 );
             }
             gl.pixel_store_i32(glow::UNPACK_ROW_LENGTH, 0);
+        }
+        true
+    }
+
+    /// Upload a HAP texture as it is (DXT1 / DXT5 blocks): the GPU decodes it when sampling. Returns
+    /// whether it was uploaded (a format this path does not take, or too few bytes: skipped).
+    pub fn upload_compressed(&mut self, gl: &Gl, w: i32, h: i32, t: &crate::hap::Texture) -> bool {
+        use crate::hap::TexFormat;
+        let fmt = match t.format {
+            TexFormat::Dxt1 => glow::COMPRESSED_RGB_S3TC_DXT1_EXT,
+            TexFormat::Dxt5 => glow::COMPRESSED_RGBA_S3TC_DXT5_EXT,
+            _ => return false,
+        };
+        let size = t.format.size(w, h);
+        if w <= 0 || h <= 0 || t.data.len() < size {
+            return false;
+        }
+        let data = &t.data[..size];
+        // SAFETY: `data` is exactly the block data of a w x h texture in `fmt`; the texture is ours.
+        unsafe {
+            gl.bind_texture(glow::TEXTURE_2D, Some(self.tex));
+            gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 1);
+            if w != self.w || h != self.h || self.fmt != fmt {
+                gl.compressed_tex_image_2d(glow::TEXTURE_2D, 0, fmt as i32, w, h, 0, size as i32, data);
+                self.w = w;
+                self.h = h;
+                self.fmt = fmt;
+            } else {
+                gl.compressed_tex_sub_image_2d(glow::TEXTURE_2D, 0, 0, 0, w, h, fmt, glow::CompressedPixelUnpackData::Slice(data));
+            }
+            gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 4);
         }
         true
     }
@@ -311,7 +345,8 @@ uniform int flip;
 uniform vec2 scale; // fit: >1 = letterbox (<1 = fill: cropped)
 uniform vec4 crop;  // the part of the source shown, in its own space (y down): x0, y0, x1, y1
 // 0 = the colors as they are (alpha dropped), 1 = with alpha over black (what the picture adds to
-// the output), 2 = with alpha over a dark checkerboard (transparency visible)
+// the output), 2 = with alpha over a dark checkerboard (transparency visible), 3 = colors and alpha
+// as they are (a clip's own transparency: HAP Alpha)
 uniform int mode;
 uniform float cell; // checkerboard cell in pixels
 void main() {
@@ -320,6 +355,7 @@ void main() {
     if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
     vec4 t = texture(src, mix(crop.xy, crop.zw, p));
     if (mode == 0) { o = vec4(t.rgb, 1.0); return; }
+    if (mode == 3) { o = t; return; }
     vec3 under = vec3(0.0);
     if (mode == 2) {
         vec2 c = floor(gl_FragCoord.xy / cell);
@@ -624,6 +660,8 @@ pub enum Alpha {
     OverBlack = 1,
     /// over a dark checkerboard: transparency visible (the big previews)
     Checker = 2,
+    /// colors and alpha as they are: clips (HAP Alpha brings its transparency; opaque clips have 255)
+    Keep = 3,
 }
 
 pub struct Builtins {

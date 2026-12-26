@@ -1,4 +1,5 @@
-//! mp4 playback with GStreamer (playbin -> appsink RGBA).
+//! Clip playback with GStreamer (playbin -> appsink RGBA). HAP clips (.mov) skip the decoder: the
+//! appsink also takes their frames as they are, hap.rs unpacks them and the GPU decodes the blocks.
 //!
 //! The transport (forward/backward/jumpcut/pause, loop/once/bounce, free/bpm speed,
 //! limiters) is driven from the main thread with rate seeks.
@@ -21,8 +22,16 @@ pub struct Frame {
     pub w: i32,
     pub h: i32,
     pub stride: i32,
+    /// RGBA rows (empty for a HAP frame)
     pub data: Vec<u8>,
+    /// a HAP frame: its textures, still compressed (empty for RGBA)
+    pub hap: Vec<crate::hap::Texture>,
 }
+
+/// The HAP variants the appsink takes as they are (the codec tags in the .mov): HAP, HAP Alpha, and
+/// HAP Q, HAP Q Alpha, HAP R, alpha only, which are not played yet but get a clear error instead of
+/// playbin's "missing decoder".
+const HAP_CAPS: &[&str] = &["Hap1", "Hap5", "HapY", "HapM", "Hap7", "HapA"];
 
 #[derive(Default)]
 struct Shared {
@@ -30,6 +39,10 @@ struct Shared {
     seq: AtomicU64,
     /// frame rate of the clip in millihertz (from the caps)
     fps_milli: AtomicU64,
+    /// a HAP clip: its format (the resource meter's "decoder")
+    hap: Mutex<Option<crate::hap::TexFormat>>,
+    /// a frame that could not be unpacked (HAP), for the slot's error
+    error: Mutex<Option<String>>,
 }
 
 pub struct Player {
@@ -58,7 +71,14 @@ impl Player {
     pub fn new(path: &Path) -> Result<Player, String> {
         let abs = std::fs::canonicalize(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let uri = gst::glib::filename_to_uri(&abs, None).map_err(|e| e.to_string())?;
-        let caps = gst_video::VideoCapsBuilder::new().format(gst_video::VideoFormat::Rgba).build();
+        let mut caps = gst_video::VideoCapsBuilder::new().format(gst_video::VideoFormat::Rgba).build();
+        {
+            // playbin stops autoplugging where the sink takes the caps: HAP goes from qtdemux straight here
+            let c = caps.make_mut();
+            for tag in HAP_CAPS {
+                c.append_structure(gst::Structure::new_empty(format!("video/x-gst-fourcc-{tag}")));
+            }
+        }
         let sink = gst_app::AppSink::builder().caps(&caps).max_buffers(1).drop(true).sync(true).build();
         let shared = Arc::new(Shared::default());
         let sh = shared.clone();
@@ -79,11 +99,13 @@ impl Player {
                 })
                 .build(),
         );
-        let audio = gst::ElementFactory::make("fakesink").build().map_err(|e| e.to_string())?;
+        // no sound and no subtitles (videoping plays no sound): an audio track went to a fakesink that does
+        // not wait for the clock, ran to its end at once and took the position (and EOS) with it, so every
+        // clip with sound had a broken transport; without the flag it is not even decoded
         let pipeline = gst::ElementFactory::make("playbin")
             .property("uri", uri.as_str())
             .property("video-sink", &sink)
-            .property("audio-sink", &audio)
+            .property_from_str("flags", "video+deinterlace+soft-colorbalance")
             .build()
             .map_err(|e| format!("playbin: {e}"))?;
         pipeline.set_state(gst::State::Paused).map_err(|e| format!("{e:?}"))?;
@@ -160,6 +182,9 @@ impl Player {
                 _ => {}
             }
         }
+        if let Some(e) = self.shared.error.lock().ok().and_then(|mut g| g.take()) {
+            self.error = Some(e);
+        }
     }
 
     fn seek(&mut self, pos: f64, rate: f64) {
@@ -205,7 +230,12 @@ impl Player {
             }
         }
         if self.decoder.is_none() {
-            self.decoder = self.find_decoder();
+            // HAP has no decoder element: the GPU decodes it (light, like a hardware decoder)
+            let hap = self.shared.hap.lock().ok().and_then(|g| *g);
+            self.decoder = match hap {
+                Some(f) => Some((format!("{} (GPU)", f.name()), true)),
+                None => self.find_decoder(),
+            };
         }
         // delivered frames per second (resource meter)
         let secs = self.rate_window.0.elapsed().as_secs_f64();
@@ -307,6 +337,10 @@ impl Drop for Player {
 fn store_sample(sh: &Shared, sample: &gst::Sample) {
     let Some(buffer) = sample.buffer() else { return };
     let Some(caps) = sample.caps() else { return };
+    if let Some(s) = caps.structure(0).filter(|s| s.name().starts_with("video/x-gst-fourcc-Hap")) {
+        store_hap(sh, s, buffer);
+        return;
+    }
     let Ok(info) = gst_video::VideoInfo::from_caps(caps) else { return };
     let Ok(map) = buffer.map_readable() else { return };
     let w = info.width() as i32;
@@ -324,12 +358,47 @@ fn store_sample(sh: &Shared, sample: &gst::Sample) {
         match g.as_mut() {
             Some(f) if f.data.len() == need => {
                 f.data.copy_from_slice(&map[..need]);
+                f.hap.clear();
                 f.w = w;
                 f.h = h;
                 f.stride = stride;
             }
-            _ => *g = Some(Frame { w, h, stride, data: map[..need].to_vec() }),
+            _ => *g = Some(Frame { w, h, stride, data: map[..need].to_vec(), hap: vec![] }),
         }
+    }
+    sh.seq.fetch_add(1, Ordering::Release);
+}
+
+/// A HAP frame: unpacked here (on GStreamer's thread), uploaded compressed on the render thread.
+fn store_hap(sh: &Shared, s: &gst::StructureRef, buffer: &gst::BufferRef) {
+    let (Ok(w), Ok(h)) = (s.get::<i32>("width"), s.get::<i32>("height")) else { return };
+    if let Ok(fps) = s.get::<gst::Fraction>("framerate") {
+        if fps.denom() > 0 && fps.numer() > 0 {
+            sh.fps_milli.store((fps.numer() as u64 * 1000) / fps.denom() as u64, Ordering::Relaxed);
+        }
+    }
+    let Ok(map) = buffer.map_readable() else { return };
+    use crate::hap::TexFormat;
+    let tex = match crate::hap::decode(&map, w, h) {
+        Ok(t) if !matches!(t[0].format, TexFormat::Dxt1 | TexFormat::Dxt5) => {
+            Err(format!("{} is not supported yet (HAP and HAP Alpha are)", if t.len() > 1 { "HAP Q Alpha" } else { t[0].format.name() }))
+        }
+        r => r,
+    };
+    let tex = match tex {
+        Ok(t) => t,
+        Err(e) => {
+            if let Ok(mut g) = sh.error.lock() {
+                g.get_or_insert(e);
+            }
+            return;
+        }
+    };
+    if let Ok(mut g) = sh.hap.lock() {
+        *g = Some(tex[0].format);
+    }
+    if let Ok(mut g) = sh.frame.lock() {
+        *g = Some(Frame { w, h, stride: 0, data: vec![], hap: tex });
     }
     sh.seq.fetch_add(1, Ordering::Release);
 }

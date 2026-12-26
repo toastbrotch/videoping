@@ -337,6 +337,37 @@ the prepare area uses two columns (see "layout of the tab live"):
 - one bake at a time; output REC and a bake at the same time are two encoder sessions
 - self-test VIDEOPING_SELFTEST_BAKE=<generator.fs>
 
+## HAP playback — decided + built 2026-12-26 (step 1 of ideas.md "GPU codecs")
+- HAP and HAP Alpha clips (.mov) play: the frames go to the GPU still compressed (DXT1 / DXT5) and the GPU
+  decodes them when sampling; HAP Q, HAP Q Alpha, HAP R and alpha-only files get the slot error "… is not
+  supported yet" (steps 2 and later)
+- no decoder element: playbin stops autoplugging where the sink takes the caps, so the appsink takes RGBA *or*
+  `video/x-gst-fourcc-Hap1|Hap5|HapY|HapM|Hap7|HapA` and qtdemux's packets arrive as they are. The whole
+  transport (rate seeks, backward, bounce, jumpcut, bpm speed, limiters) stays the same code; examples/
+  transport_test passes on HAP files. Every HAP frame is a key frame: backward and scrubbing are cheap
+- hap.rs unpacks a frame on GStreamer's streaming thread: section headers (4 or 8 bytes), no compressor /
+  snappy (crate `snap`, the only new dependency) / chunked frames (decode instructions; several chunks on
+  several threads), multiple-texture frames (HAP Q Alpha, parsed already). Damaged frames are errors, never a
+  huge allocation (a snappy length is checked against the texture size)
+- upload: `UploadTex::upload_compressed`, glCompressedTex(Sub)Image2D with S3TC (Mesa and NVIDIA have it); the
+  texture remembers its format, an RGBA clip after a HAP one reallocates it. Then the usual blit into the
+  source target, so effects, mixer, thumbnails, bake see a normal texture
+- **clips keep their alpha** (blit mode `Alpha::Keep` for the clip source, before: alpha dropped): a HAP Alpha
+  clip is transparent on its layer; opaque clips come with alpha 255 (videoconvert), so nothing changes for them
+- the resource meter's decoder: "HAP (GPU)" / "HAP Alpha (GPU)", counted as hardware (light)
+- found with a real Resolume HAP clip (the maker's 6028-…-Reso3CircHAP.mov: chunked frames, a pcm sound track and
+  a timecode track): it decodes right (a frame matches ffmpeg's decode within 0.2 of 255), but its transport stood
+  still. Not HAP: **every clip with a sound track** had it (an H.264 copy too). The audio went to a fakesink
+  without sync, ran to its end at once and took the position and EOS with it. Now playbin's flags leave sound
+  and subtitles out (`video+deinterlace+soft-colorbalance`): not even decoded; transport_test passes on all of them
+- open: that Resolume file plays backward at ~14 of 30 fps (41 of 90 frames in the test); the same tracks copied
+  by ffmpeg (`-c copy`) play backward at full rate, so it is the file's layout (how its data is interleaved),
+  which makes qtdemux's reverse playback jump around
+- measured (Intel Iris Xe laptop, 1080p60 testsrc2, three layers): the whole of videoping 24-59 % of one core
+  with HAP, 189 % with the same clip as H.264; output 58 of 60 fps; 1280x720 HAP vs the source picture: mean
+  difference ~1 of 255 per channel (DXT); HAP Alpha over black matches the source's alpha (except at block
+  edges with sharp color changes)
+
 ## effect order: ↑ ↓ — decided + built 2026-12-21
 - the maker: the effects get arrow up and arrow down, as the layers in the mixer; in every effect row after
   the on / off checkbox (instance effects and output effects); one place per click, nothing at the ends;

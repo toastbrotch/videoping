@@ -8,8 +8,9 @@ Collected here so nothing discussed gets lost. When one is picked up, it moves i
 1. ~~a "config" tab for all the settings~~ (built 2026-12-20)
 2. ~~contrast: brighter text, an option for it~~ (built 2026-12-20)
 3. ~~record the prepare~~ (built 2026-12-21 as "bake")
-4. GPU codecs: HAP (and DXV)
-5. more mix layers
+4. GPU codecs: HAP (playing, REC and bake; DXV much later, see below); step 1 (HAP, HAP Alpha playing) built 2026-12-26
+5. a midi mapping made by the ai (added 2026-12-26; see "midi")
+6. more mix layers
 
 The others in no order.
 
@@ -232,7 +233,7 @@ The others in no order.
 - open: alpha (H.264 has none: a transparent generator comes out on black; a codec with alpha would be needed),
   where the button sits (prepare detail, next to L1 L2 L3), MIDI address (/sel/record?)
 
-## GPU codecs: HAP (and DXV)
+## GPU codecs: HAP (DXV much later)
 - checked 2026-12-17 (GStreamer 1.24, ffmpeg 6.1 on Pop!_OS 24.04): DXV and HAP do not play in videoping today;
   gst-libav has avdec_dxv / avdec_hap, but without caps (unknown/unknown) and qtdemux exposes HAP only as
   video/x-gst-fourcc-Hap1, so decodebin finds no decoder ("Missing decoder"); both live in .mov (ffmpeg refuses
@@ -257,6 +258,41 @@ The others in no order.
      is lost; a quick way to have them play at all
   3. our own path (above): the compressed blocks straight to the GPU; the most work, the only one that gives
      what VJs expect (many layers in high resolution, cheap scrubbing and backward); the real goal
+- the maker, 2026-12-26: **HAP first, DXV much lower**: DXV maybe only playing it (for existing Resolume
+  libraries), in the same GPU path with its own unpacking step; recording / baking DXV makes no sense, so bake
+  and REC write mp4 or HAP, never DXV
+- writing HAP (the maker, 2026-12-26): a choice of what bake and REC write: **mp4** (H.264, today) or **HAP**
+  (.mov); config tab → recording, one setting for all recordings (REC and bake); remembered
+  - HAP Alpha / HAP Q Alpha give bake its missing transparency (today a transparent generator comes out on black)
+  - no GPU encoder like NVENC exists for it: the frame is compressed into DXT blocks, then snappy, then into
+    .mov; ffmpeg encodes HAP (`-c:v hap`, hap_alpha / hap_q: our files can be checked with it), GStreamer has
+    none
+  - REC of the live output in real time (1080p60) needs the block compression on the GPU; with one setting for
+    both, REC has to keep up from the start
+  - the files are big (HAP 1080p roughly 10x H.264): the status shows the size while recording
+- the plan (2026-12-26):
+  - playing: `filesrc ! qtdemux ! appsink` (raw HAP packets with timestamps; the rate-seek transport of video.rs
+    stays; every HAP frame is a key frame, so backward and scrubbing are cheap); chosen on open by the .mov
+    fourcc (Hap1, Hap5, HapY, HapM, HapA) instead of playbin. On the streaming thread: parse the section headers
+    (size, compressor, texture format), snappy-decompress the chunks (crate `snap`, chunks on several threads),
+    a new compressed kind of frame next to the RGBA Frame. Upload with glCompressedTexSubImage2D (DXT1 HAP, DXT5
+    HAP Alpha / HAP Q, BC4 the alpha plane of HAP Q Alpha; sizes padded to 4); a small pass into the normal RGBA
+    texture of the source (copy, YCoCg -> RGB for HAP Q, the alpha plane for Q Alpha), ~0.1 ms, so effects and
+    mixer stay as they are. Tests: header parser unit tests; ffmpeg test files of every variant; a self-test
+    comparing a HAP frame with the H.264 decode of the same source; how many 1080p HAP layers run at once
+  - writing: a shader compresses the output into DXT blocks (one pixel of a quarter-size target per 4x4 block,
+    its 8 or 16 bytes; a fast endpoint fit as in the real-time DXT papers); readback through the async PBO path
+    of bake / REC (1-2 MB per 1080p frame, less than NV12 today); snappy over chunks on a few threads, the section
+    header; into .mov with qtmux from an appsrc, or a small own QuickTime writer if qtmux refuses the codec. Crash
+    safety (today's recordings survive a crash): moov written now and then, or a repair on the next start. Bake
+    without the "on black" step writes HAP Alpha / HAP Q Alpha. Tests: our files play in ffmpeg / ffprobe and in
+    our decoder (and in Resolume if at hand); a baked transparent generator keeps its alpha
+  - open from step 1: a Resolume HAP file plays backward at ~14 of 30 fps (its data layout; an ffmpeg copy of it
+    plays at full rate; features.md "HAP playback")
+  - order: 1 play HAP + HAP Alpha (built 2026-12-26, features.md "HAP playback"), 2 HAP Q + HAP Q Alpha, 3 bake in HAP (no real-time pressure, proves the
+    encoder), 4 REC in HAP in real time + the mp4 / HAP setting, then much later DXV playing; HAP R (BC7, needs a
+    newer GL extension) only if someone asks
+  - disk: HAP 1080p60 reads 60-120 MB/s per clip (fine on an SSD; the manual says so)
 
 ## contrast: brighter text, an option for it
 - built 2026-12-20 (features.md "contrast"); what is below is how it was planned

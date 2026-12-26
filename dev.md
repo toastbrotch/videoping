@@ -135,6 +135,14 @@ Dev examples (no ui):
 
 ```sh
 cargo run --example transport_test -- clip.mp4   # forward / backward / bounce / bpm against GStreamer
+```
+
+HAP test files (ffmpeg 6.1 encodes HAP, sizes multiples of 4): `ffmpeg -f lavfi -i testsrc2=size=1280x720:rate=30:duration=4
+-c:v hap -format hap|hap_alpha|hap_q [-chunks 8] out.mov`; the transport test above runs on them too. Load one via MCP
+(`load_file`, then `frame` of its slot) to compare with the source picture; a HAP Q file gives the slot error
+"HAP Q is not supported yet".
+
+```sh
 cargo run --example ndi_test -- /path/to/ndi/lib  # sends 2 s of test frames as "videoping-test"
 cargo run --example ndi_loop_test -- [ndi lib dir] # NDI loopback: send, discover, receive, check pixels
 ```
@@ -205,7 +213,8 @@ src/
   render.rs    render engine: instances, effect chains, mixer, output effects, master, NDI readback
   gfx.rs       OpenGL helpers: Target (texture+fbo), Program, Quad, built-in shaders (blit/mix/master)
   isf.rs       ISF parser + GLSL wrapper (files on disk stay unchanged)
-  video.rs     GStreamer playbin -> appsink RGBA; transport via rate seeks
+  video.rs     GStreamer playbin -> appsink RGBA; transport via rate seeks; HAP frames reach the appsink as they are
+  hap.rs       HAP frames: sections, snappy, chunks -> DXT1 / DXT5 blocks, uploaded compressed (gfx.rs)
   ndi.rs       NDI: libndi.so loaded once at runtime; sender, finder (discovery), receiver (one thread each)
   camera.rs    cameras / capture devices (V4L2): GStreamer device monitor (list, hotplug), modes from the
                caps (auto: most pixels at >= 25 fps), v4l2src -> decodebin -> appsink RGBA; the renderer

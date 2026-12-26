@@ -199,7 +199,7 @@ and to a recording. This manual explains how to play with it. Installation is in
 <p><b>Sources.</b> Five kinds of material can be played:</p>
 <table>
   <tr><th>badge</th><th>source</th><th>what it is</th></tr>
-  <tr><td>▶</td><td>clip</td><td>a video file (mp4, mov, mkv, webm, …) with a timeline</td></tr>
+  <tr><td>▶</td><td>clip</td><td>a video file (mp4, mov, mkv, webm, …, also <a href="#hap">HAP</a>) with a timeline</td></tr>
   <tr><td>∿</td><td>generator</td><td>an ISF shader that makes images by itself</td></tr>
   <tr><td>NDI</td><td>NDI source</td><td>a live video stream from the network (another computer, a camera, another program)</td></tr>
   <tr><td>◉</td><td>camera</td><td>a webcam or a USB / HDMI capture device (<a href="#cameras">cameras</a>)</td></tr>
@@ -1120,9 +1120,25 @@ dropped frames.</p>
   <li>Look for the instance or effect with 3 bars and switch it off or replace it.</li>
   <li>Lower the output <b>resolution</b> or <b>frame rate</b>.</li>
   <li>A clip decoding in software (hover the meter) at high resolution costs a lot of CPU; convert it
-    to H.264 so the graphics card can decode it.</li>
+    to H.264 so the graphics card can decode it, or to <a href="#hap">HAP</a>.</li>
   <li>On a laptop with two graphics cards, try the NVIDIA card (config → GPU).</li>
   <li>On Wayland the desktop itself can limit the frame rate (see <a href="#trouble">Troubleshooting</a>).</li>
+</ul>
+
+<h3 id="hap">HAP clips</h3>
+<p>HAP is the video codec made for VJs: the frames go to the graphics card still compressed and the card unpacks
+  them itself, so a HAP clip costs almost no CPU, plays backward and scrubs as smoothly as forward, and many
+  of them run at once. Measured on a laptop: with three 1080p60 HAP clips on the three layers, all of videoping
+  takes under half of one CPU core; with the same clips as H.264 almost two cores.</p>
+<ul>
+  <li>Plays: <b>HAP</b> and <b>HAP Alpha</b>, in .mov. Not yet: HAP Q, HAP Q Alpha and HAP R (the slot says so).</li>
+  <li><b>HAP Alpha keeps its transparency</b>: on a layer with mix type A the layers below show through.</li>
+  <li>Make HAP files with ffmpeg: <code>ffmpeg -i clip.mp4 -c:v hap clip.mov</code>, with transparency
+    <code>-c:v hap -format hap_alpha</code>. Width and height have to be multiples of 4 (1920×1080 is fine).
+    Resolume's Alley and most VJ tools write HAP too.</li>
+  <li>The files are big, often around ten times H.264: a 1080p60 clip reads tens of MB per second, so keep
+    them on an SSD.</li>
+  <li>The resource meter shows "HAP (GPU)" as its decoder.</li>
 </ul>
 
 <!-- ================================================================== -->

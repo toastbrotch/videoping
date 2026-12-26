@@ -3,6 +3,8 @@
 mod state;
 #[path = "../src/video.rs"]
 mod video;
+#[path = "../src/hap.rs"]
+mod hap;
 #[path = "../src/meter.rs"]
 #[allow(dead_code)]
 mod meter;
