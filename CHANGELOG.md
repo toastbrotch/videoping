@@ -3,6 +3,23 @@
 What changed in each release. The release workflow puts the section of a version into its GitHub
 release (`.github/workflows/release.yml`); write it before tagging.
 
+## 0.1.0
+
+*HAP. The codec VJs actually use: straight onto the graphics card, in and out.*
+
+- **HAP clips play:** HAP, HAP Alpha, HAP Q, HAP Q Alpha and HAP Alpha Only, in .mov. The frames go to the
+  graphics card still compressed and the card unpacks them itself, so a HAP clip costs almost no CPU:
+  three 1080p60 HAP layers take under half a CPU core on a laptop, the same clips as H.264 almost two.
+  Backward and scrubbing are as smooth as forward. Checked against ffmpeg's own HAP test files and a
+  Resolume clip. HAP R does not play yet (the slot says so).
+- **Clips keep their transparency:** a HAP Alpha clip shows the layers below it (mix type A).
+- **Recording and bake in HAP** (config tab → recording → format: mp4 or HAP): REC writes HAP and needs no
+  hardware encoder any more; a bake writes HAP Alpha and keeps the slot's transparency. Standard HAP .mov
+  files, crash-safe like the mp4 recordings, about 5–10 times bigger than H.264.
+- **Fix:** clips with a sound track had a broken transport (the position jumped to the end, so forward,
+  backward and bounce did not work). The sound is now left out entirely; videoping plays no sound.
+- **4 new generators in the pack** (now 34): circuit lightning, circuit strike, line machine, parallel lines.
+
 ## 0.0.9
 
 *videoping bakes now — just in time for Christmas. With a tree, an ugly sweater and fireworks.*
