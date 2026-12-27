@@ -3,6 +3,19 @@
 What changed in each release. The release workflow puts the section of a version into its GitHub
 release (`.github/workflows/release.yml`); write it before tagging.
 
+## 0.1.1
+
+*The ai learns your controller, and five new generators.*
+
+- **Mapping a MIDI controller with the ai** (midi mapping tab → right column → ai): the ai asks you to press
+  or move one control at a time and listens; nothing fires while it listens. From three corners of a pad grid
+  it works out the whole grid, writes the bindings (button mode and LEDs follow the address), and tries LED
+  colors with you. It asks before every change, and every step can be undone. Not with local Claude Code.
+- **Live tab:** the mixer / output column has the same margins as the side columns, so its preview and
+  effect area line up with the prepare detail.
+- **Midi mapping tab:** the address field of a new binding keeps its width.
+- **5 new generators in the pack** (now 39): block mosh, block mosh XL, clockwork, glyph morph, particle swarm.
+
 ## 0.1.0
 
 *HAP. The codec VJs actually use: straight onto the graphics card, in and out.*
