@@ -39,7 +39,7 @@ GEN_GROUPS = [
         ("voronoi-cells", "Voronoi cells")]),
     ("Graphic & graffiti", "reduced, stylish shapes", [
         ("graffiti-flow", "Graffiti flow"), ("graffiti-shapes", "Graffiti shapes"),
-        ("orbit-sketch", "Orbit sketch"), ("orbits", "Orbits")]),
+        ("orbit-sketch", "Orbit sketch"), ("orbits", "Orbits"), ("particle-swarm", "Particle swarm")]),
     ("Organic", "soft and liquid", [("ferro-goo", "Ferro goo"), ("melting-blobs", "Melting blobs")]),
     ("Depth & flight", "3D, tunnels, cities", [
         ("endless-corridor", "Endless corridor"), ("fractal-machine", "Fractal machine"),
