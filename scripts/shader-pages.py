@@ -46,6 +46,7 @@ GEN_GROUPS = [
         ("halftone-sphere", "Halftone sphere"), ("highway-tunnel", "Highway tunnel"), ("iso-city", "Iso city"),
         ("iso-cubes", "Iso cubes"), ("scanline-terrain", "Scanline terrain"), ("sliced-object", "Sliced object"),
         ("starfield-warp", "Starfield warp"), ("synthwave", "Synthwave")]),
+    ("Machines", "gears and mechanics", [("clockwork", "Clockwork")]),
     ("Retro screens", "", [("crt-tv", "CRT TV")]),
     ("Digital & glitch", "broken on purpose", [("block-mosh", "Block mosh"), ("block-mosh-xl", "Block mosh XL")]),
     ("Seasonal", "cheesy on purpose", [
