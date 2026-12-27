@@ -1,9 +1,10 @@
 //! The "ai" tab and the ai of the shader editor: chats with an LLM (features.md "ai tab",
 //! "shader editor"). Child module of app: the tools run in the app.
 //!
-//! - two chats with the same engine: `Which::Live` (the ai tab: the MCP tools, mcp_tools.rs)
-//!   and `Which::Shader` (the shader editor: read / replace the editor text, look at its
-//!   preview; shader_editor.rs)
+//! - three chats with the same engine: `Which::Live` (the ai tab: the MCP tools, mcp_tools.rs),
+//!   `Which::Shader` (the shader editor: read / replace the editor text, look at its preview;
+//!   shader_editor.rs) and `Which::Midi` (the midi mapping tab: listen to the controller, write
+//!   its profile; midi_ai.rs)
 //! - the request runs in a worker thread (ai.rs); the answer is picked up at a frame
 //! - tool calls run at a frame, one after the other; every call is shown in the chat with its
 //!   result; `set` / `set_shader` can be undone; with "ask before changes" the changing live
@@ -35,11 +36,12 @@ did not ask for.";
 pub(super) enum Which {
     Live,
     Shader,
+    Midi,
 }
 
 /// The tools that change something (they wait for "apply" with "ask before changes").
 fn changes(name: &str) -> bool {
-    matches!(name, "set" | "load_file" | "add_effect")
+    matches!(name, "set" | "load_file" | "add_effect") || super::midi_ai::changes(name)
 }
 
 #[derive(Clone)]
@@ -48,6 +50,9 @@ pub(super) enum Undo {
     Set(String, CValue),
     /// `set_shader`: the editor text before
     Text(String),
+    /// the midi chat's `set_bindings` / `remove_bindings`: the device (port) and its profile's
+    /// bindings before (None: it had no profile)
+    Midi(String, Option<Vec<crate::midi::Binding>>),
 }
 
 pub(super) struct ToolItem {
@@ -139,6 +144,12 @@ fn call_text(c: &ToolCall) -> String {
             let n = i["text"].as_str().map(|t| t.lines().count()).unwrap_or(0);
             format!("{n} lines{}", s("note").map(|n| format!(" · {n}")).unwrap_or_default())
         }
+        "set_bindings" => {
+            let b = i["bindings"].as_array().map(|a| a.as_slice()).unwrap_or_default();
+            let addrs: Vec<&str> = b.iter().filter_map(|x| x["address"].as_str()).take(3).collect();
+            format!("{} bindings: {}{}", b.len(), addrs.join(", "), if b.len() > 3 { ", …" } else { "" })
+        }
+        "listen" => String::new(),
         _ => {
             let t = i.to_string();
             if t == "{}" { String::new() } else { t }
@@ -160,6 +171,7 @@ impl App {
         match w {
             Which::Live => &mut self.ai,
             Which::Shader => &mut self.ai_shed,
+            Which::Midi => &mut self.ai_midi,
         }
     }
 
@@ -167,6 +179,7 @@ impl App {
         match w {
             Which::Live => &self.ai,
             Which::Shader => &self.ai_shed,
+            Which::Midi => &self.ai_midi,
         }
     }
 
@@ -193,6 +206,7 @@ impl App {
         let (system, tools) = match w {
             Which::Live => (format!("{}\n\n{CHAT}", crate::mcp::INSTRUCTIONS), crate::mcp::tools()),
             Which::Shader => (shader_editor::AI_SYSTEM.to_string(), shader_editor::ai_tools()),
+            Which::Midi => (super::midi_ai::AI_SYSTEM.to_string(), super::midi_ai::ai_tools()),
         };
         let msgs = self.chat(w).msgs.clone();
         self.chat(w).waiting = Some((ai::spawn(s, system, tools, msgs), Instant::now()));
@@ -206,6 +220,8 @@ impl App {
         if is_claude_code(&self.cfg.ai_provider) {
             if w == Which::Shader {
                 self.chat(w).view.push(Item::Error("the shader editor's ai needs Anthropic or OpenAI-compatible (ai tab): Claude Code can't reach the editor".into()));
+            } else if w == Which::Midi {
+                self.chat(w).view.push(Item::Error("the midi mapping ai needs Anthropic or OpenAI-compatible (config tab → ai): Claude Code can't listen to the controller".into()));
             } else {
                 self.cc_send(text);
             }
@@ -242,6 +258,9 @@ impl App {
         if w == Which::Shader {
             let ctx = self.shed_context(fresh);
             full = format!("{ctx}\n\n{full}");
+        }
+        if w == Which::Midi {
+            full = format!("{}\n\n{full}", self.midi_ai_context());
         }
         let c = self.chat(w);
         ai::push_user_text(s.provider, &mut c.msgs, &full);
@@ -459,10 +478,17 @@ impl App {
             }
             return;
         }
+        let listening = if w == Which::Midi { self.midi_listen_cancel() } else { None };
         let c = self.chat(w);
         c.waiting = None;
         let p = c.provider.unwrap_or(Provider::Anthropic);
         let mut outs = std::mem::take(&mut c.outs);
+        if let Some(l) = listening {
+            if let Some(Item::Tool(t)) = c.view.get_mut(l.item) {
+                t.result = "stopped".into();
+            }
+            outs.push(ToolOut { id: l.call.id, text: "not run: stopped by the user".into(), is_error: true, png: None });
+        }
         for call in c.pending.drain(..) {
             outs.push(ToolOut { id: call.id, text: "not run: stopped by the user".into(), is_error: true, png: None });
         }
@@ -482,6 +508,7 @@ impl App {
     pub(super) fn ai_poll(&mut self, gl: &glow::Context, ctx: &egui::Context) {
         self.ai_poll_one(Which::Live, gl, ctx);
         self.ai_poll_one(Which::Shader, gl, ctx);
+        self.ai_poll_one(Which::Midi, gl, ctx);
     }
 
     fn ai_poll_one(&mut self, w: Which, gl: &glow::Context, ctx: &egui::Context) {
@@ -505,8 +532,19 @@ impl App {
                 }
             }
         }
-        let ask = self.cfg.ai_ask && w == Which::Live;
+        let ask = self.cfg.ai_ask && w != Which::Shader;
         loop {
+            // the midi chat's `listen` waits for the user's move (nothing else runs meanwhile)
+            if w == Which::Midi && self.midi_listen.is_some() {
+                let Some(text) = self.midi_listen_poll() else { return };
+                let l = self.midi_listen.take().expect("checked");
+                let c = self.chat(w);
+                if let Some(Item::Tool(t)) = c.view.get_mut(l.item) {
+                    t.result = text.clone();
+                }
+                c.outs.push(ToolOut { id: l.call.id, text, is_error: false, png: None });
+                continue;
+            }
             let c = self.chat(w);
             if c.hold > 0 {
                 c.hold -= 1;
@@ -593,6 +631,35 @@ impl App {
                 }
                 (r, undo)
             }
+            Which::Midi => {
+                if call.name == "listen" {
+                    // runs on over the next frames (ai_poll_one); its item fills in when it is over
+                    let item = ToolItem { name: call.name.clone(), args: String::new(), result: String::new(), error: false, undo: None, undone: false, image: None, asking: false };
+                    let c = self.chat(w);
+                    let i = match c.asking.take() {
+                        Some(i) if i < c.view.len() => {
+                            c.view[i] = Item::Tool(item);
+                            i
+                        }
+                        _ => {
+                            c.view.push(Item::Tool(item));
+                            c.view.len() - 1
+                        }
+                    };
+                    let id = call.id.clone();
+                    if let Err(e) = self.midi_listen_start(call, i) {
+                        let c = self.chat(w);
+                        if let Some(Item::Tool(t)) = c.view.get_mut(i) {
+                            t.result = e.clone();
+                            t.error = true;
+                        }
+                        c.outs.push(ToolOut { id, text: e, is_error: true, png: None });
+                    }
+                    return;
+                }
+                let undo = changes(&call.name).then(|| self.midi_sel_port.clone().map(|p| Undo::Midi(p, self.midi_ai_snapshot()))).flatten();
+                (self.midi_tool(&call.name, &call.input), undo)
+            }
         };
         let text: Vec<String> = r.content.iter().filter_map(|x| if let Content::Text(t) = x { Some(t.clone()) } else { None }).collect();
         let mut png = r.content.iter().find_map(|x| if let Content::Png(b) = x { Some(b.clone()) } else { None });
@@ -654,7 +721,10 @@ impl App {
         let c = match w {
             Which::Live => &self.ai,
             Which::Shader => &self.ai_shed,
+            Which::Midi => &self.ai_midi,
         };
+        // the midi chat's running `listen`: its chat item and device
+        let listening = (w == Which::Midi).then(|| self.midi_listen.as_ref().map(|l| (l.item, crate::midi::port_base(&l.port), l.started))).flatten();
         egui::ScrollArea::vertical().id_salt(("ai_chat", w as u8)).stick_to_bottom(true).auto_shrink([false, false]).show(ui, |ui| {
             if c.view.is_empty() {
                 ui.label(egui::RichText::new(empty_hint).weak());
@@ -697,6 +767,7 @@ impl App {
                                 let tip = match u {
                                     Undo::Set(addr, _) => format!("{addr} back to its value before"),
                                     Undo::Text(_) => "the editor text back to before this change".to_string(),
+                                    Undo::Midi(..) => "the profile's bindings back to before this change".to_string(),
                                 };
                                 if t.undone {
                                     ui.label(egui::RichText::new("undone").weak());
@@ -705,6 +776,15 @@ impl App {
                                 }
                             }
                         });
+                        if let Some((_, dev, since)) = listening.as_ref().filter(|l| l.0 == i) {
+                            // the user has to act: plum, like the learn bar
+                            let text = format!("listening …  move or press a control on {dev}  ({:.0} s)", since.elapsed().as_secs_f32());
+                            egui::Frame::new().fill(ACCENT).corner_radius(4.0).inner_margin(8.0).show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                ui.label(egui::RichText::new(text).strong().color(widgets::readable_on(ACCENT)));
+                            });
+                            ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+                        }
                         if !t.result.is_empty() {
                             let short: String = t.result.lines().take(4).collect::<Vec<_>>().join("\n");
                             let short = if short.chars().count() > 400 { format!("{}…", short.chars().take(400).collect::<String>()) } else { short };
@@ -738,6 +818,9 @@ impl App {
                     self.shed_touch();
                     Ok("the user undid your last set_shader: the editor text is back to before it (read it with get_shader)".to_string())
                 }
+                Undo::Midi(port, before) => self
+                    .midi_ai_restore(port, before)
+                    .map(|_| "the user undid one of your binding changes: the profile's bindings are back to before it (read them with `bindings`)".to_string()),
             };
             match res {
                 Ok(note) => {

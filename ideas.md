@@ -9,7 +9,7 @@ Collected here so nothing discussed gets lost. When one is picked up, it moves i
 2. ~~contrast: brighter text, an option for it~~ (built 2026-12-20)
 3. ~~record the prepare~~ (built 2026-12-21 as "bake")
 4. GPU codecs: HAP (playing, REC and bake; DXV much later, see below); steps 1-4 (playing all but HAP R; REC and bake in HAP) built 2026-12-26
-5. a midi mapping made by the ai (added 2026-12-26; see "midi")
+5. ~~a midi mapping made by the ai~~ (built 2026-12-27, features.md "a midi mapping made by the ai")
 6. more mix layers
 
 The others in no order.
@@ -91,7 +91,10 @@ The others in no order.
   right click on a control -> "learn" / "forget" as a shortcut without the mode; Esc or the button leaves the mode
   - the address of each ui control comes from the control registry (the same addresses as the midi tab, MCP and the ai)
   - learn picks the mode like now (button -> trigger / toggle, fader / knob -> absolute, encoder -> relative)
-- a midi mapping made by the ai: the user names the controller ("Akai APC Mini: faders to the layer mixes, pads
+- a midi mapping made by the ai: built 2026-12-27 (features.md); still open: with local Claude Code as the provider (it
+  can not listen today: the tools would go through MCP), the same tools for MCP clients outside videoping, a profile
+  for a whole controller family in one go; what is below is how it was planned
+- (planned) a midi mapping made by the ai: the user names the controller ("Akai APC Mini: faders to the layer mixes, pads
   to the prepare slots"), the ai tab proposes a layout from what it knows about the device and writes the profile
   - new tools (ai and MCP): the connected midi ports (and their profile); listen (the messages of the last seconds:
     channel, note / cc, value); read / write a profile's bindings (the same form as the midi mapping tab)

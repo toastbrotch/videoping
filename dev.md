@@ -89,6 +89,7 @@ Useful env vars:
 | `VIDEOPING_SELFTEST_L1=clip` | clip in layer 1 over the generator (several brightness levels, for key checks) |
 | `VIDEOPING_SELFTEST_L1AMOUNT=<0..100>` | mix of layer 1 in % (luma fade check with `_L1MIX=lk\|ilk`) |
 | `VIDEOPING_SELFTEST_MIDI=1` | a virtual MIDI device "vp-selftest pads" (ALSA, Bhoreal profile; named so that no other running videoping picks it up) presses pads (select L3, load the copy of the generator, blackout, effect off), the LED feedback is checked, then cc 20 is learned onto /master/freeze and used, the orientation is calibrated, and a virtual "vp-selftest twister" turns and pushes encoder 1 (/fav/1: the clip's color-adjust brightness, starred in memory only); the mouse script is off |
+| `VIDEOPING_SELFTEST_MIDIAI=1` | with `VIDEOPING_SELFTEST_AI=<url>` of `scripts/ai-mock-midi.py <port> <log>`: a virtual "vp-selftest ctrl" without a profile; at 9 s the midi tab's ai gets a message, the mock asks for three corner pads (`listen`), tests an LED, writes 4 bindings and asks for a check press on the pad bound to blackout; the virtual device presses whatever is asked. Prints the bindings, that blackout stayed off (listening fires nothing), the LED test and the chat (needs `_STAY=30`) |
 | `VIDEOPING_SELFTEST_TAB=midi` | start in the midi mapping tab (screenshot of the tab; with `_MIDI` the virtual device is selected); also `shader`, `ai`, `mapping`, `config` (the settings, screenshot config.png) |
 | `VIDEOPING_SELFTEST_MCP=<port>` | MCP server on that port (otherwise off in the self-test); `_MCP_RO=1`: read only |
 | `VIDEOPING_SELFTEST_STAY=<seconds>` | keep the self-test open that long (for calls from outside, e.g. `scripts/mcp-test.sh <port> <outdir>`) |
@@ -196,7 +197,7 @@ geometric forms as "starfield"; layer 2, luma key), your last recording (the new
 videopong.net clip of the search "arrow" (selected, with pixelate and rgb split). Needs the internet
 and the NDI library. Every self-test runs in its own temporary folder, never with your session or
 config; the finder shows only the two clips (a folder of links); the ai pictures use the mocks
-`scripts/ai-mock-live.py` / `scripts/ai-mock-shader.py` (no key, nothing billed). The midi and
+`scripts/ai-mock-live.py` / `scripts/ai-mock-shader.py` / `scripts/ai-mock-midi.py` (no key, nothing billed). The midi and
 mapping pictures use the built-in test session. The crops are made for a 3000x1818 window; on another
 screen size the script stops and says so.
 
@@ -234,12 +235,13 @@ src/
   mcp.rs       MCP server: streamable HTTP on 127.0.0.1 (tiny_http thread), JSON-RPC (initialize,
                tools/list, tools/call), tool definitions; tool calls go to the app through a channel
   mcp_tools.rs the MCP tools, answered by the app at the next frame (child module of app); also used by the ai tab
-  midi_tab.rs  the tab "midi mapping" (devices, bindings table, addresses + learn); child module of app
+  midi_tab.rs  the tab "midi mapping" (devices, bindings table, addresses + learn, or the ai); child module of app
+  midi_ai.rs   the midi tab's ai: its tools (listen, set_bindings, led_test …) and the [device] line; child module of app
   midi.rs      MIDI engine: profiles of bindings (MIDI message <-> control address), modes, LED
                feedback, port scan every 2 s; built-in Bhoreal profile; unit tested
   ai.rs        ai tab client: Anthropic Messages API / OpenAI-compatible chat completions (ureq, blocking,
                worker thread); tool list from mcp.rs, request / answer formats
-  ai_tab.rs    the chats (ai tab + shader editor ai): tool loop (calls run at a frame), undo, ask before changes
+  ai_tab.rs    the chats (ai tab, shader editor ai, midi tab ai): tool loop (calls run at a frame), undo, ask before changes
   videopong.rs videopong.net in the finder: API (search / random), thumbnails, downloads into ~/Videos/videopong
   mapping.rs   projection mapping: slices, masks, presets (config folder), corner-pin homography
   mapping_tab.rs the tab "mapping": preset bar, slice / mask list, input + output views with handles

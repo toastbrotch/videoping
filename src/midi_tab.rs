@@ -36,6 +36,26 @@ fn kind_name(k: &crate::control::Kind) -> String {
 impl App {
     pub(super) fn midi_tab(&mut self, ui: &mut Ui) {
         let Some(mut m) = self.midi.take() else { return };
+        // the ai column needs the MIDI engine itself (sending, stop, listen): it is drawn with the
+        // engine put back (drawn before the bindings, which keep it while they draw)
+        if self.midi_show_ai {
+            self.midi = Some(m);
+            egui::Panel::right("midi_addresses").resizable(true).default_size(400.0).size_range(260.0..=700.0).show(ui, |ui| {
+                self.midi_column_switch(ui);
+                egui::Panel::bottom("midi_ai_input").show(ui, |ui| {
+                    ui.add_space(4.0);
+                    self.ai_input_ui(ui, ai_tab::Which::Midi, "e.g. \"APC mini: faders 1-3 to the layer mixes, the pads to the slots of the page\" · Enter = send", 3);
+                });
+                self.ai_chat_ui(
+                    ui,
+                    ai_tab::Which::Midi,
+                    "Tell the ai what your controller should do, e.g. \"faders 1-3 to the layer mixes, fader 9 to master brightness, the pads to the slots of the page shown, the bottom row to blackout, freeze and tap\". It asks you to move or press controls to find their numbers, writes the bindings into the table and tries the LEDs with you. Settings: config tab → ai.",
+                );
+            });
+            let Some(again) = self.midi.take() else { return };
+            m = again;
+        }
+
         let devices = m.devices();
         if self.midi_sel_port.as_ref().is_none_or(|p| !devices.iter().any(|d| &d.0 == p)) {
             self.midi_sel_port = devices.first().map(|d| d.0.clone());
@@ -85,93 +105,96 @@ impl App {
             }
         });
 
-        // ---- right: addresses + learn
-        egui::Panel::right("midi_addresses").resizable(true).default_size(400.0).size_range(260.0..=700.0).show(ui, |ui| {
-            ui.label("addresses");
-            ui.label(egui::RichText::new("choose an address, press learn, move a control on the selected device").weak().size(widgets::BTN_TEXT));
-            // learn: one big button that says what it will do (or what is still missing)
-            {
-                let learning = m.learn.clone();
-                let ready = self.midi_sel_port.is_some() && self.midi_sel_addr.is_some();
-                let size = vec2(ui.available_width(), 40.0);
-                let (text, tip) = match (&learning, &self.midi_sel_port, &self.midi_sel_addr) {
-                    (Some(l), _, _) => (
-                        format!("learning …  move a control on {}", crate::midi::port_base(&l.port)),
-                        format!("the next control you move becomes {}; click to cancel", l.addr),
-                    ),
-                    (None, Some(port), Some(addr)) => (
-                        format!("learn  {addr}"),
-                        format!("press, then move a control on {}: it controls {addr}", crate::midi::port_base(port)),
-                    ),
-                    (None, None, _) => ("learn  (choose a device on the left)".to_string(), "learn needs a device and an address".to_string()),
-                    (None, Some(_), None) => ("learn  (choose an address below)".to_string(), "learn needs a device and an address".to_string()),
-                };
-                // always plum: full when it can start (or is learning), dimmed while something is missing
-                let live = learning.is_some() || ready;
-                let fill = if live { ACCENT } else { ACCENT.gamma_multiply(0.45) };
-                let color = if live { widgets::readable_on(ACCENT) } else { widgets::gray(200) };
-                let btn = egui::Button::new(egui::RichText::new(text).strong().size(15.0).color(color)).fill(fill).min_size(size).truncate();
-                let r = ui.add(btn).on_hover_text(tip.as_str());
-                let r = if live { r } else { r.on_hover_cursor(egui::CursorIcon::NotAllowed) };
-                if r.clicked() && live {
-                    if learning.is_some() {
-                        m.learn = None;
-                    } else {
-                        let addr = self.midi_sel_addr.clone().unwrap_or_default();
-                        let kind = self.control_list().into_iter().find(|d| d.addr == addr).map(|d| d.kind);
-                        if let (Some(port), Some(kind)) = (self.midi_sel_port.clone(), kind) {
-                            m.learned = None;
-                            m.learn = Some(Learn { port, addr, kind });
+        // ---- right: addresses + learn (or the ai, above)
+        if !self.midi_show_ai {
+            egui::Panel::right("midi_addresses").resizable(true).default_size(400.0).size_range(260.0..=700.0).show(ui, |ui| {
+                self.midi_column_switch(ui);
+                ui.label("addresses");
+                ui.label(egui::RichText::new("choose an address, press learn, move a control on the selected device").weak().size(widgets::BTN_TEXT));
+                // learn: one big button that says what it will do (or what is still missing)
+                {
+                    let learning = m.learn.clone();
+                    let ready = self.midi_sel_port.is_some() && self.midi_sel_addr.is_some();
+                    let size = vec2(ui.available_width(), 40.0);
+                    let (text, tip) = match (&learning, &self.midi_sel_port, &self.midi_sel_addr) {
+                        (Some(l), _, _) => (
+                            format!("learning …  move a control on {}", crate::midi::port_base(&l.port)),
+                            format!("the next control you move becomes {}; click to cancel", l.addr),
+                        ),
+                        (None, Some(port), Some(addr)) => (
+                            format!("learn  {addr}"),
+                            format!("press, then move a control on {}: it controls {addr}", crate::midi::port_base(port)),
+                        ),
+                        (None, None, _) => ("learn  (choose a device on the left)".to_string(), "learn needs a device and an address".to_string()),
+                        (None, Some(_), None) => ("learn  (choose an address below)".to_string(), "learn needs a device and an address".to_string()),
+                    };
+                    // always plum: full when it can start (or is learning), dimmed while something is missing
+                    let live = learning.is_some() || ready;
+                    let fill = if live { ACCENT } else { ACCENT.gamma_multiply(0.45) };
+                    let color = if live { widgets::readable_on(ACCENT) } else { widgets::gray(200) };
+                    let btn = egui::Button::new(egui::RichText::new(text).strong().size(15.0).color(color)).fill(fill).min_size(size).truncate();
+                    let r = ui.add(btn).on_hover_text(tip.as_str());
+                    let r = if live { r } else { r.on_hover_cursor(egui::CursorIcon::NotAllowed) };
+                    if r.clicked() && live {
+                        if learning.is_some() {
+                            m.learn = None;
+                        } else {
+                            let addr = self.midi_sel_addr.clone().unwrap_or_default();
+                            let kind = self.control_list().into_iter().find(|d| d.addr == addr).map(|d| d.kind);
+                            if let (Some(port), Some(kind)) = (self.midi_sel_port.clone(), kind) {
+                                m.learned = None;
+                                m.learn = Some(Learn { port, addr, kind });
+                            }
                         }
                     }
+                    if let Some(l) = &m.learned {
+                        ui.label(egui::RichText::new(l).weak().size(widgets::BTN_TEXT));
+                    }
                 }
-                if let Some(l) = &m.learned {
-                    ui.label(egui::RichText::new(l).weak().size(widgets::BTN_TEXT));
-                }
-            }
-            egui::CollapsingHeader::new(egui::RichText::new("what the addresses mean").size(widgets::BTN_TEXT)).default_open(false).show(ui, |ui| {
-                for (a, t) in [
-                    ("/layer/2/…", "mixer layer 2: select, active, mix, mixtype, r g b, unload"),
-                    ("/layer/2/fx/3/…", "effect 3 of whatever plays in layer 2 now"),
-                    ("/layer/2/param/4", "parameter 4 of the generator playing in layer 2"),
-                    ("/slot/9/…", "slot 9 of the grid (top-down per column, page 2 starts at 33): load, select, state, its fx and params"),
-                    ("/page/slot/9/…", "slot 9 of the page shown (a controller follows the page)"),
-                    ("…/param/4", "the 4th parameter, counted top-down like the parameter list in the ui"),
-                    ("/out/fx/1/…", "output effect 1"),
-                    ("/master/…  /bpm  /record  /page", "master, tempo, recording, the prepare page"),
-                ] {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label(egui::RichText::new(a).monospace().size(11.0));
-                        ui.label(egui::RichText::new(t).weak().size(11.0));
-                    });
-                }
-                ui.label(egui::RichText::new("a binding to a slot controls whatever is in that slot; a binding to a layer whatever plays in it").weak().size(11.0));
+                egui::CollapsingHeader::new(egui::RichText::new("what the addresses mean").size(widgets::BTN_TEXT)).default_open(false).show(ui, |ui| {
+                    for (a, t) in [
+                        ("/layer/2/…", "mixer layer 2: select, active, mix, mixtype, r g b, unload"),
+                        ("/layer/2/fx/3/…", "effect 3 of whatever plays in layer 2 now"),
+                        ("/layer/2/param/4", "parameter 4 of the generator playing in layer 2"),
+                        ("/slot/9/…", "slot 9 of the grid (top-down per column, page 2 starts at 33): load, select, state, its fx and params"),
+                        ("/page/slot/9/…", "slot 9 of the page shown (a controller follows the page)"),
+                        ("…/param/4", "the 4th parameter, counted top-down like the parameter list in the ui"),
+                        ("/out/fx/1/…", "output effect 1"),
+                        ("/master/…  /bpm  /record  /page", "master, tempo, recording, the prepare page"),
+                    ] {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(egui::RichText::new(a).monospace().size(11.0));
+                            ui.label(egui::RichText::new(t).weak().size(11.0));
+                        });
+                    }
+                    ui.label(egui::RichText::new("a binding to a slot controls whatever is in that slot; a binding to a layer whatever plays in it").weak().size(11.0));
+                });
+                ui.add(egui::TextEdit::singleline(&mut self.midi_search).hint_text("search").desired_width(ui.available_width()));
+                let q = self.midi_search.to_lowercase();
+                let list: Vec<crate::control::Desc> =
+                    self.control_list().into_iter().filter(|d| d.writable && (q.is_empty() || d.addr.to_lowercase().contains(&q) || d.label.to_lowercase().contains(&q))).collect();
+                egui::ScrollArea::vertical().id_salt("midi_addr_list").auto_shrink([false, false]).show(ui, |ui| {
+                    for d in list.iter().take(500) {
+                        let sel = self.midi_sel_addr.as_deref() == Some(d.addr.as_str());
+                        let tip = format!("{}\n{}", d.label, kind_name(&d.kind));
+                        ui.horizontal(|ui| {
+                            if ui.selectable_label(sel, egui::RichText::new(&d.addr).monospace().size(11.0)).on_hover_text(&tip).clicked() {
+                                self.midi_sel_addr = Some(d.addr.clone());
+                            }
+                            ui.label(egui::RichText::new(kind_name(&d.kind)).weak().size(11.0));
+                        });
+                        // what it is, in words (slot / layer, instance, effect, parameter name)
+                        ui.horizontal(|ui| {
+                            ui.add_space(12.0);
+                            ui.add(egui::Label::new(egui::RichText::new(&d.label).weak().size(11.0)).truncate()).on_hover_text(&tip);
+                        });
+                    }
+                    if list.len() > 500 {
+                        ui.label(egui::RichText::new(format!("… {} more, narrow the search", list.len() - 500)).weak());
+                    }
+                });
             });
-            ui.add(egui::TextEdit::singleline(&mut self.midi_search).hint_text("search").desired_width(ui.available_width()));
-            let q = self.midi_search.to_lowercase();
-            let list: Vec<crate::control::Desc> =
-                self.control_list().into_iter().filter(|d| d.writable && (q.is_empty() || d.addr.to_lowercase().contains(&q) || d.label.to_lowercase().contains(&q))).collect();
-            egui::ScrollArea::vertical().id_salt("midi_addr_list").auto_shrink([false, false]).show(ui, |ui| {
-                for d in list.iter().take(500) {
-                    let sel = self.midi_sel_addr.as_deref() == Some(d.addr.as_str());
-                    let tip = format!("{}\n{}", d.label, kind_name(&d.kind));
-                    ui.horizontal(|ui| {
-                        if ui.selectable_label(sel, egui::RichText::new(&d.addr).monospace().size(11.0)).on_hover_text(&tip).clicked() {
-                            self.midi_sel_addr = Some(d.addr.clone());
-                        }
-                        ui.label(egui::RichText::new(kind_name(&d.kind)).weak().size(11.0));
-                    });
-                    // what it is, in words (slot / layer, instance, effect, parameter name)
-                    ui.horizontal(|ui| {
-                        ui.add_space(12.0);
-                        ui.add(egui::Label::new(egui::RichText::new(&d.label).weak().size(11.0)).truncate()).on_hover_text(&tip);
-                    });
-                }
-                if list.len() > 500 {
-                    ui.label(egui::RichText::new(format!("… {} more, narrow the search", list.len() - 500)).weak());
-                }
-            });
-        });
+        }
 
         // ---- middle: bindings of the selected device's profile
         egui::CentralPanel::default().show(ui, |ui| {
@@ -297,7 +320,10 @@ impl App {
                             // what the target is right now; page slots resolve to the slot shown
                             let shown = self.page_slot_resolve(&x.addr);
                             let meaning = labels.get(&shown).cloned();
-                            let r = ui.add(egui::TextEdit::singleline(&mut x.addr).font(egui::TextStyle::Monospace).desired_width(260.0));
+                            // a fixed width: the grid sizes its columns from the frames before, and a table that
+                            // started empty (learn, the ai) would keep the field as narrow as the header
+                            let h = ui.spacing().interact_size.y;
+                            let r = ui.add_sized([260.0, h], egui::TextEdit::singleline(&mut x.addr).font(egui::TextStyle::Monospace));
                             match meaning {
                                 Some(m) => {
                                     r.on_hover_text(m);
@@ -349,5 +375,19 @@ impl App {
             }
         });
         self.midi = Some(m);
+    }
+
+    /// The right column: learn by hand, or the ai.
+    fn midi_column_switch(&mut self, ui: &mut Ui) {
+        ui.horizontal(|ui| {
+            if widgets::choice(ui, !self.midi_show_ai, "learn").on_hover_text("map controls by hand: choose an address, press learn, move a control").clicked() {
+                self.midi_show_ai = false;
+            }
+            let busy = self.ai_midi.busy() || self.midi_listen.is_some();
+            if widgets::choice(ui, self.midi_show_ai, if busy { "ai …" } else { "ai" }).on_hover_text("let the ai map the selected controller (settings: config tab → ai)").clicked() {
+                self.midi_show_ai = true;
+            }
+        });
+        ui.separator();
     }
 }

@@ -195,6 +195,11 @@ pub struct App {
     map_ui: mapping_tab::MapUi,
     /// the chat of the shader editor's ai (runtime only)
     ai_shed: ai_tab::AiChat,
+    /// the midi mapping tab's ai (midi_ai.rs), its running `listen`, and whether the tab's right
+    /// column shows it (instead of learn)
+    ai_midi: ai_tab::AiChat,
+    midi_listen: Option<midi_ai::Listen>,
+    midi_show_ai: bool,
     /// "edit" clicked somewhere: open this shader in the editor at the next frame
     edit_request: Option<PathBuf>,
     prepare_div_since: Instant,
@@ -411,6 +416,7 @@ impl App {
             rec_stopped_at: None,
             control_done: false,
             midi_sim: None,
+            midi_ai_sim: None,
             prep0: 0,
         });
         // the prepare grid size before any session is loaded (it pads the slots to whole pages);
@@ -568,6 +574,9 @@ impl App {
             map_test: false,
             map_ui: Default::default(),
             ai_shed: Default::default(),
+            ai_midi: Default::default(),
+            midi_listen: None,
+            midi_show_ai: false,
             edit_request: std::env::var("VIDEOPING_SELFTEST_EDIT").ok().filter(|_| std::env::var_os("VIDEOPING_SELFTEST").is_some()).map(PathBuf::from),
             prepare_div_since: Instant::now(),
             main_ms: 0.0,
@@ -4265,8 +4274,10 @@ impl App {
                 self.detail_scroll = out.state.clamped_offset().y;
             }
         });
-        // mixer + output merged in the last column (takes the remaining width)
-        egui::CentralPanel::default().show(ui, |ui| {
+        // mixer + output merged in the last column (takes the remaining width); with the side panels'
+        // margins (8 x 2), so its preview and its bottom line up with the other columns (the central
+        // panel's own margin is 8 all round)
+        egui::CentralPanel::default().frame(egui::Frame::side_top_panel(ui.style())).show(ui, |ui| {
             // main output preview stays on top, the rest scrolls below it
             self.output_preview(ui, frame);
             ui.separator();
@@ -4282,6 +4293,8 @@ impl App {
 
 #[path = "midi_tab.rs"]
 mod midi_tab;
+#[path = "midi_ai.rs"]
+mod midi_ai;
 #[path = "mcp_tools.rs"]
 mod mcp_tools;
 #[path = "ai_tab.rs"]
@@ -4666,6 +4679,18 @@ struct MidiSim {
     rings: std::sync::Arc<std::sync::Mutex<HashMap<u8, u8>>>,
 }
 
+/// The midi-ai self-test's controller: pads out (a press whenever the ai listens), LEDs in.
+struct MidiAiSim {
+    out: midir::MidiOutputConnection,
+    _leds_in: midir::MidiInputConnection<()>,
+    leds: std::sync::Arc<std::sync::Mutex<Vec<[u8; 3]>>>,
+    /// listens answered (the chat item of the last one)
+    presses: usize,
+    pressed_item: Option<usize>,
+    sent: bool,
+    reported: bool,
+}
+
 struct SelfTest {
     dir: PathBuf,
     start: Instant,
@@ -4692,6 +4717,8 @@ struct SelfTest {
     rec_stopped_at: Option<f32>,
     control_done: bool,
     midi_sim: Option<MidiSim>,
+    /// VIDEOPING_SELFTEST_MIDIAI: a virtual controller without a profile, the ai maps it
+    midi_ai_sim: Option<MidiAiSim>,
     prep0: u64,
     /// "≡" handle of the first clip effect / output effect stack (effect transfer test)
     fx_handle: Option<egui::Pos2>,
@@ -5151,6 +5178,86 @@ impl App {
             _ => {}
         }
         t.drag_step += 1;
+    }
+
+    fn selftest_midi_ai(&mut self) {
+        use midir::os::unix::{VirtualInput, VirtualOutput};
+        let secs = self.selftest.as_ref().map(|t| t.start.elapsed().as_secs_f32()).unwrap_or(0.0);
+        static NO_PORTS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        let Some(t) = self.selftest.as_mut() else { return };
+        if NO_PORTS.load(std::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
+        if t.midi_ai_sim.is_none() {
+            if secs < 0.5 {
+                return;
+            }
+            let leds: std::sync::Arc<std::sync::Mutex<Vec<[u8; 3]>>> = Default::default();
+            let l2 = leds.clone();
+            let out = midir::MidiOutput::new("vp-selftest ctrl").ok().and_then(|o| o.create_virtual("vp-selftest ctrl").ok());
+            let inp = midir::MidiInput::new("vp-selftest ctrl").ok().and_then(|i| {
+                i.create_virtual(
+                    "vp-selftest ctrl",
+                    move |_, b, _| {
+                        if b.len() == 3 {
+                            l2.lock().unwrap().push([b[0], b[1], b[2]]);
+                        }
+                    },
+                    (),
+                )
+                .ok()
+            });
+            match (out, inp) {
+                (Some(out), Some(inp)) => t.midi_ai_sim = Some(MidiAiSim { out, _leds_in: inp, leds, presses: 0, pressed_item: None, sent: false, reported: false }),
+                _ => {
+                    if !NO_PORTS.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                        eprintln!("selftest midi ai: no virtual MIDI ports (ALSA sequencer missing?)");
+                    }
+                }
+            }
+            return;
+        }
+        // the controller found: select it, open the ai column, ask
+        let port = self.midi.as_ref().and_then(|m| m.devices().into_iter().find(|d| d.0.contains("vp-selftest ctrl")).map(|d| d.0));
+        let Some(port) = port else { return };
+        let sim = self.selftest.as_mut().and_then(|t| t.midi_ai_sim.as_mut()).expect("made above");
+        if !sim.sent && secs > 9.0 {
+            sim.sent = true;
+            self.tab = Tab::Midi;
+            self.midi_sel_port = Some(port.clone());
+            self.midi_show_ai = true;
+            self.ai_selftest_send(ai_tab::Which::Midi, "pads: top left = slot 1, top right = blackout, bottom left = select layer 1; the first fader = layer 1 mix");
+            return;
+        }
+        // listening: press the pad the mock asked for (top left, top right, bottom left, then the
+        // check press on the top right pad, which is bound to blackout: it must not fire)
+        let pads = [56u8, 63, 0, 63];
+        let sim = self.selftest.as_mut().and_then(|t| t.midi_ai_sim.as_mut()).expect("made above");
+        if let Some(l) = self.midi_listen.as_ref() {
+            if sim.pressed_item != Some(l.item) && l.started.elapsed().as_secs_f32() > 0.5 {
+                sim.pressed_item = Some(l.item);
+                let n = pads[sim.presses.min(pads.len() - 1)];
+                sim.presses += 1;
+                let _ = sim.out.send(&[0x90, n, 100]);
+                let _ = sim.out.send(&[0x80, n, 0]);
+            }
+            return;
+        }
+        if sim.sent && !sim.reported && !self.ai_midi.busy() && secs > 12.0 {
+            sim.reported = true;
+            let (leds, test) = sim.leds.lock().map(|l| (l.len(), l.iter().position(|m| *m == [0x90, 56, 5]).map(|i| {
+                // what pad 56 got after the test color: the state again (slot 1 empty: 0), only after the hold
+                let after: Vec<u8> = l[i + 1..].iter().filter(|m| m[1] == 56 && m[0] == 0x90).map(|m| m[2]).collect();
+                format!("test color 5 on note 56 arrived, then {after:?}")
+            }))).unwrap_or((0, None));
+            eprintln!("selftest midi ai: led test: {}", test.unwrap_or("the test color did not arrive".into()));
+            let presses = sim.presses;
+            let m = self.midi.as_ref().expect("midi");
+            let bindings: Vec<String> = m.device_profile(&port).map(|pi| m.profiles()[pi].bindings.iter().map(|b| format!("ch{} {} {:?} {}", b.channel + 1, crate::midi::msg_text(b.msg), b.mode, b.addr)).collect()).unwrap_or_default();
+            eprintln!("selftest midi ai: {presses} presses answered, profile {:?}, bindings {bindings:?}", m.device_profile(&port).map(|pi| m.profiles()[pi].name.clone()));
+            eprintln!("selftest midi ai: blackout = {} (expected false: the check press only listens), LED messages received {leds}", self.s.master.blackout);
+            eprintln!("selftest midi ai: chat: {}", self.ai_selftest_summary(ai_tab::Which::Midi));
+        }
     }
 
     fn selftest_midi(&mut self) {
@@ -5714,7 +5821,9 @@ impl App {
         }
         // VIDEOPING_SELFTEST_AI=<mock url>: a chat message at 2 s, the result at 5.5 s (with
         // VIDEOPING_SELFTEST_EDIT the editor's ai is tested instead, above)
-        if std::env::var_os("VIDEOPING_SELFTEST_AI").is_some() && std::env::var_os("VIDEOPING_SELFTEST_EDIT").is_none() {
+        // (not in the midi ai test: that one uses the mock for the midi chat, and clearing the url here
+        // would send its requests to the real server)
+        if std::env::var_os("VIDEOPING_SELFTEST_AI").is_some() && std::env::var_os("VIDEOPING_SELFTEST_EDIT").is_none() && std::env::var_os("VIDEOPING_SELFTEST_MIDIAI").is_none() {
             use std::sync::atomic::{AtomicU8, Ordering};
             static STEP: AtomicU8 = AtomicU8::new(0);
             if secs > 2.0 && STEP.load(Ordering::Relaxed) == 0 {
@@ -5886,6 +5995,11 @@ impl App {
         // VIDEOPING_SELFTEST_MIDI: a virtual Bhoreal presses pads, the LED feedback is checked
         if std::env::var_os("VIDEOPING_SELFTEST_MIDI").is_some() {
             self.selftest_midi();
+        }
+        // VIDEOPING_SELFTEST_MIDIAI (with VIDEOPING_SELFTEST_AI=<mock url>): the midi tab's ai maps a
+        // virtual controller; it presses the pads the mock asks for whenever the ai listens
+        if std::env::var_os("VIDEOPING_SELFTEST_MIDIAI").is_some() {
+            self.selftest_midi_ai();
         }
         // VIDEOPING_SELFTEST_CONTROL: drive the session through the control registry at 2 s
         if std::env::var_os("VIDEOPING_SELFTEST_CONTROL").is_some() && self.selftest.as_ref().is_some_and(|t| !t.control_done && t.start.elapsed().as_secs_f32() > 2.0) {

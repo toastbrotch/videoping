@@ -291,6 +291,16 @@ pub struct Learn {
     pub kind: crate::control::Kind,
 }
 
+/// The ai's `listen` (midi_ai.rs): messages of one port are collected instead of applied, so a pad
+/// pressed to find its number does not fire what it is bound to.
+#[derive(Clone, Debug)]
+pub struct Capture {
+    pub port: String,
+    /// (channel 0..15, message as the bindings see it, value, is a release)
+    pub msgs: Vec<(u8, Msg, u8, bool)>,
+    pub last: Option<Instant>,
+}
+
 /// The last message that hit a binding (to highlight its row in the tab).
 #[derive(Clone, Debug)]
 pub struct Hit {
@@ -316,6 +326,10 @@ pub struct Midi {
     /// calibrating the grid of this port: waiting for the pad next to the usb cable (top right)
     pub calibrate: Option<String>,
     pub last_hit: Option<Hit>,
+    /// the ai listens to this port (its messages are only collected)
+    pub capture: Option<Capture>,
+    /// the ai's LED test: this port's feedback pauses until then (so the test colors stay visible)
+    led_hold: Option<(String, Instant)>,
     /// profiles changed and not written yet (by name); written ~0.5 s after the last change
     dirty: std::collections::HashSet<String>,
     dirty_since: Option<Instant>,
@@ -344,6 +358,8 @@ impl Midi {
             learned: None,
             calibrate: None,
             last_hit: None,
+            capture: None,
+            led_hold: None,
             dirty: Default::default(),
             dirty_since: None,
             dir,
@@ -590,7 +606,8 @@ impl Midi {
             // the MIDI self-test plays only its own virtual device (real ones would share its profile);
             // that one is named so that no profile picks it by itself (other running videopings
             // would otherwise take it as a Bhoreal and send their leds to it)
-            let selftest = std::env::var_os("VIDEOPING_SELFTEST_MIDI").is_some();
+            // VIDEOPING_SELFTEST_MIDIAI: its "vp-selftest ctrl", without a profile (the ai maps it)
+            let selftest = std::env::var_os("VIDEOPING_SELFTEST_MIDI").is_some() || std::env::var_os("VIDEOPING_SELFTEST_MIDIAI").is_some();
             if selftest && !low.contains("vp-selftest") {
                 continue;
             }
@@ -602,7 +619,7 @@ impl Midi {
             let pi = if selftest {
                 // "vp-selftest twister" = the Twister, any other virtual one = the Bhoreal
                 let want = if low.contains("vp-selftest twister") { "Midi Fighter Twister" } else { "Bhoreal" };
-                self.profiles.iter().position(|p| p.name == want)
+                if low.contains("vp-selftest ctrl") { None } else { self.profiles.iter().position(|p| p.name == want) }
             } else {
                 self.profiles.iter().position(|p| p.matches(&name))
             };
@@ -716,6 +733,11 @@ impl Midi {
         };
         self.monitor.push_front((port_base(&port), format!("ch {} {} {}", ch + 1, shown, val)));
         self.monitor.truncate(32);
+        if let Some(c) = self.capture.as_mut().filter(|c| c.port == port) {
+            c.msgs.push((ch, msg, val, release));
+            c.last = Some(Instant::now());
+            return;
+        }
         // learn: the first press / move on the learning device becomes a binding
         if let Some(l) = self.learn.clone() {
             if l.port == port && !(matches!(msg, Msg::Note(_)) && release) {
@@ -749,8 +771,43 @@ impl Midi {
         }
     }
 
+    /// The ai's LED test: send these messages (channel 0..15, message as the bindings see it, value)
+        /// to the port's output; its normal feedback pauses for `secs`, then the state is drawn again.
+    pub fn led_test(&mut self, port: &str, msgs: &[(u8, Msg, u8)], secs: f32) -> Result<usize, String> {
+        let grid = self.device_profile(port).and_then(|pi| self.profiles[pi].grid);
+        let d = self.devices.iter_mut().find(|d| d.port == port).ok_or("the device is not connected")?;
+        let out = d.output.as_mut().ok_or("this device has no MIDI output: its LEDs can not be set")?;
+        let mut n = 0;
+        for &(ch, m, v) in msgs {
+            let bytes = match m {
+                Msg::Note(x) => [0x90 | (ch & 15), grid.map(|g| g.to_device(x)).unwrap_or(x), v.min(127)],
+                Msg::Cc(x) => [0xB0 | (ch & 15), x, v.min(127)],
+            };
+            if out.send(&bytes).is_ok() {
+                n += 1;
+            }
+        }
+        self.led_hold = Some((port.to_string(), Instant::now() + std::time::Duration::from_secs_f32(secs.clamp(1.0, 30.0))));
+        Ok(n)
+    }
+
+    /// Whether this port has a MIDI output (LEDs).
+    pub fn has_output(&self, port: &str) -> bool {
+        self.devices.iter().any(|d| d.port == port && d.output.is_some())
+    }
+
     fn feedback(&mut self, t: &impl Target) {
+        // the LED test is over: the state again
+        if let Some((port, until)) = self.led_hold.clone() {
+            if Instant::now() >= until {
+                self.led_hold = None;
+                self.refresh(&port);
+            }
+        }
         for dev in &mut self.devices {
+            if self.led_hold.as_ref().is_some_and(|(p, _)| *p == dev.port) {
+                continue;
+            }
             // calibrating: dark until the pad is pressed
             if self.calibrate.as_deref() == Some(dev.port.as_str()) {
                 continue;

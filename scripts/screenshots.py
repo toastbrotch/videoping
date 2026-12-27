@@ -108,8 +108,8 @@ GUIDE = [
     (6, 536, 20, 1011, 346, "the selected slot", "preview, timeline, load into L1 L2 L3, bake, duplicate", (0.5, 0.45)),
     (7, 536, 350, 1011, 907, "its effects", "in order from top to bottom; drop effects from the finder here", (0.5, 0.45)),
     (8, 1018, 20, 1497, 294, "output", "what the audience sees", (0.5, 0.88)),
-    (9, 1018, 298, 1497, 610, "mixer", "3 layers, L1 on top: mix type, amount, the slot's timeline", (0.5, 0.97)),
-    (10, 1018, 614, 1497, 907, "output effects", "on the whole mix, after the mixer", (0.5, 0.45)),
+    (9, 1018, 298, 1497, 605, "mixer", "3 layers, L1 on top: mix type, amount, the slot's timeline", (0.5, 0.97)),
+    (10, 1018, 609, 1497, 907, "output effects", "on the whole mix, after the mixer", (0.5, 0.45)),
 ]
 
 
@@ -260,6 +260,9 @@ finally:
 # 4. the tabs without video: the built-in test session
 im, _ = shot("midi", {"VIDEOPING_SELFTEST_MIDI": "1", "VIDEOPING_SELFTEST_TAB": "midi"})
 save(pal(im.crop((0, 0, W, 1000)).resize((1500, 500), Image.LANCZOS)), "midi.png")
+# the midi tab's ai mapping a virtual controller (the mock asks for the corners, writes 4 bindings)
+im, _ = shot("midi-ai", {"VIDEOPING_SELFTEST_MIDIAI": "1", "VIDEOPING_SELFTEST_SHOT_AT": "22", "VIDEOPING_SELFTEST_STAY": "26"}, mock="ai-mock-midi.py")
+save(pal(im.crop((0, 0, W, 1000)).resize((1500, 500), Image.LANCZOS), 200), "midi-ai.png")
 im, _ = shot("mapping", {"VIDEOPING_SELFTEST_MAP": "grid", "VIDEOPING_SELFTEST_TAB": "mapping"})
 save(pal(im.crop((0, 0, 1800, H)).resize((900, 909), Image.LANCZOS)), "mapping.png")
 im, _ = shot("config", {"VIDEOPING_SELFTEST_TAB": "config"})

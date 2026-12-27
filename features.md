@@ -167,6 +167,9 @@ the prepare area uses two columns (see "layout of the tab live"):
   - prepare preview (on top)
   - generic clip interface (below)
   - effect stack (below)
+- all columns of the tab have the same margins (8 px left / right, 2 px top / bottom): the mixer / output column is
+  egui's central panel, whose own margin is 8 all round, so its preview sat lower and its effect area ended higher
+  than the prepare detail's; it uses the side panels' frame since 2026-12-27 (the maker noticed)
 
 ### detail of the selected instance
 
@@ -336,6 +339,37 @@ the prepare area uses two columns (see "layout of the tab live"):
   the next free slot after the original (Session::free_slot_after)
 - one bake at a time; output REC and a bake at the same time are two encoder sessions
 - self-test VIDEOPING_SELFTEST_BAKE=<generator.fs>
+
+## a midi mapping made by the ai — decided + built 2026-12-27
+- the maker: the chat sits in the **midi mapping tab** (its right column: learn | ai, like the shader editor's
+  parameters | ai), so the bindings table fills up beside it; a pad grid is found by its **corners** (top left, top
+  right, bottom left), the rest worked out, then one check press
+- a third chat of the same engine (ai_tab.rs `Which::Midi`, midi_ai.rs): the connection of config → ai, the model and
+  effort of the ai tab, "ask before changes" for set_bindings / remove_bindings, undo per change (the profile's bindings
+  before). Every user message starts with a [device: …] line: the selected device, its profile, LEDs or not, the
+  prepare grid size (slots count top-down per column)
+- tools: device, listen, bindings, set_bindings, remove_bindings, addresses, led_test. The system prompt: never trust
+  memory for note / cc numbers or LED values, ask for one control and listen in the same answer; modes by the control
+  (pad: trigger / toggle / momentary, fader / knob: absolute, encoder: relative); LED colors found with led_test and the
+  user's eyes; videoping's colors (layers blue / green / orange, plum, red)
+- `listen` waits over frames: the device's messages are **captured, not applied** (midi.rs Capture: a pad bound to
+  blackout does not black out the show while it is being found); it ends 0.8 s after the last message (a fader move is
+  one stream), at most 10 s after the first, or after 20 s (max 60) without any; the chat shows a plum "listening …"
+  bar like the learn bar. Its result is grouped per control: a pad's press / release and velocity, a fader's value
+  range, encoder-like values (1 / 127, 63 / 65), a cc button (127 / 0)
+- set_bindings: mode and feedback may be left out, then they follow the address (like learn: toggle address = toggle,
+  range on a cc = absolute + range feedback, else trigger with onoff 0 / 127); a binding of the same control is
+  replaced; ranges on a pad and choices are refused; addresses must exist or be layer / slot / effect addresses that may
+  come ("not there right now" in the answer); the first write makes the profile, named after the device
+- led_test: sends the values and pauses that device's feedback (1-30 s, default 10), then the state is drawn again
+- not with local Claude Code (it can not listen: the tools would have to go through MCP): the chat says so
+- self-test VIDEOPING_SELFTEST_MIDIAI with scripts/ai-mock-midi.py: three corners, LED test, 4 bindings (slot pad =
+  trigger, blackout = toggle, fader = absolute by default), the check press on the blackout pad: blackout stayed off;
+  the test color arrived and the state came back after the hold. A bug found on the way: the ai tab's own self-test
+  cleared the mock url after 4 s, so a later chat went to the real server (a 401 with the dummy key, nothing billed):
+  it no longer runs in the midi ai test
+- fixed with it: the bindings table's address field stayed as narrow as the "target" header when the table started
+  empty (learn by hand too): egui sizes grid columns from the frames before; the field has a fixed width now
 
 ## HAP writing: REC and bake — decided + built 2026-12-26 (steps 3 and 4 of ideas.md "GPU codecs")
 - one setting for all recordings (the maker): config tab → recording → format **mp4** (H.264, the default) or

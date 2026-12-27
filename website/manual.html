@@ -855,6 +855,8 @@ any other; <span class="b">built-in</span> brings the original back).</p>
     once, toggle = on / off, momentary = on while held, absolute = fader / knob over the whole range,
     relative = endless encoder), the <b>target</b> and the LED <b>feedback</b>. The row of the control
     you just moved lights up. <span class="b">×</span> removes a binding.</li>
+  <li>The right column switches between <span class="b on">learn</span> (by hand, below) and
+    <span class="b">ai</span>: <a href="#midiai">the ai maps the controller</a>.</li>
   <li><b>Learn</b> (right): choose what to control in the list (search helps, e.g. "blackout" or
     "layer/2"), press the big <span class="b">learn</span> bar at the top (it shows the address it will
     learn, or what is still missing: a device on the left, an address), move a control on the controller:
@@ -905,6 +907,34 @@ now" in the table and simply does nothing.</p>
     encoder "relative", a button "toggle" or "trigger".</li>
   <li>Done: the profile is saved by itself and is used every time this controller is plugged in.</li>
 </ol>
+
+<h3 id="midiai">Mapping with the ai</h3>
+<p>Instead of learning every control by hand, tell the ai what the controller should do. Select the
+controller on the left and switch the right column to <span class="b">ai</span>.</p>
+<figure><img src="img/midi-ai.png" width="1500" alt="the midi mapping tab with the ai: it asked for the corner pads, wrote the bindings into the table and checked a press"></figure>
+<ol>
+  <li><b>Say what you want</b>, in plain words: <i>"APC mini: faders 1–3 to the layer mixes, fader 9 to master
+    brightness, the pads to the slots of the page shown, the bottom row to blackout, freeze and tap."</i></li>
+  <li><b>It asks you to move or press controls</b> ("press the top left pad", "move the first fader"), one at a
+    time: a plum bar <i>listening …</i> shows it is waiting, then the chat says what the controller sent. It does
+    not guess note numbers: they differ between models and firmware, so unknown controllers work too. While it
+    listens, the controls do nothing else (a pad bound to blackout does not black out the show).</li>
+  <li><b>A pad grid</b>: it asks for three corners (top left, top right, bottom left), works out the numbering of
+    the rest and says in one line how it read the grid. At the end it asks you to press any pad to check.</li>
+  <li><b>The bindings appear in the table</b> as it writes them. Each step has <span class="b">undo</span> in the
+    chat; with <i>ask before changes</i> (ai tab) each one waits for <span class="b">apply</span> /
+    <span class="b">skip</span>.</li>
+  <li><b>The LEDs</b>: which value gives which color depends on the controller, so it lights some pads and asks you
+    what you see ("are they green now?"), then uses those values: layers in their colors, a loaded slot in plum.</li>
+  <li><b>Done</b>: a normal profile, saved by itself, editable in the table like any other. It also works on an
+    existing profile: <i>"add the knobs on the right to the first three parameters of the selected effect"</i>.</li>
+</ol>
+<ul>
+  <li>It uses the connection of the config tab → ai and the model of the ai tab; it costs API usage once per
+    controller (a few cents with the default model). It needs Anthropic or OpenAI-compatible: local Claude Code
+    can not listen to the controller.</li>
+  <li>It only changes the selected controller's profile and lights its LEDs for the test; nothing in the show.</li>
+</ul>
 
 <!-- ================================================================== -->
 <h2 id="mcp"><span class="n">8</span>AI control: ai tab and MCP</h2>
