@@ -254,7 +254,7 @@ def main():
         top, rest = (body[:k], body[k:]) if k >= 0 else (body, "")
         toc_html = "".join(f'<li><a href="#{sid}">{inline(re.sub(r"^[0-9]+\.\s*", "", t))}</a></li>' for sid, t in toc)
         nav = "".join(f'<a href="{h}"{" aria-current=\"page\"" if key and key == me else ""}>{t}</a>' for h, t, key in NAV)
-        box = '<p class="alpha">videoping is an early alpha, vibecoded with Claude: expect rough edges.</p>' if alpha else ""
+        box = '<p class="alpha">videoping is a beta, vibecoded with Claude: expect rough edges.</p>' if alpha else ""
         dst = ROOT / "website" / page
         dst.write_text(PAGE.format(title=html.escape(title), description=html.escape(description), source=src, nav=nav, alpha=box,
                                    body_top=top, toc=toc_html, body_rest=rest))

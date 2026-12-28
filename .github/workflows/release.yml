@@ -69,7 +69,7 @@ jobs:
         run: |
           version=${GITHUB_REF_NAME#v}
           {
-            echo "videoping $version (early alpha)"
+            echo "videoping $version (beta)"
             echo
             # the lines under "## <version>" up to the next "## "
             awk -v v="## $version" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md

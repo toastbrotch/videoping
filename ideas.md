@@ -8,7 +8,8 @@ Collected here so nothing discussed gets lost. When one is picked up, it moves i
 1. ~~a "config" tab for all the settings~~ (built 2026-12-20)
 2. ~~contrast: brighter text, an option for it~~ (built 2026-12-20)
 3. ~~record the prepare~~ (built 2026-12-21 as "bake")
-4. GPU codecs: HAP (playing, REC and bake; DXV much later, see below); steps 1-4 (playing all but HAP R; REC and bake in HAP) built 2026-12-26
+4. ~~GPU codecs: HAP (playing, REC and bake) and DXV (playing)~~ (HAP built 2026-12-26, all but HAP R; DXV playing
+   built 2026-12-28, all but DXV3 high quality, parked)
 5. ~~a midi mapping made by the ai~~ (built 2026-12-27, features.md "a midi mapping made by the ai")
 6. more mix layers
 
@@ -236,7 +237,7 @@ The others in no order.
 - open: alpha (H.264 has none: a transparent generator comes out on black; a codec with alpha would be needed),
   where the button sits (prepare detail, next to L1 L2 L3), MIDI address (/sel/record?)
 
-## GPU codecs: HAP (DXV reading next)
+## GPU codecs: HAP and DXV (what is left)
 - checked 2026-12-17 (GStreamer 1.24, ffmpeg 6.1 on Pop!_OS 24.04): DXV and HAP do not play in videoping today;
   gst-libav has avdec_dxv / avdec_hap, but without caps (unknown/unknown) and qtdemux exposes HAP only as
   video/x-gst-fourcc-Hap1, so decodebin finds no decoder ("Missing decoder"); both live in .mov (ffmpeg refuses

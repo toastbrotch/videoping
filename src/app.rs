@@ -1375,7 +1375,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new("videoping").strong().color(ACCENT));
             ui.label(egui::RichText::new(env!("CARGO_PKG_VERSION")).weak().small())
-                .on_hover_text(concat!("videoping ", env!("CARGO_PKG_VERSION"), " (early alpha)\nGPL 3.0 or later; the shaders: CC BY-NC-SA 4.0"));
+                .on_hover_text(concat!("videoping ", env!("CARGO_PKG_VERSION"), " (beta)\nGPL 3.0 or later; the shaders: CC BY-NC-SA 4.0"));
             ui.separator();
             // the tabs by use: what is played in a show, then (apart) what is set up before it
             for (t, name, tip) in [

@@ -3,6 +3,23 @@
 What changed in each release. The release workflow puts the section of a version into its GitHub
 release (`.github/workflows/release.yml`); write it before tagging.
 
+## 0.1.2
+
+*This is the end … of 2026, possibly. Resolume's DXV plays, the manual learned to move, and one last generator
+before the fireworks.*
+
+- **DXV clips play** (Resolume's codec, .mov): DXV3 normal quality and the older DXV, with or without
+  transparency. Like HAP, the frames go to the graphics card still compressed, so your Resolume library plays
+  as it is: forward, backward, scrubbing, all at full speed. A 1080p60 DXV clip costs about a quarter of one
+  CPU core. Checked frame by frame against ffmpeg on six clips from 540p to 4K. DXV3 high quality does not
+  play yet (the slot says so). videoping plays DXV, it does not write it: REC and bake write mp4 or HAP.
+- **The manual moves:** four short movies show playing a set, effects, animating a parameter and baking, plus a
+  picture of a shader's documentation window. They play while they are on screen; a click opens them big.
+- **Fix:** a very short clip (a single frame) with its in point moved made videoping crash.
+- **1 new generator in the pack** (now 40): neon mandala.
+- **videoping is a beta now** (no longer "early alpha"): the main features are in place; it is still young
+  and tested on few machines, so expect rough edges and please report what breaks.
+
 ## 0.1.1
 
 *The ai learns your controller, and five new generators.*

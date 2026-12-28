@@ -4,7 +4,7 @@
 
 Website, manual and install guide: **[videoping.net](https://videoping.net)**
 
-> **Early alpha.** videoping is completely vibecoded with Claude (Claude Code): about
+> **Beta.** videoping is completely vibecoded with Claude (Claude Code): about
 > 18,000 lines of Rust, none of them typed by hand. Expect rough edges, few tested
 > machines and formats that may still change.
 
