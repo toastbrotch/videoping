@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>videoping: generators &amp; effects</title>
-<meta name="description" content="The shaders of videoping's pack: 39 generators and 46 effects, each with a picture, footprint, parameters and documentation; plain ISF files, free to download for any ISF host.">
+<meta name="description" content="The shaders of videoping's pack: 40 generators and 46 effects, each with a picture, footprint, parameters and documentation; plain ISF files, free to download for any ISF host.">
 <link rel="icon" href="logo/videoping-v2-icon.svg">
 <!-- generated from the shader headers in isf-pack/ by scripts/shader-pages.py: do not edit, run the script -->
 <style>
@@ -89,7 +89,7 @@ a.dl:hover { color:var(--accent2); }
 </div></header>
 <main>
 <h1>Generators &amp; effects</h1>
-<p class="intro">The shaders that come with videoping: <a href="#generators">39 generators</a>
+<p class="intro">The shaders that come with videoping: <a href="#generators">40 generators</a>
 (<code>isf-pack/generators/</code>), each as it looks with its default settings, and
 <a href="#effects">46 effects</a> (<code>isf-pack/effects/</code>), each on a test picture; how to use
 them: <a href="manual.html#pack">the manual</a>. The footprint is the
@@ -108,7 +108,7 @@ one shader: <i>download .fs</i> on its card. License:
   <label><input type="checkbox" value="light" checked> light</label>
   <label><input type="checkbox" value="medium" checked> medium</label>
   <label><input type="checkbox" value="heavy" checked> heavy</label></div>
-<h2 class="kind" id="generators">Generators <span>39</span></h2>
+<h2 class="kind" id="generators">Generators <span>40</span></h2>
 <section class="grp" id="g-patterns-lines"><h3 class="grp">Patterns &amp; lines <span>· flat and graphic</span></h3>
 <div class="grid">
 <article class="g" id="g-bauhaus-grid" data-s="bauhaus grid bauhaus-grid a flat graphic poster in the bauhaus spirit: a grid of tiles with circles, half and quarter circles, bars, triangles and crosses in a few strong colors, recomposing itself tile by tile with clean wipes. from a quiet poster that changes now and then to a wild one: tiles splitting, spinning, sliding and flipping colors on every beat. generator geometric graphic abstract light">
@@ -239,6 +239,19 @@ one shader: <i>download .fs</i> on its card. License:
       <h4>Parameters</h4><ul class="pl"><li><b>Pattern</b> What each layer is made of: rings, straight lines, or one of each.</li><li><b>Layers</b> Two or three gratings laid over each other.</li><li><b>Frequency</b> How many lines per screen height. The moire waves are the slow beat between the gratings.</li><li><b>Drift</b> How fast the gratings move and turn.</li><li><b>Spread</b> How far the centers of the gratings wander apart.</li><li><b>Line thickness</b> Width of the dark lines of each grating.</li><li><b>Color A</b> The light color (where all gratings are clear).</li><li><b>Color B</b> The line color.</li><li><b>Background (0 = transparent)</b> How much of the background shows. 0 = transparent: only the pattern stays, and in the mixer (mix type A) the layer below shows through; light parts cover it, dark parts let it through.</li></ul>
       <p class="file"><code>isf-pack/generators/moire.fs</code></p></details>
     <a class="dl" href="https://raw.githubusercontent.com/toastbrotch/videoping/main/isf-pack/generators/moire.fs" download="moire.fs">download .fs</a>
+  </div>
+</article>
+<article class="g" id="g-neon-mandala" data-s="neon mandala neon-mandala a mirrored neon circuit mandala: bundles of parallel traces with 45 degree bends grow out of the center and fold into crosses and stars, glowing polygons zoom out from the middle, a thin web of rings and rays, hatched blocks and light pulses running along the traces. every few seconds a new layout grows in; at the top of chaos it spins, warps and strobes. generator lines pattern hud kaleidoscope medium">
+  <img src="img/generators/neon-mandala.jpg" width="480" height="270" loading="lazy" alt="Neon mandala">
+  <div class="b">
+    <h3><a href="#g-neon-mandala">Neon mandala</a></h3>
+    <div class="m"><span class="fp" title="footprint medium: GPU time on a laptop GPU at 1080p"><i class="on"></i><i class="on"></i><i></i>medium</span>
+      <span>22 parameters</span><span title="a Background (or Paper) slider: 0 = transparent, for mix type A">transparent bg</span></div>
+    <p class="d" title="A mirrored neon circuit mandala: bundles of parallel traces with 45 degree bends grow out of the center and fold into crosses and stars, glowing polygons zoom out from the middle, a thin web of rings and rays, hatched blocks and light pulses running along the traces. Every few seconds a new layout grows in; at the top of Chaos it spins, warps and strobes.">A mirrored neon circuit mandala: bundles of parallel traces with 45 degree bends grow out of the center and fold into crosses and stars, glowing polygons zoom out from the middle, a thin web of rings and rays, hatched blocks and light pulses running along the traces. Every few seconds a new layout grows in; at the top of Chaos it spins, warps and strobes.</p>
+    <details><summary>more</summary><p>Symmetry 4 with a few bundles gives the classic neon cross; 8 makes stars, 6 snowflakes.</p><p>Strands 1 with thick traces looks clean and graphic; many strands with a small spacing look like a circuit board.</p><p>With the background at 0 it sits on top of a video like a HUD.</p><p>Change every at 0 keeps one layout, so only the polygons and pulses move: good for a calm loop.</p>
+      <h4>Parameters</h4><ul class="pl"><li><b>Symmetry</b> How many times the picture repeats around the center, each copy mirrored: 4 gives crosses and diamonds, 6 hexagons, 8 stars.</li><li><b>Trace bundles</b> How many bundles of parallel traces per mirrored slice.</li><li><b>Strands</b> Traces on each side of a bundle&#x27;s middle line: 1 = a single trace, 12 = a wide ribbon.</li><li><b>Strand spacing</b> Distance between the traces of a bundle, in pixels at 1080p.</li><li><b>Trace thickness</b> Width of a trace, in pixels at 1080p.</li><li><b>Zooming polygons</b> How many glowing polygons (diamonds with symmetry 4) zoom out from the center at once.</li><li><b>Zoom speed</b> How fast the polygons zoom out; negative = they fall into the center.</li><li><b>Polygon thickness</b> Width of the polygons at the edge of the screen, in pixels at 1080p (they get thinner towards the center).</li><li><b>Web</b> Brightness of the thin web around the center: rings with the double number of corners and spokes between them.</li><li><b>Rays</b> Thin straight lines per slice that shoot from the web out to the edge.</li><li><b>Hatched blocks</b> Chance that a piece of a bundle is filled with dense stripes, like a warning sign.</li><li><b>Pulses</b> Bright pulses running out along the traces.</li><li><b>Speed</b> Speed of the pulses and of the traces growing in.</li><li><b>Change every (s)</b> Seconds until a new layout grows in from the center; 0 = keep one layout.</li><li><b>Zoom</b> Size of the whole picture: big values come close into the center.</li><li><b>Spin</b> Turns the whole mandala, turns per 10 seconds.</li><li><b>Glow</b> The soft light around the lines.</li><li><b>Trace color</b> Color of the trace bundles.</li><li><b>Accent color</b> Color of the polygons, the web, the rays and the hatched blocks.</li><li><b>Chaos</b> Up to 0.5 the traces wobble and the symmetry turns; above it the space warps, the slices tear apart, colors swap and the picture strobes.</li><li><b>Seed</b> Another number gives other layouts.</li><li><b>Background (0 = transparent)</b> Opacity of the black background: 0 = only the lines are visible, for layering over other clips.</li></ul>
+      <p class="file"><code>isf-pack/generators/neon-mandala.fs</code></p></details>
+    <a class="dl" href="https://raw.githubusercontent.com/toastbrotch/videoping/main/isf-pack/generators/neon-mandala.fs" download="neon-mandala.fs">download .fs</a>
   </div>
 </article>
 <article class="g" id="g-parallel-lines" data-s="parallel lines parallel-lines only parallel lines, but in every way: even or in rhythms (denser to the edges or the middle, waves of density, a barcode, groups), thick and thin in waves or a traveling pulse, scrolling, breathing like an accordion, bending all together, broken into running dashes, torn by glitch slices, flashing across on the beat. generator lines pattern op art light">

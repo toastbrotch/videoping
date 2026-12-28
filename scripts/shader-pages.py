@@ -35,7 +35,7 @@ GEN_GROUPS = [
     ("Patterns & lines", "flat and graphic", [
         ("bauhaus-grid", "Bauhaus grid"), ("circuit-lightning", "Circuit lightning"), ("circuit-strike", "Circuit strike"), ("contour-map", "Contour map"), ("dot-matrix", "Dot matrix"),
         ("hex-pulse", "Hex pulse"), ("kaleido-flower", "Kaleido flower"), ("line-machine", "Line machine"), ("lissajous", "Lissajous"),
-        ("moire", "Moire"), ("parallel-lines", "Parallel lines"), ("shape-morph", "Shape morph"), ("truchet-flow", "Truchet flow"),
+        ("moire", "Moire"), ("neon-mandala", "Neon mandala"), ("parallel-lines", "Parallel lines"), ("shape-morph", "Shape morph"), ("truchet-flow", "Truchet flow"),
         ("voronoi-cells", "Voronoi cells")]),
     ("Graphic & graffiti", "reduced, stylish shapes", [
         ("glyph-morph", "Glyph morph"), ("graffiti-flow", "Graffiti flow"), ("graffiti-shapes", "Graffiti shapes"),
