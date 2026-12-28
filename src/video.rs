@@ -31,7 +31,7 @@ pub struct Frame {
 /// The HAP variants the appsink takes as they are (the codec tags in the .mov): HAP, HAP Alpha, HAP Q,
 /// HAP Q Alpha, alpha only (a grey matte); HAP R is not played but gets a clear error instead of
 /// playbin's "missing decoder".
-const HAP_CAPS: &[&str] = &["Hap1", "Hap5", "HapY", "HapM", "Hap7", "HapA"];
+const HAP_CAPS: &[&str] = &["Hap1", "Hap5", "HapY", "HapM", "Hap7", "HapA", "DXD3", "DXDI"];
 
 #[derive(Default)]
 struct Shared {
@@ -249,7 +249,8 @@ impl Player {
             self.position = p.nseconds() as f64 / 1e9;
         }
         let in_s = (t.in_pt.min(t.out_pt) as f64 * dur).clamp(0.0, dur);
-        let out_s = (t.out_pt.max(t.in_pt) as f64 * dur).clamp(in_s + 0.04, dur);
+        // at least 40 ms between the limiters, but never past the end (a clip of one frame is shorter)
+        let out_s = (t.out_pt.max(t.in_pt) as f64 * dur).clamp((in_s + 0.04).min(dur), dur);
         let len = out_s - in_s;
 
         let base_rate = if t.speed.bpm_mode {
@@ -337,7 +338,7 @@ impl Drop for Player {
 fn store_sample(sh: &Shared, sample: &gst::Sample) {
     let Some(buffer) = sample.buffer() else { return };
     let Some(caps) = sample.caps() else { return };
-    if let Some(s) = caps.structure(0).filter(|s| s.name().starts_with("video/x-gst-fourcc-Hap")) {
+    if let Some(s) = caps.structure(0).filter(|s| s.name().starts_with("video/x-gst-fourcc-Hap") || s.name().starts_with("video/x-gst-fourcc-DXD")) {
         store_hap(sh, s, buffer);
         return;
     }
@@ -379,6 +380,26 @@ fn store_hap(sh: &Shared, s: &gst::StructureRef, buffer: &gst::BufferRef) {
     }
     let Ok(map) = buffer.map_readable() else { return };
     use crate::hap::TexFormat;
+    // DXV (Resolume, dxv.rs) takes the same way: compressed blocks to the GPU
+    if s.name().starts_with("video/x-gst-fourcc-DXD") {
+        match crate::dxv::decode(&map, w, h) {
+            Ok(tex) => {
+                if let Ok(mut g) = sh.hap.lock() {
+                    *g = Some(crate::dxv::kind(&map).unwrap_or("DXV"));
+                }
+                if let Ok(mut g) = sh.frame.lock() {
+                    *g = Some(Frame { w, h, stride: 0, data: vec![], hap: tex });
+                }
+                sh.seq.fetch_add(1, Ordering::Release);
+            }
+            Err(e) => {
+                if let Ok(mut g) = sh.error.lock() {
+                    g.get_or_insert(e);
+                }
+            }
+        }
+        return;
+    }
     let tex = match crate::hap::decode(&map, w, h) {
         Ok(t) if t[0].format == TexFormat::Bc7 => Err("HAP R is not supported (HAP, HAP Alpha, HAP Q, HAP Q Alpha and alpha only are)".into()),
         r => r,

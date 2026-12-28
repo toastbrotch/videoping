@@ -18,6 +18,8 @@ pub enum TexFormat {
     Alpha,
     /// HAP R: BC7, 16 bytes per block
     Bc7,
+    /// DXV's DXT5 (dxv.rs): premultiplied alpha, 16 bytes per block (made straight after the GPU decode)
+    Dxt5Premult,
 }
 
 impl TexFormat {
@@ -51,6 +53,7 @@ impl TexFormat {
             TexFormat::YCoCgDxt5 => "HAP Q",
             TexFormat::Alpha => "HAP Alpha Only",
             TexFormat::Bc7 => "HAP R",
+            TexFormat::Dxt5Premult => "DXV Alpha",
         }
     }
 }

@@ -145,6 +145,22 @@ HAP test files (ffmpeg 6.1 encodes HAP, sizes multiples of 4): `ffmpeg -f lavfi 
 on them too. Load one via MCP (`load_file`, then `frame` of its slot, over black) to compare with the source picture.
 Every variant (HAP Q Alpha, alpha only, chunked, odd sizes) as small files: ffmpeg's test suite, https://fate-suite.ffmpeg.org/hap/.
 
+DXV: `src/dxv.rs` must decode bit-exactly like ffmpeg's decoder. The check, every frame of every DXV .mov in a
+folder (ffmpeg's test files from https://fate-suite.ffmpeg.org/dxv/ and longer clips):
+
+```sh
+VIDEOPING_DXV_FILES=<folder> VIDEOPING_FFMPEG_DIR=<folder with ffmpeg, ffprobe> \
+  cargo test --release dxv_matches_ffmpeg -- --ignored --nocapture
+```
+
+It needs **ffmpeg 7.0 or newer** (6.1 decodes DXV wrongly, see features.md "DXV playback"; the test refuses
+it). Without one at hand, a small one from the signed release source (a few minutes):
+`./configure --disable-everything --disable-x86asm --disable-doc --disable-network --disable-autodetect
+--enable-decoder=dxv --enable-demuxer=mov --enable-protocol=file,pipe --enable-encoder=rawvideo
+--enable-muxer=rawvideo,data --enable-filter=scale,format,null,copy --enable-swscale --prefix=<dir> && make && make install`.
+Then the GPU path: a session with the clip paused on L1, the self-test's `out_1920x1080.rgba` (bottom row first)
+against ffmpeg's first frame over black; and `cargo run --release --example transport_test -- <clip>`.
+
 ```sh
 cargo run --example ndi_test -- /path/to/ndi/lib  # sends 2 s of test frames as "videoping-test"
 cargo run --example ndi_loop_test -- [ndi lib dir] # NDI loopback: send, discover, receive, check pixels
@@ -266,6 +282,8 @@ src/
   record.rs    REC: NV12 frames -> hardware H.264 -> crash-safe mp4; or HAP (hapwrite.rs)
   script.rs    self-test script (VIDEOPING_SELFTEST_SCRIPT): a scripted mouse finding widgets by label
                (AccessKit, read by an egui plugin), the drawn pointer, recording through ffmpeg; the manual's movies
+  dxv.rs       DXV frames (Resolume, .mov DXD3 / DXDI): header, DXV3 back references, LZF -> DXT blocks for
+               the HAP upload path (premultiplied DXT5); follows ffmpeg's dxv.c; tests against ffmpeg >= 7
   hapwrite.rs  HAP writing: DXT blocks made on the GPU (gfx.rs DXT_FS) -> snappy -> our own crash-safe .mov
 ```
 

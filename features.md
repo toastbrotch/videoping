@@ -396,6 +396,42 @@ the prepare area uses two columns (see "layout of the tab live"):
   27 MB. The files: ffprobe / ffmpeg read them (Hap1 / Hap5), and they play in videoping with the whole
   transport (transport_test)
 
+## DXV playback — decided + built 2026-12-28 (step 1 of ideas.md "DXV reading")
+- the maker: only reading DXV (Resolume libraries), never writing it; longer test files from the maker
+- DXV3 normal quality (DXT1, DXT5 with alpha) and the old DXV (LZF or raw) play like HAP: qtdemux gives
+  `video/x-gst-fourcc-DXD3` / `-DXDI`, the appsink takes them (HAP_CAPS), dxv.rs unpacks a frame on the streaming
+  thread into DXT blocks, the GPU decodes them. DXV3 high quality (YCG6, YG10: YCoCg 4:2:0) says "DXV3 high
+  quality is not supported yet" in the slot: parked (the maker: exotic; none of 8 downloaded clips was HQ)
+- no public spec: dxv.rs follows ffmpeg's libavcodec/dxv.c (LGPL-2.1+, named in the file). Its frame header
+  (tag, version, raw flag, size; the old one: 24-bit size + type byte), its back references (2-bit ops, a
+  32-bit element at a time), LZF. Coded size: width aligned to 16, height to 4; for a width that is no multiple of
+  16 the block rows are cut to the texture's width
+- **DXV's "DXT5" is premultiplied** (ffmpeg decodes it as DXT4): the blit makes it straight (BLIT_FS `color` 4:
+  rgb / a), so its transparency mixes like HAP Alpha's
+- **ffmpeg before 7.0 is no reference**: 6.1 (Pop!_OS 24.04) decodes DXV wrongly, a DXT5 back reference at
+  8 + n instead of 8 + 4n elements (wrong alpha halves) and its DXT5 as straight alpha (too dark half-transparent
+  edges); fixed in 7.0. Our first comparison against 6.1 failed on the maker's clip for exactly that; ffmpeg's
+  own single-frame test files did not show it (they never use that op / no half transparency)
+- checked: the unit test `dxv_matches_ffmpeg` (ignored by default; a folder of files, ffmpeg >= 7 from
+  VIDEOPING_FFMPEG_DIR) decodes every frame, then the blocks with ffmpeg's own formula, against
+  `ffmpeg -pix_fmt rgba`: **bit-exact** for ffmpeg's test files (fate-suite.ffmpeg.org/dxv/: dxv-na, dxv-wa,
+  dxv3-nqna, dxv3-nqwa) and every frame of three clips of the maker: DXV3 with alpha 1080p60 (480 frames) and
+  960x540 30 fps (366, a third of it fully transparent), DXV3 without alpha 720p 12 fps (135) and 4K 30 fps
+  (150; the test reads ffmpeg's frames one by one, 33 MB each), and two shop clips (AVLoops: DXV3 1080p without,
+  720p with alpha). In videoping, the
+  first frame over black vs ffmpeg 7.1's: 0.029 of 255 on average, at most 2 (with alpha), 0.228, at most 1
+  (without; GPU rounding).
+  transport_test on it: forward and backward at full rate, bounce, bpm, once. Damaged frames: a unit test with
+  thousands of random frames, errors and never a panic
+- cost: three layers of that clip at 1080p60 = ~73 % of one core in all (an empty session subtracted; HAP 24-59 %,
+  H.264 189 %); every layer delivers 60 of 60 fps. More than HAP: DXV's packing is unpacked element by element
+- 4K (the maker's 3840x2160 30 fps DXV3): plays at 30 of 30 fps, forward and backward at full rate, ~44 % of a
+  core for the unpacking (the same clip as HAP: ~30 %). But the whole app falls from ~57 to ~38 fps (as HAP: 34):
+  not DXV, the upload of 4 MB of blocks a frame on the render thread (Intel Iris Xe; ideas.md)
+- the resource meter: "DXV3" / "DXV3 Alpha" / "DXV" / "DXV Alpha" (GPU)
+- found on the way: a clip shorter than 40 ms with its in point past 0 made the player panic (clamp with
+  min > max): the limiters' 40 ms minimum now stops at the end
+
 ## HAP playback — decided + built 2026-12-26 (step 1 of ideas.md "GPU codecs")
 - HAP and HAP Alpha clips (.mov) play: the frames go to the GPU still compressed (DXT1 / DXT5) and the GPU
   decodes them when sampling; HAP Q, HAP Q Alpha, HAP R and alpha-only files get the slot error "… is not

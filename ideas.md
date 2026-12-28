@@ -236,7 +236,7 @@ The others in no order.
 - open: alpha (H.264 has none: a transparent generator comes out on black; a codec with alpha would be needed),
   where the button sits (prepare detail, next to L1 L2 L3), MIDI address (/sel/record?)
 
-## GPU codecs: HAP (DXV much later)
+## GPU codecs: HAP (DXV reading next)
 - checked 2026-12-17 (GStreamer 1.24, ffmpeg 6.1 on Pop!_OS 24.04): DXV and HAP do not play in videoping today;
   gst-libav has avdec_dxv / avdec_hap, but without caps (unknown/unknown) and qtdemux exposes HAP only as
   video/x-gst-fourcc-Hap1, so decodebin finds no decoder ("Missing decoder"); both live in .mov (ffmpeg refuses
@@ -298,6 +298,33 @@ The others in no order.
     encoder), 4 REC in HAP in real time + the mp4 / HAP setting (3 and 4 built 2026-12-26, features.md "HAP writing"), then much later DXV playing; HAP R (BC7, needs a
     newer GL extension) only if someone asks
   - disk: HAP 1080p60 reads 60-120 MB/s per clip (fine on an SSD; the manual says so)
+- DXV reading, the plan (2026-12-28; the maker: "we do only reading of dxv", longer files from them):
+  - the facts (ffmpeg's libavcodec/dxv.c read, FATE files probed): .mov with fourcc DXDI (old DXV) or DXD3
+    (DXV3); qtdemux gives video/x-gst-fourcc-DXD3, so it joins the HAP path (appsink caps, transport unchanged,
+    every frame a key frame). A frame header: tag DXT1 / DXT5 / YCG6 (HQ) / YG10 (HQ + alpha), version, a raw flag,
+    the size; old DXV: 24-bit size + type byte (raw or LZF, DXT1 or DXT5). DXV's own LZ-style compression with
+    copy commands (one routine per format; HQ with extra command streams). DXV's "DXT5" is premultiplied
+    (ffmpeg decodes it as DXT4): un-premultiply in the shader. HQ = YCoCg 4:2:0: Y as BC4 full size, Co / Cg as
+    BC5 half size, alpha BC4: three compressed textures and a YCoCg shader (like HAP Q, chroma at half size)
+  - steps: 1 DXT1 / DXT5 (old DXV, DXV3 normal quality): built 2026-12-28 (features.md "DXV playback"),
+    2 HQ (YCG6, YG10): parked (the maker, 2026-12-28: "maybe we just skip high quality as it is exotic"; none
+    of 8 downloaded clips, from shops and libraries, was HQ). When someone has HQ files: a longer clip with and
+    without alpha (ffmpeg's test files are one frame of 256x256), ffmpeg's YCoCg unpacking (op streams) ported
+    the same way, three compressed textures (Y BC4, CoCg BC5 at half size, A BC4)
+  - open from step 1: 4K HAP or DXV slows the whole app (~57 -> 34-38 fps on the laptop's Iris Xe, the clip
+    itself 30 of 30): the compressed upload (4 MB a frame) waits on the render thread; a pixel buffer object
+    (upload in the background, as the readback of REC does) or the upload on its own GL context
+  - open from step 1: a known picture through Alley (bars, a gradient, a transparent shape) against the original,
+    to check that ffmpeg's reading (premultiplied DXT5) is Resolume's; the unpacking costs ~24 % of a core per
+    1080p60 layer (element by element: could copy runs at once, or several frames on several threads)
+  - checks: our unpacked blocks / planes bit-exact against ffmpeg (DXT: our CPU block decode with ffmpeg's
+    formula vs `ffmpeg -pix_fmt rgba`; HQ: the Y / Co / Cg / A planes of ffmpeg's yuv(a)420p), then the GPU
+    picture within rounding; the 6 FATE files (fate-suite.ffmpeg.org/dxv/: dxv-na, dxv-wa, dxv3-nqna, -nqwa,
+    -hqna, -hqwa; one frame each, HQ only 256x256); longer 1080p DXV3 clips from the maker (normal and HQ,
+    with and without alpha) for backward, scrubbing, CPU with 3 layers vs HAP; a known picture (bars, gradient,
+    a transparent shape) through Alley, compared with the original (colors, alpha); damaged frames never
+    panic or hang (a test with random mutations), an unknown version says so
+  - license: dxv.c is LGPL-2.1+, a Rust port in GPL-3 videoping is fine, ffmpeg named as the source
 
 ## contrast: brighter text, an option for it
 - built 2026-12-20 (features.md "contrast"); what is below is how it was planned

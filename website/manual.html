@@ -202,7 +202,7 @@ and to a recording. This manual explains how to play with it. Installation is in
 <p><b>Sources.</b> Five kinds of material can be played:</p>
 <table>
   <tr><th>badge</th><th>source</th><th>what it is</th></tr>
-  <tr><td>▶</td><td>clip</td><td>a video file (mp4, mov, mkv, webm, …, also <a href="#hap">HAP</a>) with a timeline</td></tr>
+  <tr><td>▶</td><td>clip</td><td>a video file (mp4, mov, mkv, webm, …, also <a href="#hap">HAP</a> and <a href="#dxv">DXV</a>) with a timeline</td></tr>
   <tr><td>∿</td><td>generator</td><td>an ISF shader that makes images by itself</td></tr>
   <tr><td>NDI</td><td>NDI source</td><td>a live video stream from the network (another computer, a camera, another program)</td></tr>
   <tr><td>◉</td><td>camera</td><td>a webcam or a USB / HDMI capture device (<a href="#cameras">cameras</a>)</td></tr>
@@ -1186,7 +1186,7 @@ dropped frames.</p>
   <li>On Wayland the desktop itself can limit the frame rate (see <a href="#trouble">Troubleshooting</a>).</li>
 </ul>
 
-<h3 id="hap">HAP clips</h3>
+<h3 id="hap">HAP and DXV clips</h3>
 <p>HAP is the video codec made for VJs: the frames go to the graphics card still compressed and the card unpacks
   them itself, so a HAP clip costs almost no CPU, plays backward and scrubs as smoothly as forward, and many
   of them run at once. Measured on a laptop: with three 1080p60 HAP clips on the three layers, all of videoping
@@ -1212,6 +1212,24 @@ dropped frames.</p>
   <li>The resource meter shows the variant as its decoder, e.g. "HAP Q (GPU)".</li>
   <li>videoping also <b>writes</b> HAP: set config tab → recording → format to HAP, then REC records the output as
     HAP and a <a href="#bake">bake</a> becomes a HAP Alpha clip with the slot's transparency.</li>
+</ul>
+<p id="dxv"><b>DXV</b> is Resolume's own codec, the same idea as HAP: videoping <b>plays</b> it the same way, the
+  blocks straight to the graphics card, so your Resolume library plays as it is. It does not write DXV (REC
+  and bake write mp4 or HAP).</p>
+<table>
+  <tr><th>variant</th><th>plays</th><th>what it is</th></tr>
+  <tr><td>DXV3 normal quality</td><td>yes</td><td>Resolume's standard, with or without transparency</td></tr>
+  <tr><td>DXV (older)</td><td>yes</td><td>the DXV of earlier Resolume versions, with or without transparency</td></tr>
+  <tr><td>DXV3 high quality</td><td>not yet</td><td>better colors; the slot says "DXV3 high quality is not supported yet"</td></tr>
+</table>
+<ul>
+  <li>DXV with transparency keeps it, like HAP Alpha. A 1080p60 DXV clip costs about a quarter of one CPU core
+    (measured on a laptop: three of them on the three layers, about three quarters of a core): more than
+    HAP, because DXV's packing is heavier, much less than H.264.</li>
+  <li>The resource meter shows e.g. "DXV3 Alpha (GPU)".</li>
+  <li>To see what a file is: <code>ffprobe -v error -show_entries stream=codec_tag_string -of csv=p=0 clip.mov</code>
+    says <code>DXD3</code> for DXV3, <code>DXDI</code> for the older DXV, <code>Hap1</code> / <code>Hap5</code> /
+    <code>HapY</code> / <code>HapM</code> / <code>HapA</code> for HAP.</li>
 </ul>
 
 <!-- ================================================================== -->

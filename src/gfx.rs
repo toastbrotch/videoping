@@ -118,6 +118,8 @@ pub enum ColorKind {
     YCoCgAlpha = 2,
     /// alpha-only HAP (a matte, BC4): shown as grey, white = opaque (for luma key)
     Gray = 3,
+    /// DXV's DXT5: premultiplied alpha, made straight
+    Premult = 4,
 }
 
 /// Whether `len` bytes hold an RGBA frame of w x h with `stride` bytes per row (the last row needs
@@ -205,6 +207,7 @@ impl UploadTex {
             (TexFormat::Alpha, false) => (glow::COMPRESSED_RED_RGTC1, ColorKind::Gray),
             (TexFormat::Dxt1, false) => (glow::COMPRESSED_RGB_S3TC_DXT1_EXT, ColorKind::Rgba),
             (TexFormat::Dxt5, false) => (glow::COMPRESSED_RGBA_S3TC_DXT5_EXT, ColorKind::Rgba),
+            (TexFormat::Dxt5Premult, false) => (glow::COMPRESSED_RGBA_S3TC_DXT5_EXT, ColorKind::Premult),
             (TexFormat::YCoCgDxt5, false) => (glow::COMPRESSED_RGBA_S3TC_DXT5_EXT, ColorKind::YCoCg),
             (TexFormat::YCoCgDxt5, true) => (glow::COMPRESSED_RGBA_S3TC_DXT5_EXT, ColorKind::YCoCgAlpha),
             _ => return false,
@@ -418,7 +421,7 @@ uniform vec4 crop;  // the part of the source shown, in its own space (y down): 
 uniform int mode;
 uniform float cell; // checkerboard cell in pixels
 // what src holds: 0 = RGBA, 1 = HAP Q's scaled YCoCg (CoCg scale Y), 2 = that plus the alpha plane,
-// 3 = a matte in red (alpha-only HAP): grey
+// 3 = a matte in red (alpha-only HAP): grey, 4 = premultiplied alpha (DXV): made straight
 uniform int color;
 uniform sampler2D alphaTex;
 void main() {
@@ -428,6 +431,7 @@ void main() {
     vec2 tc = mix(crop.xy, crop.zw, p);
     vec4 t = texture(src, tc);
     if (color == 3) t = vec4(t.rrr, 1.0);
+    if (color == 4) t = vec4(t.a > 0.0 ? min(t.rgb / t.a, vec3(1.0)) : t.rgb, t.a);
     if (color == 1 || color == 2) {
         // Vidvox's ScaledCoCgYToRGBA: Co, Cg around 128/255, divided by the block's scale
         vec4 c = t - vec4(0.50196078431373, 0.50196078431373, 0.0, 0.0);
