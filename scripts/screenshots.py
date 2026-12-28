@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Make all screenshots of the website and the manual (website/img/*.png) from self-tests.
 
-usage: scripts/screenshots.py [--recording <mp4>] [--query arrow] [--only overview,mixer,ai]
+usage: scripts/screenshots.py [--recording <mp4>] [--query arrow] [--only overview,mixer,ai,play]
 
 Sources in the pictures: a generator from the pack (melting blobs as a wireframe, transparent
 background, on top), an NDI source (a second self-test videoping sends the pack's starfield warp with
 big mixed geometric forms as "starfield", luma-keyed), your
 last recording (the newest mp4 in ~/Videos/videoping, or --recording) and the first videopong.net
 clip of the search (--query, default "arrow"; needs the internet). --only writes just those pictures
-(names without .png). Every self-test runs in its own temporary folder, never with your
+(names without .png / .mp4). The manual's movies (play, effects, animate, bake: website/img/*.mp4 with a
+.jpg poster) come from a scripted mouse (src/script.rs) and need ffmpeg. Every self-test runs in its own temporary folder, never with your
 session, config or autosave; the ai pictures use the mocks scripts/ai-mock-*.py (no key, nothing is
 billed). The NDI library has to be installed (see install.md). The window has to come out 3000x1818
 (the crops are made for that). Build first: cargo build --release
@@ -50,7 +51,7 @@ def start(name, env, session=None, mock=None):
         server = subprocess.Popen([sys.executable, os.path.join(repo, "scripts", mock), port, os.path.join(d, "mock.jsonl")])
         time.sleep(1)
         env["VIDEOPING_SELFTEST_AI"] = f"http://127.0.0.1:{port}"
-    proc = subprocess.Popen([exe], env=dict(os.environ, VIDEOPING_SELFTEST=d, **env), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    proc = subprocess.Popen([exe], env=dict(os.environ, VIDEOPING_SELFTEST=d, **env), stdout=subprocess.DEVNULL, stderr=open(os.path.join(d, "stderr.txt"), "w"))
     return proc, d, server
 
 
@@ -155,6 +156,85 @@ def guide(im):
     return im
 
 
+def run_script(name, steps, session, env=None):
+    """A self-test with a scripted mouse (src/script.rs); returns its folder. Tried twice: a run
+    seldom hangs (then it is stopped after 3 minutes)."""
+    for attempt in (1, 2):
+        d = tempfile.mkdtemp(prefix=f"vp-script-{name}-")
+        sp = os.path.join(d, "script.json")
+        json.dump({"steps": steps}, open(sp, "w"), indent=1)
+        proc, folder, _ = start(name, dict(env or {}, VIDEOPING_SELFTEST_SCRIPT=sp), session)
+        try:
+            proc.wait(timeout=180)
+            return folder
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            print(f"{name}: no end after 3 minutes" + (", once more" if attempt == 1 else ""))
+    sys.exit(f"{name}: the script did not finish")
+
+
+def movie(name, script, session):
+    """An mp4 for the manual (website/img/<name>.mp4) and its poster (<name>.jpg, at `poster` s)."""
+    if only and name not in only:
+        return
+    for attempt in (1, 2):
+        tmp = tempfile.mkdtemp(prefix=f"vp-movie-{name}-")
+        f = os.path.join(tmp, name + ".mp4")
+        rec = dict(script["record"], record=f, fps=20, crf=30)
+        d = run_script(name, [{"wait": 2.5}, rec, {"wait": 0.4}] + script["steps"] + [{"stop": True}, {"quit": True}], session)
+        if not os.path.isfile(f):
+            sys.exit(f"{name}: no movie (see script.log and stderr.txt in {d})")
+        # a stall (the ui stood still for a moment, seldom: the machine was busy) shows in the movie
+        log = open(os.path.join(d, "stderr.txt")).read()
+        if ", 0 stalls" in log:
+            break
+        print(f"{name}: the ui stalled while recording" + (", once more" if attempt == 1 else f" (kept anyway, look at it; {d})"))
+    shutil.copy(f, os.path.join(out, name + ".mp4"))
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(script["poster"]), "-i", f, "-frames:v", "1", "-q:v", "4", os.path.join(out, name + ".jpg")], check=True)
+    print("wrote", name + ".mp4", f"{os.path.getsize(f) // 1024} KB")
+
+
+# the movies: what the mouse does (src/script.rs explains the steps); the crop in points, the width
+# in pixels (3/4 of the points: the window's 2000 points become 1500 pixels)
+DETAIL = [700, 0, 1360, 1212]               # the prepare detail column (points)
+SEG = {"role": "Slider", "contains": "", "near": {"label": "Segments", "dx": 330}}
+PIX = {"role": "Slider", "contains": "", "near": {"label": "Pixel size (px)", "dx": 330}}
+MOVIES = {
+    # playing a set: a generator from the finder into the grid, onto L3, then the NDI layer faded out and in
+    "play": {"record": {"crop": [0, 0, 2000, 1212], "width": 1500}, "poster": 9.5, "steps": [
+        {"click": {"label": "generators"}}, {"wait": 0.6},
+        {"drag": {"label": "clockwork", "role": "Button"}, "to": {"label": "slot 5"}, "secs": 1.3}, {"wait": 0.7},
+        {"click": {"label": "slot 5"}}, {"wait": 0.7},
+        {"click": {"label": "L3", "role": "Button", "within": DETAIL}}, {"wait": 1.5},
+        {"drag": {"contains": "luma fade", "at": [0.97, 0.5]}, "to": {"contains": "luma fade", "at": [0.03, 0.5]}, "secs": 2.2}, {"wait": 1.2},
+        {"drag": {"contains": "luma fade", "at": [0.03, 0.5]}, "to": {"contains": "luma fade", "at": [0.99, 0.5]}, "secs": 1.6}, {"wait": 1.5}]},
+    # effects: kaleido from the finder onto a clip's stack, its segments changed; mirror dropped on the
+    # slot in the grid, then moved first with its arrow
+    "effects": {"record": {"crop": [0, 0, 1356, 1212], "width": 1016}, "poster": 8.5, "steps": [
+        {"click": {"label": "slot 3"}}, {"wait": 0.5},
+        {"click": {"label": "effects", "within": [0, 0, 260, 1212]}}, {"wait": 0.5},
+        {"drag": {"label": "kaleido", "role": "Button"}, "to": {"contains": "drop effects here", "within": DETAIL}, "secs": 1.3}, {"wait": 0.8},
+        {"click": {"label": "▸ kaleido"}}, {"wait": 0.6},
+        {"drag": dict(SEG, at=[0.079, 0.5]), "to": dict(SEG, at=[0.2, 0.5]), "secs": 1.6}, {"wait": 1.0},
+        {"drag": {"label": "mirror", "role": "Button"}, "to": {"label": "slot 3"}, "secs": 1.3}, {"wait": 1.2},
+        {"click": {"label": "↑", "within": DETAIL, "nth": 1}}, {"wait": 2.0}]},
+    # a parameter animated: its range limited with "]", then play, bounce, to the bpm
+    "animate": {"record": {"crop": [705, 0, 2000, 1212], "width": 972}, "poster": 6.0, "steps": [
+        {"drag": dict(PIX, at=[1.0, 0.5], dx=-12), "to": dict(PIX, at=[0.3, 0.5]), "secs": 1.5}, {"wait": 0.6},
+        {"click": {"label": "▶", "near": {"label": "Pixel size (px)", "dx": 100, "dy": 22}}}, {"wait": 2.5},
+        {"click": {"label": "bounce", "near": {"label": "Pixel size (px)", "dx": 230, "dy": 22}}}, {"wait": 2.5},
+        {"click": {"label": "bpm", "near": {"label": "Pixel size (px)", "dx": 300, "dy": 22}}}, {"wait": 3.0}]},
+    # bake: the length typed (2 s), bake; the wait is left out of the movie; the clip in the next slot
+    "bake": {"record": {"crop": [262, 24, 1356, 1212], "width": 820}, "poster": 5.0, "steps": [
+        {"click": {"label": "slot 1"}}, {"wait": 0.6},
+        {"click": {"role": "SpinButton", "label": "s", "near": {"label": "bake", "role": "Button"}}}, {"wait": 0.3},
+        {"key": "A", "ctrl": True}, {"text": "2"}, {"wait": 0.3}, {"key": "Enter"}, {"wait": 0.5},
+        {"click": {"label": "bake", "role": "Button"}}, {"wait": 2.0},
+        {"pause": True}, {"wait_for": {"contains": "baked into slot"}, "timeout": 90}, {"resume": True}, {"wait": 1.0},
+        {"click": {"label": "slot 5"}}, {"wait": 2.5}]},
+}
+
+
 # 0. the finder: the effects open with two favorites and the footprint bars, all category headers
 # visible: the column below the preview, its long list cut (faded out) above the headers at the bottom
 im, _ = shot("finder", {"VIDEOPING_SELFTEST_FINDER": "", "VIDEOPING_SELFTEST_FINDER_CAT": "effects"})
@@ -254,6 +334,20 @@ try:
 
     im, _ = shot("ai", {"VIDEOPING_SELFTEST_TAB": "ai", "VIDEOPING_SELFTEST_SHOT_AT": "9"}, main, "ai-mock-live.py")
     save(pal(im.crop((0, 0, W, 640)).resize((1500, 320), Image.LANCZOS), 200), "ai.png")
+    # 5. the movies of the manual (and their poster pictures): the same session, a scripted mouse
+    # (VIDEOPING_SELFTEST_SCRIPT, src/script.rs; coordinates in points, the window is 2000 x 1212)
+    # at 20 fps, the output too (the fps counter shows no warning while the window is recorded)
+    mov = json.loads(json.dumps(main))
+    mov["output"]["fps"] = 20
+    for name, script in MOVIES.items():
+        movie(name, script, mov)
+    # the documentation window of an effect (its "?")
+    if not only or "docs" in only:
+        d = run_script("docs", [{"wait": 2.5}, {"click": {"label": "?", "near": {"label": "▾ pixelate"}}}, {"wait": 1.5},
+                                {"shot": "docs", "crop": {"role": "Window", "label": "Pixelate", "pad": 2}}, {"wait": 0.5}, {"quit": True}], main)
+        x0, y0, x1, y1 = json.load(open(os.path.join(d, "docs.json")))["crop"]
+        im = Image.frombytes("RGBA", (W, H), open(os.path.join(d, f"docs_{W}x{H}.rgba"), "rb").read()).convert("RGB")
+        save(pal(im.crop((x0, y0, x1, y1)), 200), "docs.png")
 finally:
     sender.terminate()
 

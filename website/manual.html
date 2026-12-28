@@ -90,7 +90,9 @@
   tr.grp:not(:first-child) th { border-top: 22px solid var(--bg); }
 
   figure { margin: 16px 0; }
-  figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; }
+  figure img, figure video { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; }
+  /* the movies: they play while on screen (zoom.js below), muted, in a loop */
+  figure video { background: #000; cursor: zoom-in; }
   figcaption { color: var(--muted); font-size: 13px; margin-top: 4px; }
   /* tall column screenshots next to their text on wide screens */
   .side { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 28px; align-items: start; }
@@ -135,8 +137,9 @@ header.site a[aria-current] { color:#e9e7ec; border-bottom-color:#8b4a87; }
   figure img.zoomable { cursor: zoom-in; }
   #zoom { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.9); display: none; overflow: auto; cursor: zoom-out; }
   #zoom.open { display: flex; }
-  #zoom img { margin: auto; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); border: 1px solid var(--line); border-radius: 4px; }
+  #zoom img, #zoom video { margin: auto; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); border: 1px solid var(--line); border-radius: 4px; }
   #zoom.full img { max-width: none; max-height: none; cursor: zoom-out; }
+  #zoom video { display: none; } #zoom.movie video { display: block; } #zoom.movie img { display: none; }
   #zoom.fit.big img { cursor: zoom-in; }
   #zoom .hint { position: fixed; right: 16px; top: 12px; color: #ccc; font-size: 13px; background: rgba(0,0,0,.6); padding: 2px 8px; border-radius: 4px; }
 </style>
@@ -442,6 +445,11 @@ effects — all before anything is live. The preview shows the result.</p>
   <li>Click a live layer: its instance is selected in the grid (the page switches if needed), so you
     can tweak it right away. Clicking an empty layer selects it and empties the prepare detail.</li>
 </ul>
+<figure>
+  <video src="img/play.mp4" poster="img/play.jpg" width="1500" height="910" muted loop playsinline preload="none"
+    aria-label="a generator (clockwork) dragged from the finder into an empty slot, selected, put on L3 with the L3 button; then the NDI layer L2 faded out with its mix slider and back in"></video>
+  <figcaption>Collect, prepare, go live, mix: clockwork from the finder into the grid, onto L3, then L2 faded out and in.</figcaption>
+</figure>
 
 <p><b>Mix.</b> Per layer (and per effect, it works the same):</p>
 <table>
@@ -536,7 +544,12 @@ change the same settings.</p>
     it. The <b>[ ]</b> handles set a range for the animation.</li>
   <li>The row below <b>animates</b> the value inside that range, with the same buttons as a clip:
     forward, backward, jumpcut, pause; loop / once / bounce; free speed (per second) or bpm (beats
-    per cycle); ½x / 2x. A jumpcut without bpm jumps so many times per second (<b>jumps/s</b>).</li>
+    per cycle); ½x / 2x. A jumpcut without bpm jumps so many times per second (<b>jumps/s</b>).
+    <figure>
+      <video src="img/animate.mp4" poster="img/animate.jpg" width="972" height="910" muted loop playsinline preload="none"
+        aria-label="pixelate's pixel size: the ] handle dragged to the left (a smaller range), then play, bounce and bpm in the row below"></video>
+      <figcaption>A parameter animated: the range made smaller with <b>]</b>, then ▶, bounce, and in time with the bpm.</figcaption>
+    </figure></li>
   <li>On / off parameters are checkboxes, colors a color button, and a choice (Style, Form, Pattern …) is a
     row of buttons: one click to any option, the active one in plum.</li>
   <li><b>Right click</b> on a parameter (its name or its control) resets it to the shader's default:
@@ -591,7 +604,12 @@ finder of every new session. In an older session add it in the config tab → <i
 <h2 id="effects"><span class="n">5</span>Effects</h2>
 <ul>
   <li><b>Add</b>: drag an effect from the finder onto a slot, onto the effect stack of the selected
-    instance, or onto the output effects. Double-click adds it to the selected instance.</li>
+    instance, or onto the output effects. Double-click adds it to the selected instance.
+    <figure>
+      <video src="img/effects.mp4" poster="img/effects.jpg" width="1016" height="908" muted loop playsinline preload="none"
+        aria-label="kaleido dragged from the finder onto the clip's empty effect stack, unfolded, its segments raised; mirror dropped onto the slot in the grid, then moved first with its up arrow"></video>
+      <figcaption>Two ways in: kaleido onto the effect stack, mirror onto the slot. Then mirror moved first with ↑.</figcaption>
+    </figure></li>
   <li>Up to <b>16 effects</b> per instance and 16 output effects. Every effect costs GPU time: watch the meters.
     A MIDI profile controls as many as it has pads for (the built-in Bhoreal profile: effects 1–4).</li>
   <li>Each effect row: <span class="b">≡</span> drag handle, on / off checkbox, <span class="b">↑</span>
@@ -643,7 +661,8 @@ videoping reads it (it never changes it) and shows it in four places:</p>
   <li><b>Parameters</b>: hover over a parameter name for what it does, with range and default.</li>
   <li><span class="b">?</span> on the effect (or next to "generator" in the prepare detail): the whole
     documentation in its own window: the description, the footprint, a table of all sliders, then tips.
-    It stays open while you play; move and resize it, close with × or by clicking ? again.</li>
+    It stays open while you play; move and resize it, close with × or by clicking ? again.
+    <figure><img src="img/docs.png" width="543" alt="the documentation window of pixelate: description, footprint, the table of its parameters, tips"></figure></li>
   <li>The <b>footprint</b> in the finder: grey bars after the name (light, medium, heavy), like the
     resource meter's.</li>
 </ul>
@@ -718,7 +737,12 @@ the decoding when it plays.</p>
 <ul>
   <li>Select the slot, set the length next to <span class="b">bake</span> in the prepare detail (1 to 600
     seconds, drag or type; it is remembered) and click <span class="b">bake</span>. It renders the source
-    with its effects, exactly as the prepare preview shows it, at the output size and frame rate.</li>
+    with its effects, exactly as the prepare preview shows it, at the output size and frame rate.
+    <figure>
+      <video src="img/bake.mp4" poster="img/bake.jpg" width="820" height="892" muted loop playsinline preload="none"
+        aria-label="melting blobs selected, the bake length set to 2 seconds, bake clicked: baking with a percentage; the finished clip appears in the next free slot and is selected"></video>
+      <figcaption>Bake: the length typed (2 s), <span class="b">bake</span>; the clip lands in the next free slot (the wait is cut out).</figcaption>
+    </figure></li>
   <li>Frame by frame at a fixed step: <b>no dropped frames</b>, also when the GPU is busy. The live output
     keeps priority: the bake uses what the main mix leaves of each frame, so it runs faster on a strong
     graphics card and slower during a heavy show (on a laptop's built-in graphics about half real time for a
@@ -1348,18 +1372,28 @@ shader when its file changes, so you can edit a shader in a text editor while it
 
 </main>
 </div>
-<div id="zoom" role="dialog" aria-label="picture, enlarged"><img alt=""><span class="hint">Esc or click outside: close</span></div>
+<div id="zoom" role="dialog" aria-label="picture, enlarged"><img alt=""><video muted loop playsinline></video><span class="hint">Esc or click outside: close</span></div>
 <script>
 // pictures shown smaller than they are open big on a click; a click on the big one switches between
 // fitting the window and 1:1 (when it is larger than the window); Esc or a click beside it closes
 (function () {
-  const box = document.getElementById("zoom"), big = box.querySelector("img");
+  const box = document.getElementById("zoom"), big = box.querySelector("img"), bigv = box.querySelector("video");
   const shrunk = img => img.naturalWidth > img.clientWidth + 8;
   const mark = () => document.querySelectorAll("figure img").forEach(img =>
     img.classList.toggle("zoomable", img.complete && shrunk(img)));
   window.addEventListener("load", mark);
   window.addEventListener("resize", mark);
   document.addEventListener("click", e => {
+    const v = e.target.closest("figure video");
+    if (v && !v.controls) {
+      // a movie: big, from where it was
+      bigv.src = v.currentSrc || v.src;
+      bigv.currentTime = v.currentTime;
+      bigv.play().catch(() => {});
+      box.className = "open fit movie";
+      document.body.style.overflow = "hidden";
+      return;
+    }
     const img = e.target.closest("figure img.zoomable");
     if (!img) return;
     big.src = img.currentSrc || img.src;
@@ -1369,13 +1403,26 @@ shader when its file changes, so you can edit a shader in a text editor while it
       big.naturalWidth > innerWidth - 32 || big.naturalHeight > innerHeight - 32);
     document.body.style.overflow = "hidden";
   });
-  const close = () => { box.className = ""; big.removeAttribute("src"); document.body.style.overflow = ""; };
+  const close = () => { box.className = ""; big.removeAttribute("src"); bigv.pause(); bigv.removeAttribute("src"); bigv.load(); document.body.style.overflow = ""; };
   box.addEventListener("click", e => {
+    if (e.target === bigv) return;
     if (e.target === big && box.classList.contains("big")) {
       box.classList.toggle("fit"); box.classList.toggle("full");
     } else close();
   });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && box.classList.contains("open")) close(); });
+  // the movies play while they are on screen (loaded only then); with "reduce motion" they wait for
+  // a click on their play button
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const movies = document.querySelectorAll("figure video");
+  if (still) {
+    movies.forEach(v => { v.controls = true; });
+  } else if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(es => es.forEach(en => {
+      if (en.isIntersecting) en.target.play().catch(() => {}); else en.target.pause();
+    }), { threshold: 0.4 });
+    movies.forEach(v => io.observe(v));
+  }
 })();
 </script>
 </body>

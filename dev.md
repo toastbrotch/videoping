@@ -89,6 +89,7 @@ Useful env vars:
 | `VIDEOPING_SELFTEST_L1=clip` | clip in layer 1 over the generator (several brightness levels, for key checks) |
 | `VIDEOPING_SELFTEST_L1AMOUNT=<0..100>` | mix of layer 1 in % (luma fade check with `_L1MIX=lk\|ilk`) |
 | `VIDEOPING_SELFTEST_MIDI=1` | a virtual MIDI device "vp-selftest pads" (ALSA, Bhoreal profile; named so that no other running videoping picks it up) presses pads (select L3, load the copy of the generator, blackout, effect off), the LED feedback is checked, then cc 20 is learned onto /master/freeze and used, the orientation is calibrated, and a virtual "vp-selftest twister" turns and pushes encoder 1 (/fav/1: the clip's color-adjust brightness, starred in memory only); the mouse script is off |
+| `VIDEOPING_SELFTEST_SCRIPT=<file.json>` | a scripted mouse (`src/script.rs`, the steps are explained at its top): moves a drawn pointer, clicks, drags and types, finds widgets by their label (egui's AccessKit tree; `"dump"` writes all of them), records the window into an mp4 (ffmpeg, `"record"` … `"stop"`, `"pause"` / `"resume"`), takes cropped stills (`"shot"`). The ordinary mouse test is off, REC and bake write into the self-test folder. Writes `script.log` (each step with where it went); a target not found in 10 s ends it with `selftest script FAIL` and `script-fail-nodes.txt`; prints the stalls of the ui while recording. Used by `scripts/screenshots.py` for the manual's movies |
 | `VIDEOPING_SELFTEST_MIDIAI=1` | with `VIDEOPING_SELFTEST_AI=<url>` of `scripts/ai-mock-midi.py <port> <log>`: a virtual "vp-selftest ctrl" without a profile; at 9 s the midi tab's ai gets a message, the mock asks for three corner pads (`listen`), tests an LED, writes 4 bindings and asks for a check press on the pad bound to blackout; the virtual device presses whatever is asked. Prints the bindings, that blackout stayed off (listening fires nothing), the LED test and the chat (needs `_STAY=30`) |
 | `VIDEOPING_SELFTEST_TAB=midi` | start in the midi mapping tab (screenshot of the tab; with `_MIDI` the virtual device is selected); also `shader`, `ai`, `mapping`, `config` (the settings, screenshot config.png) |
 | `VIDEOPING_SELFTEST_MCP=<port>` | MCP server on that port (otherwise off in the self-test); `_MCP_RO=1`: read only |
@@ -184,11 +185,12 @@ the icons, the docs and licenses; the tar.gz is the same tree under `bin/` and `
 | `packaging/videoping.desktop` | launcher entry; icons and install commands in install.md |
 | `dev.md` | this file |
 
-Screenshots of the website and the manual (`website/img/*.png`, 11 pictures) come from self-tests:
+Screenshots of the website and the manual (`website/img/*.png`, 15 pictures) and the manual's 4 movies
+(`website/img/{play,effects,animate,bake}.mp4`, each with a `.jpg` poster) come from self-tests:
 
 ```sh
 cargo build --release
-scripts/screenshots.py            # [--recording <mp4>] [--query arrow] [--only overview,mixer,ai]
+scripts/screenshots.py            # [--recording <mp4>] [--query arrow] [--only overview,mixer,ai,play]
 ```
 
 The pictures show four kinds of sources: the pack's melting blobs as a wireframe (layer 1, transparent
@@ -200,6 +202,17 @@ config; the finder shows only the two clips (a folder of links); the ai pictures
 `scripts/ai-mock-live.py` / `scripts/ai-mock-shader.py` / `scripts/ai-mock-midi.py` (no key, nothing billed). The midi and
 mapping pictures use the built-in test session. The crops are made for a 3000x1818 window; on another
 screen size the script stops and says so.
+
+The movies and `docs.png` come from a scripted mouse (`VIDEOPING_SELFTEST_SCRIPT`, `src/script.rs`) in the
+same session: `MOVIES` in the script holds what the mouse does in each (widgets by their label, crops in
+points, the window is 2000 x 1212 points), recorded at 20 fps (the output too, so the fps counter shows no
+warning), H.264 (crf 30), poster at a chosen second. Needs ffmpeg. A movie whose ui stalled while recording
+is made once more. To write a new scene: try the steps with a `{"dump": "nodes.txt"}` step, read
+`script.log` in the self-test folder (`/tmp/vp-shot-<name>-*`, with `stderr.txt`). Things we ran into:
+egui's tooltips and the scroll bar of a column (on the right edge, when the pointer comes near) take the
+hover from what is under them (grab a slider's "]" a little left of the end); "nearest" prefers the same
+row; a widget without a label gets one with `response.widget_info(...)` (the slots: "slot 5", the finder
+headers, sliders: role Slider).
 
 # architecture
 
@@ -251,6 +264,8 @@ src/
   look.rs       "save as": the copy of a shader with the current values as DEFAULTs and the animations / mix under VIDEOPING (header edited in place, checked)
   meter.rs     resource meters (GPU timer queries, VRAM bookkeeping, process CPU / RAM)
   record.rs    REC: NV12 frames -> hardware H.264 -> crash-safe mp4; or HAP (hapwrite.rs)
+  script.rs    self-test script (VIDEOPING_SELFTEST_SCRIPT): a scripted mouse finding widgets by label
+               (AccessKit, read by an egui plugin), the drawn pointer, recording through ffmpeg; the manual's movies
   hapwrite.rs  HAP writing: DXT blocks made on the GPU (gfx.rs DXT_FS) -> snappy -> our own crash-safe .mov
 ```
 

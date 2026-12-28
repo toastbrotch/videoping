@@ -351,12 +351,7 @@ The others in no order.
 - the self-test (VIDEOPING_SELFTEST_CONFIG folds the groups open for screenshots) and the manual's
   "general config" sections move with it; screenshots renewed
 
-## the manual: more pictures and short animations (after the next release)
-- the manual has 16 pictures; without one: playing a set, clip transport, parameters, effects, shader
-  documentation, recording, bake, Bhoreal / Twister layouts, the shader editor's sections
-- animations as short muted looping videos (`<video autoplay loop muted playsinline>`, WebM + MP4, a poster
-  picture, `preload="none"`), not GIF: 256 colors band the clips and shaders, and GIFs are ~10x bigger
-- made like the screenshots (scripts/screenshots.py, a scripted self-test): egui frames every few hundredths
-  of a second -> ffmpeg; a drawn pointer on top (egui's screenshot has none); the zoom works for them too
-- candidates: playing a set (drag from the finder, launch, crossfade) first, then animating a parameter to
-  the bpm, effects onto a layer, a bake, MIDI learn
+## the manual: more movies and pictures (what is left)
+- the first four movies and docs.png are made (features.md); possible next: MIDI learn (needs the virtual
+  controller of VIDEOPING_SELFTEST_MIDI in a script), the output window / NDI, projection mapping (corner
+  pin), the shader editor with the ai (mock), a still of the Bhoreal / Twister layouts (drawn, not a screenshot)

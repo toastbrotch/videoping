@@ -1010,6 +1010,17 @@ earlier idea, decided 2026-11-21:
 - videoping live (https://github.com/ratte/videoping-live, a separate project): a bootable live image (Debian 13, live-build) that starts videoping full screen; named in the README, install.md (and so install.html) and the website's "get it" section (text + a "live USB image" button) (2026-12-05, the maker: "we should name it also")
 - features.md = spec (decisions), website/manual.html = end-user manual as one HTML page (dark like videoping, table of contents; concept, tour with screenshots in website/img/, playing, performance, files, troubleshooting), install.md = installation only, dev.md = development
 - user-visible changes go into website/manual.html in the same step as features.md
+- the manual's movies (2026-12-27, the maker: "go for more pictures and movies in the manual"): short muted
+  loops, not GIFs (256 colors band the clips and shaders, and a GIF is about ten times bigger): H.264 mp4 at
+  20 fps, crf 30, 1.2-2 MB each (bake 0.3 MB), 13-20 s, a .jpg poster; `<video muted loop playsinline
+  preload="none">`, they load and play only while on screen (IntersectionObserver), with "reduce motion" they
+  wait with controls; a click opens one big (the zoom of the pictures); the description in aria-label, a
+  caption under each. Four: playing a set (from the finder into the grid, onto L3, a fade), effects (onto
+  the stack, onto a slot, the order), a parameter animated (range with ], play, bounce, bpm), bake (the
+  wait cut out). Plus docs.png (an effect's documentation window). Made like the screenshots, renewed with
+  them: a scripted mouse in a self-test (VIDEOPING_SELFTEST_SCRIPT, src/script.rs) that finds widgets by
+  their label through egui's AccessKit tree, so the scripts survive layout changes better than
+  coordinates; the pointer is drawn by videoping (egui's screenshot has none), a plum ring on a press
 
 ## license — decided 2026-11-23
 - the program: GPL-3.0-or-later (`LICENSE`, `license` in Cargo.toml); forks that are distributed stay open; all dependencies are permissive (MIT / Apache / BSD / Zlib / ISC, one MPL-2.0), GStreamer (LGPL) is linked dynamically, libndi is loaded at runtime and never shipped

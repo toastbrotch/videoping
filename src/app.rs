@@ -101,6 +101,8 @@ fn finder_groups(entries: &[&FinderEntry]) -> Vec<(String, Vec<usize>)> {
 
 pub struct App {
     selftest: Option<SelfTest>,
+    /// VIDEOPING_SELFTEST_SCRIPT: the scripted mouse of the manual's movies (script.rs)
+    script: Option<crate::script::Script>,
     s: Session,
     r: Option<Renderer>,
     rng: Rng,
@@ -456,6 +458,7 @@ impl App {
         let finder_roots = s.finder_roots.clone();
         let default_file = dirs::home_dir().unwrap_or_default().join("videoping-session.json");
         App {
+            script: selftest.as_ref().and_then(|t| crate::script::Script::from_env(&cc.egui_ctx, &t.dir)),
             selftest,
             s,
             r: None,
@@ -492,7 +495,8 @@ impl App {
                     high_contrast: std::env::var("VIDEOPING_SELFTEST_CONTRAST").is_ok_and(|v| v == "high"),
                     // the self-test folder only when the self-test records; otherwise the default
                     // (shown in the record box, nothing is written there)
-                    record_dir: if std::env::var_os("VIDEOPING_SELFTEST_REC").is_some() {
+                    // (a script may bake or press REC: always its folder)
+                    record_dir: if std::env::var_os("VIDEOPING_SELFTEST_REC").is_some() || std::env::var_os("VIDEOPING_SELFTEST_SCRIPT").is_some() {
                         std::env::var("VIDEOPING_SELFTEST").unwrap_or_default()
                     } else {
                         String::new()
@@ -1708,6 +1712,7 @@ impl App {
         for (ci, (title, kind)) in FINDER_CATS.iter().enumerate() {
             let open = self.s.finder_cat.as_deref() == Some(*title);
             let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), header_h), Sense::click());
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, *title));
             let bg = if open { widgets::gray(48) } else if resp.hovered() { widgets::gray(40) } else { widgets::gray(32) };
             ui.painter().rect_filled(rect, 2.0, bg);
             let txt = format!("{} {title}", if open { "▾" } else { "▸" });
@@ -2271,6 +2276,7 @@ impl App {
                 let slot = base + col * rows + row;
                 let rect = Rect::from_min_size(origin + vec2(col as f32 * (cell_w + gap), row as f32 * (cell_h + gap)), vec2(cell_w, cell_h));
                 let resp = ui.interact(rect, ui.scope_id().with(("slot", slot)), Sense::click_and_drag());
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("slot {}", slot + 1)));
                 let inst = self.s.slots.get(slot).and_then(|s| s.as_ref());
                 let thumb_rect = Rect::from_min_size(rect.min, vec2(cell_w, thumb_h));
                 ui.painter().rect_filled(rect, 3.0, ui.visuals().extreme_bg_color);
@@ -4388,6 +4394,15 @@ impl eframe::App for App {
         self.undo_observe(&ctx);
         if self.selftest.is_some() {
             self.selftest_step(&ctx, &gl);
+            if let Some(s) = self.script.as_mut() {
+                if s.frame(&ctx) {
+                    match s.failed.as_deref() {
+                        Some(e) => eprintln!("selftest script FAIL: {e}"),
+                        None => eprintln!("selftest script: done"),
+                    }
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            }
         } else {
             self.autosave();
         }
@@ -4397,6 +4412,11 @@ impl eframe::App for App {
     /// the self-test must not touch the stored ui layout
     /// self-test: simulated mouse drag of the in-limiter "[" of the prepare-detail timeline
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        // a script drives the mouse alone
+        if let Some(s) = self.script.as_mut() {
+            s.input(raw);
+            return;
+        }
         // mapping self-test: mouse + arrow keys on the output view (from 2 s on, one step a frame)
         if std::env::var_os("VIDEOPING_SELFTEST_MAP").is_some() && self.tab == Tab::Mapping {
             use std::sync::atomic::{AtomicU32, Ordering};
@@ -6079,7 +6099,7 @@ impl App {
         let close_at = std::env::var("VIDEOPING_SELFTEST_REC").ok().and_then(|v| v.parse::<f32>().ok()).map(|v| v + 4.0).unwrap_or(0.0).max(6.5).max(shot_at + 2.0)
             // VIDEOPING_SELFTEST_STAY=<seconds>: stay open (e.g. for MCP calls from outside)
             .max(std::env::var("VIDEOPING_SELFTEST_STAY").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0));
-        if secs > close_at && !t.closing {
+        if secs > close_at && !t.closing && self.script.is_none() {
             t.closing = true;
             let (v0, u0) = t.at2s.unwrap_or((0, 0));
             let span = secs - 2.0;

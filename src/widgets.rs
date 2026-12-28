@@ -249,6 +249,7 @@ pub fn value_slider(ui: &mut Ui, v: &mut f32, min: f32, max: f32, percent: bool)
 #[allow(clippy::too_many_arguments)]
 fn slider_impl(ui: &mut Ui, a: &mut AnimParam, min: f32, max: f32, integer: bool, fill: Option<Color32>, percent: bool, brackets: bool) -> egui::Response {
     let (outer, mut resp) = ui.allocate_exact_size(vec2(ui.available_width().max(60.0), BAR_H), Sense::click_and_drag());
+    resp.widget_info(|| egui::WidgetInfo::slider(true, a.value as f64, "slider"));
     let rect = outer.shrink2(vec2(2.0, 0.0));
     let span = (max - min).abs().max(1e-6);
     let to_x = |v: f32| rect.left() + ((v - min) / span).clamp(0.0, 1.0) * rect.width();

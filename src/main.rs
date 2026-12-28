@@ -18,6 +18,7 @@ mod midi;
 mod ndi;
 mod record;
 mod render;
+mod script;
 mod favorites;
 mod look;
 mod shader_doc;

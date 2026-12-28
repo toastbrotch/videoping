@@ -22,7 +22,7 @@ scripts/render-shaders.py <outdir> <shader.fs>... [--set P=v] [--base gen.fs] [-
 scripts/mcp-test.sh <port> <outdir>                    # MCP checks against a running self-test
 python3 scripts/pages.py                               # install.md, isf-extensions.md -> website/*.html
 python3 scripts/shader-pages.py [--thumbs [name...]]   # shader headers -> website/generators-and-effects.html (+ pictures)
-scripts/screenshots.py                                 # all website / manual screenshots (website/img)
+scripts/screenshots.py                                 # all website / manual screenshots and movies (website/img)
 ```
 
 Release: set `version` in Cargo.toml, write its section in CHANGELOG.md (the release notes), tag
